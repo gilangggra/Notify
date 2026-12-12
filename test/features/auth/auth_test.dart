@@ -1,0 +1,135 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:notify/features/auth/application/auth_service.dart';
+import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/auth/domain/auth_model.dart';
+import 'package:notify/main.dart';
+
+class _FakeAuthRepository implements AuthRepository {
+  final _controller = StreamController<AppUser?>.broadcast();
+  AppUser? _user;
+
+  @override
+  AppUser? get currentUser => _user;
+
+  @override
+  Stream<AppUser?> watchAuthState() => _controller.stream;
+
+  @override
+  Future<AppUser?> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    _user = AppUser(id: 'user-1', email: email, displayName: 'Gilang');
+    _controller.add(_user);
+    return _user;
+  }
+
+  @override
+  Future<AppUser?> signUpWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    _user = AppUser(id: 'user-2', email: email, displayName: displayName);
+    _controller.add(_user);
+    return _user;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    _controller.add(null);
+  }
+}
+
+void main() {
+  group('AuthService validation', () {
+    late AuthService service;
+
+    setUp(() {
+      service = AuthService(_FakeAuthRepository());
+    });
+
+    test('rejects empty or invalid email', () {
+      expect(service.validateEmail(''), isNotNull);
+      expect(service.validateEmail('bukan-email'), isNotNull);
+      expect(service.validateEmail('gilang@example.com'), isNull);
+    });
+
+    test('rejects short password', () {
+      expect(service.validatePassword(''), isNotNull);
+      expect(service.validatePassword('12345'), isNotNull);
+      expect(service.validatePassword('123456'), isNull);
+    });
+
+    test('signIn and signUp delegate to repository', () async {
+      final signedIn = await service.signIn(
+        email: 'gilang@example.com',
+        password: 'password123',
+      );
+      expect(signedIn?.email, 'gilang@example.com');
+
+      final signedUp = await service.signUp(
+        email: 'baru@example.com',
+        password: 'password123',
+        displayName: 'Baru',
+      );
+      expect(signedUp?.displayName, 'Baru');
+    });
+  });
+
+  group('LoginScreen UI', () {
+    testWidgets('navigates to login and toggles between sign in and register',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
+          ],
+          child: const NotifyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Preview Rute Auth'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Masuk ke Notify'), findsOneWidget);
+      expect(find.text('Nama Tampilan'), findsNothing);
+
+      final toggleButton = find.text('Belum punya akun? Daftar');
+      await tester.ensureVisible(toggleButton);
+      await tester.tap(toggleButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Buat Akun Notify'), findsOneWidget);
+      expect(find.text('Nama Tampilan'), findsOneWidget);
+    });
+
+    testWidgets('shows inline validation errors when submitting empty form',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
+          ],
+          child: const NotifyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Preview Rute Auth'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Email wajib diisi.'), findsOneWidget);
+      expect(find.text('Password wajib diisi.'), findsOneWidget);
+    });
+  });
+}

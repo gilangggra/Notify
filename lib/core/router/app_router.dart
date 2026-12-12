@@ -1,14 +1,32 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:notify/features/auth/presentation/screens/login_screen.dart';
 
-/// Provider router utama aplikasi.
+/// Provider router utama aplikasi dengan auth redirect guard.
 final goRouterProvider = Provider<GoRouter>((ref) {
+  final currentUser = ref.watch(currentUserProvider);
+
   return GoRouter(
     initialLocation: '/',
+    redirect: (context, state) {
+      if (!SupabaseConfig.isConfigured) {
+        return null;
+      }
+      final isLoggingIn = state.matchedLocation == '/login';
+      if (currentUser == null && !isLoggingIn) {
+        return '/login';
+      }
+      if (currentUser != null && isLoggingIn) {
+        return '/';
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/',
@@ -18,23 +36,34 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         name: 'login',
-        builder: (context, state) => const _AuthPlaceholderScreen(),
+        builder: (context, state) => const LoginScreen(),
       ),
     ],
   );
 });
 
-class _CoreBootstrapScreen extends StatelessWidget {
+class _CoreBootstrapScreen extends ConsumerWidget {
   const _CoreBootstrapScreen();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final supabaseReady = SupabaseConfig.isConfigured;
+    final currentUser = ref.watch(currentUserProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notify'),
+        actions: [
+          if (currentUser != null)
+            IconButton(
+              tooltip: 'Keluar',
+              onPressed: () {
+                ref.read(authControllerProvider.notifier).signOut();
+              },
+              icon: const Icon(Icons.logout_outlined),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -48,8 +77,8 @@ class _CoreBootstrapScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Riverpod, GoRouter, AppTheme, dan konfigurasi Supabase '
-                'sudah terpasang untuk Fase 1.',
+                'Riverpod, GoRouter, AppTheme, dan fitur Auth sudah terpasang '
+                'untuk Fase 1.',
                 style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -71,6 +100,16 @@ class _CoreBootstrapScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (currentUser != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(currentUser.displayName ?? currentUser.email),
+                    subtitle: Text(currentUser.email),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               FilledButton.icon(
                 onPressed: () => context.go('/login'),
@@ -78,37 +117,6 @@ class _CoreBootstrapScreen extends StatelessWidget {
                 label: const Text('Preview Rute Auth'),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AuthPlaceholderScreen extends StatelessWidget {
-  const _AuthPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Auth (Step 2)'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Halaman Login/Register akan dibangun di Step 2.'),
-                const SizedBox(height: AppSpacing.md),
-                OutlinedButton(
-                  onPressed: () => context.go('/'),
-                  child: const Text('Kembali ke Home'),
-                ),
-              ],
-            ),
           ),
         ),
       ),
