@@ -1,1 +1,140 @@
-// Repositori + Provider-nya
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:notify/core/config/supabase_config.dart';
+import 'package:notify/features/auth/domain/auth_model.dart';
+
+/// Kontrak repositori autentikasi agar mudah di-test dan tidak terikat langsung ke UI.
+abstract class AuthRepository {
+  AppUser? get currentUser;
+  Stream<AppUser?> watchAuthState();
+  Future<AppUser?> signInWithEmail({
+    required String email,
+    required String password,
+  });
+  Future<AppUser?> signUpWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  });
+  Future<void> signOut();
+}
+
+/// Implementasi AuthRepository menggunakan Supabase Auth.
+class SupabaseAuthRepository implements AuthRepository {
+  SupabaseAuthRepository(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  AppUser? get currentUser {
+    final user = _client.auth.currentUser;
+    return user == null ? null : AppUser.fromSupabase(user);
+  }
+
+  @override
+  Stream<AppUser?> watchAuthState() {
+    return _client.auth.onAuthStateChange.map((event) {
+      final user = event.session?.user;
+      return user == null ? null : AppUser.fromSupabase(user);
+    });
+  }
+
+  @override
+  Future<AppUser?> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _client.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
+    final user = response.user;
+    return user == null ? null : AppUser.fromSupabase(user);
+  }
+
+  @override
+  Future<AppUser?> signUpWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    final response = await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: displayName != null && displayName.trim().isNotEmpty
+          ? {'display_name': displayName.trim()}
+          : null,
+    );
+    final user = response.user;
+    return user == null ? null : AppUser.fromSupabase(user);
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _client.auth.signOut();
+  }
+}
+
+/// Fallback aman saat SUPABASE_URL / SUPABASE_ANON_KEY belum dikonfigurasi.
+class UnconfiguredAuthRepository implements AuthRepository {
+  final _controller = StreamController<AppUser?>.broadcast();
+  AppUser? _user;
+
+  @override
+  AppUser? get currentUser => _user;
+
+  @override
+  Stream<AppUser?> watchAuthState() => _controller.stream;
+
+  @override
+  Future<AppUser?> signInWithEmail({
+    required String email,
+    required String password,
+  }) {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Jalankan dengan '
+      '--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...',
+    );
+  }
+
+  @override
+  Future<AppUser?> signUpWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  }) {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Jalankan dengan '
+      '--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...',
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    _controller.add(null);
+  }
+}
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  if (!SupabaseConfig.isConfigured) {
+    return UnconfiguredAuthRepository();
+  }
+  return SupabaseAuthRepository(Supabase.instance.client);
+});
+
+final authStateProvider = StreamProvider<AppUser?>((ref) {
+  final repository = ref.watch(authRepositoryProvider);
+  return repository.watchAuthState();
+});
+
+final currentUserProvider = Provider<AppUser?>((ref) {
+  final asyncUser = ref.watch(authStateProvider);
+  return asyncUser.maybeWhen(
+    data: (user) => user,
+    orElse: () => ref.watch(authRepositoryProvider).currentUser,
+  );
+});
