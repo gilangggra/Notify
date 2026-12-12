@@ -1,0 +1,97 @@
+/// Model domain untuk Workspace di Notify.
+class WorkspaceModel {
+  const WorkspaceModel({
+    required this.id,
+    required this.ownerId,
+    required this.name,
+    required this.createdAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String ownerId;
+  final String name;
+  final DateTime createdAt;
+  final bool isSynced;
+
+  WorkspaceModel copyWith({
+    String? id,
+    String? ownerId,
+    String? name,
+    DateTime? createdAt,
+    bool? isSynced,
+  }) {
+    return WorkspaceModel(
+      id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
+      name: name ?? this.name,
+      createdAt: createdAt ?? this.createdAt,
+      isSynced: isSynced ?? this.isSynced,
+    );
+  }
+}
+
+/// Model domain untuk halaman/catatan (mendukung nested pages via [parentId]).
+class PageNode {
+  const PageNode({
+    required this.id,
+    required this.workspaceId,
+    this.parentId,
+    required this.title,
+    this.icon,
+    this.contentJson = '{}',
+    this.isArchived = false,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String workspaceId;
+  final String? parentId;
+  final String title;
+  final String? icon;
+  final String contentJson;
+  final bool isArchived;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isSynced;
+
+  PageNode copyWith({
+    String? id,
+    String? workspaceId,
+    String? parentId,
+    bool clearParentId = false,
+    String? title,
+    String? icon,
+    String? contentJson,
+    bool? isArchived,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? isSynced,
+  }) {
+    return PageNode(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      parentId: clearParentId ? null : (parentId ?? this.parentId),
+      title: title ?? this.title,
+      icon: icon ?? this.icon,
+      contentJson: contentJson ?? this.contentJson,
+      isArchived: isArchived ?? this.isArchived,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isSynced: isSynced ?? this.isSynced,
+    );
+  }
+}
+
+/// Node pohon halaman untuk rendering sidebar/drawer bertingkat.
+class PageTreeEntry {
+  const PageTreeEntry({
+    required this.page,
+    this.children = const [],
+  });
+
+  final PageNode page;
+  final List<PageTreeEntry> children;
+}

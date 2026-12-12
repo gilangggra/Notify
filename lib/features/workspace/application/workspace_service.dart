@@ -1,0 +1,91 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:notify/features/workspace/data/workspace_repository.dart';
+import 'package:notify/features/workspace/domain/workspace_models.dart';
+
+/// Service / UseCase untuk operasi workspace, tree halaman, dan pencarian.
+class WorkspaceService {
+  const WorkspaceService(this._repository);
+
+  final WorkspaceRepository _repository;
+
+  Future<PageNode> createPage({
+    required String workspaceId,
+    String? parentId,
+    String title = 'Untitled',
+    String? icon,
+  }) {
+    return _repository.createPage(
+      workspaceId: workspaceId,
+      parentId: parentId,
+      title: title,
+      icon: icon,
+    );
+  }
+
+  Future<void> renamePage({
+    required String pageId,
+    required String title,
+  }) {
+    return _repository.renamePage(pageId: pageId, title: title);
+  }
+
+  Future<void> moveToTrash(String pageId) {
+    return _repository.setPageArchived(pageId: pageId, isArchived: true);
+  }
+
+  Future<void> restoreFromTrash(String pageId) {
+    return _repository.setPageArchived(pageId: pageId, isArchived: false);
+  }
+
+  Future<void> deletePermanently(String pageId) {
+    return _repository.deletePagePermanently(pageId);
+  }
+
+  Future<void> sync(String ownerId) {
+    return _repository.syncFromRemote(ownerId);
+  }
+
+  /// Mengubah daftar halaman datar menjadi struktur pohon bertingkat.
+  List<PageTreeEntry> buildPageTree(List<PageNode> pages) {
+    final byParent = <String?, List<PageNode>>{};
+    final validIds = pages.map((p) => p.id).toSet();
+
+    for (final page in pages) {
+      // Jika parentId tidak ditemukan (misalnya parent di-archive), tampilkan di root.
+      final parentKey =
+          page.parentId != null && validIds.contains(page.parentId)
+              ? page.parentId
+              : null;
+      byParent.putIfAbsent(parentKey, () => []).add(page);
+    }
+
+    List<PageTreeEntry> buildChildren(String? parentId) {
+      final children = byParent[parentId] ?? const [];
+      return children
+          .map(
+            (page) => PageTreeEntry(
+              page: page,
+              children: buildChildren(page.id),
+            ),
+          )
+          .toList();
+    }
+
+    return buildChildren(null);
+  }
+
+  /// Filter halaman berdasarkan kata kunci pencarian judul.
+  List<PageNode> searchPages(List<PageNode> pages, String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return pages;
+    return pages
+        .where((page) => page.title.toLowerCase().contains(normalized))
+        .toList();
+  }
+}
+
+final workspaceServiceProvider = Provider<WorkspaceService>((ref) {
+  final repository = ref.watch(workspaceRepositoryProvider);
+  return WorkspaceService(repository);
+});
