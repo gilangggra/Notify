@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:notify/core/database/app_database.dart';
 import 'package:notify/features/auth/application/auth_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/domain/auth_model.dart';
@@ -85,17 +88,21 @@ void main() {
   group('LoginScreen UI', () {
     testWidgets('navigates to login and toggles between sign in and register',
         (WidgetTester tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            appDatabaseProvider.overrideWithValue(db),
             authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
           ],
           child: const NotifyApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('Preview Rute Auth'));
+      await tester.tap(find.byIcon(Icons.login_outlined));
       await tester.pumpAndSettle();
 
       expect(find.text('Masuk ke Notify'), findsOneWidget);
@@ -108,21 +115,29 @@ void main() {
 
       expect(find.text('Buat Akun Notify'), findsOneWidget);
       expect(find.text('Nama Tampilan'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(db.close);
     });
 
     testWidgets('shows inline validation errors when submitting empty form',
         (WidgetTester tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            appDatabaseProvider.overrideWithValue(db),
             authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
           ],
           child: const NotifyApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('Preview Rute Auth'));
+      await tester.tap(find.byIcon(Icons.login_outlined));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Masuk'));
@@ -130,6 +145,10 @@ void main() {
 
       expect(find.text('Email wajib diisi.'), findsOneWidget);
       expect(find.text('Password wajib diisi.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(db.close);
     });
   });
 }
