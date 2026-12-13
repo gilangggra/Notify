@@ -1,0 +1,303 @@
+import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/sync_service.dart';
+import 'package:notify/features/editor/data/editor_repository.dart';
+import 'package:notify/features/editor/domain/editor_models.dart';
+import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
+import 'package:notify/features/workspace/data/workspace_repository.dart';
+
+/// Gateway palsu yang meniru aturan foreign key di server.
+class FakeGateway implements RemoteGateway {
+  FakeGateway({this.userId = 'user-1'});
+
+  @override
+  String? userId;
+
+  bool failPageUpsert = false;
+  bool failWorkspaceUpsert = false;
+  bool failDelete = false;
+
+  final workspaces = <String, Map<String, dynamic>>{};
+  final pages = <String, Map<String, dynamic>>{};
+  final calls = <String>[];
+
+  @override
+  Future<void> upsertWorkspace(Map<String, dynamic> row) async {
+    if (failWorkspaceUpsert) throw Exception('network down');
+    calls.add('ws:${row['id']}');
+    workspaces[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> upsertPage(Map<String, dynamic> row) async {
+    if (failPageUpsert) throw Exception('network down');
+    if (!workspaces.containsKey(row['workspace_id'])) {
+      throw Exception('FK violation: workspace belum ada');
+    }
+    final parentId = row['parent_id'];
+    if (parentId != null && !pages.containsKey(parentId)) {
+      throw Exception('FK violation: parent belum ada');
+    }
+    calls.add('page:${row['id']}');
+    pages[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> deletePage(String id) async {
+    if (failDelete) throw Exception('network down');
+    pages.remove(id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId) async =>
+      workspaces.values.where((w) => w['owner_id'] == ownerId).toList();
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPages(String workspaceId) async =>
+      pages.values.where((p) => p['workspace_id'] == workspaceId).toList();
+}
+
+void main() {
+  late AppDatabase db;
+  late FakeGateway gateway;
+  late SyncService sync;
+  late WorkspaceRepository workspaceRepo;
+  late EditorRepository editorRepo;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    gateway = FakeGateway();
+    sync = SyncService(db: db, gateway: gateway);
+    workspaceRepo = WorkspaceRepository(db: db, sync: sync);
+    editorRepo = EditorRepository(db: db, sync: sync);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<Page> readPage(String id) {
+    return (db.select(db.pages)..where((t) => t.id.equals(id))).getSingle();
+  }
+
+  group('SyncService push', () {
+    test('mengirim workspace sebelum halaman dan induk sebelum anak', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final parent = await workspaceRepo.createPage(workspaceId: ws.id);
+      final child = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        parentId: parent.id,
+      );
+
+      final allSynced = await sync.pushPending();
+
+      expect(allSynced, isTrue);
+      expect(gateway.calls.first, 'ws:${ws.id}');
+      expect(
+        gateway.calls.indexOf('page:${parent.id}'),
+        lessThan(gateway.calls.indexOf('page:${child.id}')),
+      );
+      expect((await readPage(parent.id)).isSynced, isTrue);
+      expect((await readPage(child.id)).isSynced, isTrue);
+    });
+
+    test('baris yang gagal tetap tertunda lalu terkirim pada retry', () async {
+      gateway.failPageUpsert = true;
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(workspaceId: ws.id);
+
+      expect(await sync.pushPending(), isFalse);
+      expect((await readPage(page.id)).isSynced, isFalse);
+      expect(gateway.pages, isEmpty);
+
+      gateway.failPageUpsert = false;
+      expect(await sync.pushPending(), isTrue);
+      expect((await readPage(page.id)).isSynced, isTrue);
+      expect(gateway.pages.containsKey(page.id), isTrue);
+    });
+
+    test('data mode lokal (guest) tidak dikirim ke cloud', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace(guestOwnerId);
+      await workspaceRepo.createPage(workspaceId: ws.id);
+
+      await sync.pushPending();
+
+      expect(gateway.workspaces, isEmpty);
+      expect(gateway.pages, isEmpty);
+    });
+  });
+
+  group('EditorRepository save', () {
+    test('menyimpan konten ke cloud dan melaporkan status sebenarnya', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(workspaceId: ws.id);
+
+      final synced = await editorRepo.savePageContent(
+        pageId: page.id,
+        contentJson: '{"document":{"type":"page","children":[]}}',
+      );
+
+      expect(synced, isTrue);
+      expect(gateway.pages[page.id]?['content'], isA<Map>());
+    });
+
+    test('tidak melaporkan Saved saat cloud gagal', () async {
+      gateway.failPageUpsert = true;
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(workspaceId: ws.id);
+
+      final synced = await editorRepo.savePageContent(
+        pageId: page.id,
+        contentJson: '{"document":{"type":"page","children":[]}}',
+      );
+
+      expect(synced, isFalse);
+      final row = await readPage(page.id);
+      expect(row.isSynced, isFalse);
+      expect(row.contentJson, contains('document'));
+    });
+  });
+
+  group('SyncService pull', () {
+    test('tidak menimpa perubahan lokal yang belum terkirim', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        title: 'Remote',
+      );
+      await sync.pushPending();
+
+      gateway.failPageUpsert = true;
+      await workspaceRepo.renamePage(pageId: page.id, title: 'Lokal Baru');
+      await sync.pushPending();
+      expect((await readPage(page.id)).isSynced, isFalse);
+
+      await sync.pullFromRemote('user-1');
+
+      expect((await readPage(page.id)).title, 'Lokal Baru');
+    });
+  });
+
+  group('Hapus permanen', () {
+    test('halaman tetap ada jika penghapusan cloud gagal', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(workspaceId: ws.id);
+      await sync.pushPending();
+
+      gateway.failDelete = true;
+      await expectLater(
+        workspaceRepo.deletePagePermanently(page.id),
+        throwsException,
+      );
+      expect((await readPage(page.id)).id, page.id);
+
+      gateway.failDelete = false;
+      await workspaceRepo.deletePagePermanently(page.id);
+      expect(gateway.pages.containsKey(page.id), isFalse);
+      final rows = await db.select(db.pages).get();
+      expect(rows.where((p) => p.id == page.id), isEmpty);
+    });
+
+    test('anak naik ke root saat induk dihapus', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final parent = await workspaceRepo.createPage(workspaceId: ws.id);
+      final child = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        parentId: parent.id,
+      );
+      await sync.pushPending();
+
+      await workspaceRepo.deletePagePermanently(parent.id);
+
+      expect((await readPage(child.id)).parentId, isNull);
+    });
+  });
+
+  group('Data mode lokal setelah login', () {
+    test('workspace lokal diadopsi jika akun belum punya workspace', () async {
+      final guestWs = await workspaceRepo.ensureDefaultWorkspace(guestOwnerId);
+      final page = await workspaceRepo.createPage(
+        workspaceId: guestWs.id,
+        title: 'Catatan Tamu',
+      );
+
+      final ws = await workspaceRepo.prepareWorkspace('user-1');
+
+      expect(ws.id, guestWs.id);
+      expect(ws.ownerId, 'user-1');
+      expect((await readPage(page.id)).workspaceId, guestWs.id);
+      await sync.pushPending();
+      expect(gateway.pages.containsKey(page.id), isTrue);
+    });
+
+    test('halaman lokal digabung ke workspace akun yang sudah ada', () async {
+      final guestWs = await workspaceRepo.ensureDefaultWorkspace(guestOwnerId);
+      final page = await workspaceRepo.createPage(
+        workspaceId: guestWs.id,
+        title: 'Catatan Tamu',
+      );
+      gateway.workspaces['ws-remote'] = {
+        'id': 'ws-remote',
+        'owner_id': 'user-1',
+        'name': 'Workspace Cloud',
+        'created_at': DateTime.utc(2026, 1, 1).toIso8601String(),
+      };
+
+      final ws = await workspaceRepo.prepareWorkspace('user-1');
+
+      expect(ws.id, 'ws-remote');
+      expect((await readPage(page.id)).workspaceId, 'ws-remote');
+      final guestRows = await (db.select(db.workspaces)
+            ..where((t) => t.ownerId.equals(guestOwnerId)))
+          .get();
+      expect(guestRows, isEmpty);
+    });
+  });
+
+  group('EditorController flush', () {
+    test('flush menyimpan edit terakhir tanpa menunggu debounce', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(workspaceId: ws.id);
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          remoteGatewayProvider.overrideWithValue(gateway),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final editorState = EditorState.blank(withInitialText: true);
+      final tx = editorState.transaction
+        ..insertText(editorState.document.root.children.first, 0, 'Edit akhir');
+      await editorState.apply(tx);
+
+      final controller = container.read(editorControllerProvider.notifier);
+      controller.scheduleAutoSave(pageId: page.id, editorState: editorState);
+      expect(container.read(editorControllerProvider), EditorSyncStatus.saving);
+
+      // Simulasi halaman ditutup: flush lalu dispose editor.
+      final flushing = controller.flush();
+      editorState.dispose();
+      await flushing;
+
+      expect((await readPage(page.id)).contentJson, contains('Edit akhir'));
+      expect(container.read(editorControllerProvider), EditorSyncStatus.saved);
+    });
+
+    test('flush tanpa perubahan tertunda tidak melakukan apa pun', () async {
+      final container = ProviderContainer(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(editorControllerProvider.notifier).flush();
+
+      expect(container.read(editorControllerProvider), EditorSyncStatus.saved);
+    });
+  });
+}

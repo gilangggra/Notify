@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
 import 'package:notify/features/editor/data/editor_repository.dart';
 import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
@@ -19,8 +20,9 @@ void main() {
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      workspaceRepo = WorkspaceRepository(db: db);
-      editorRepo = EditorRepository(db: db);
+      final sync = SyncService(db: db);
+      workspaceRepo = WorkspaceRepository(db: db, sync: sync);
+      editorRepo = EditorRepository(db: db, sync: sync);
       editorService = EditorService(editorRepo);
     });
 
@@ -67,7 +69,10 @@ void main() {
     testWidgets('renders AppFlowyEditor and sync status chip',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
-      final workspaceRepo = WorkspaceRepository(db: db);
+      final workspaceRepo = WorkspaceRepository(
+        db: db,
+        sync: SyncService(db: db),
+      );
       final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
       final page = await workspaceRepo.createPage(
         workspaceId: ws.id,

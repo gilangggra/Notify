@@ -53,7 +53,7 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: main
+      ref: cabdd2819d5796787c2a808e6f2161e21251d8fd
       resolved-ref: cabdd2819d5796787c2a808e6f2161e21251d8fd
       url: "https://github.com/AppFlowy-IO/appflowy-editor.git"
     source: git

@@ -38,10 +38,20 @@ class EditorService {
     required String pageId,
     required EditorState editorState,
   }) {
-    final json = serializeDocument(editorState);
+    return saveContentJson(
+      pageId: pageId,
+      contentJson: serializeDocument(editorState),
+    );
+  }
+
+  /// Menyimpan JSON yang sudah diserialisasi (aman dipakai setelah editor di-dispose).
+  Future<bool> saveContentJson({
+    required String pageId,
+    required String contentJson,
+  }) {
     return _repository.savePageContent(
       pageId: pageId,
-      contentJson: json,
+      contentJson: contentJson,
     );
   }
 }

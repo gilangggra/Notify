@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,15 +8,22 @@ import 'package:notify/features/auth/presentation/screens/login_screen.dart';
 import 'package:notify/features/workspace/presentation/screens/workspace_home_screen.dart';
 
 /// Provider router utama aplikasi dengan auth redirect guard.
+///
+/// Router dibuat SEKALI. Perubahan status login hanya memicu evaluasi ulang
+/// `redirect` lewat [GoRouter.refreshListenable], tanpa mereset stack navigasi.
 final goRouterProvider = Provider<GoRouter>((ref) {
-  final currentUser = ref.watch(currentUserProvider);
+  final authChanges = ValueNotifier<int>(0);
+  ref.onDispose(authChanges.dispose);
+  ref.listen(currentUserProvider, (_, _) => authChanges.value++);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/',
+    refreshListenable: authChanges,
     redirect: (context, state) {
       if (!SupabaseConfig.isConfigured) {
         return null;
       }
+      final currentUser = ref.read(currentUserProvider);
       final isLoggingIn = state.matchedLocation == '/login';
       if (currentUser == null && !isLoggingIn) {
         return '/login';
@@ -38,4 +46,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });

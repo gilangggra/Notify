@@ -1,30 +1,28 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
-/// Repositori local-first (Drift) dengan sinkronisasi opsional ke Supabase.
+/// Repositori local-first (Drift). Sinkronisasi cloud didelegasikan ke [SyncService].
 class WorkspaceRepository {
   WorkspaceRepository({
     required this._db,
-    this._supabase,
+    required this._sync,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
-  final SupabaseClient? _supabase;
+  final SyncService _sync;
   final Uuid _uuid;
 
-  static const String localGuestOwnerId = 'local-guest';
+  static const String localGuestOwnerId = guestOwnerId;
 
   Stream<List<WorkspaceModel>> watchWorkspaces(String ownerId) {
     final query = _db.select(_db.workspaces)
@@ -36,9 +34,34 @@ class WorkspaceRepository {
         );
   }
 
+  /// Menyiapkan workspace aktif:
+  /// 1. (login) tarik data cloud terlebih dahulu agar tidak membuat workspace ganda,
+  /// 2. (login) pindahkan data mode lokal ke akun,
+  /// 3. pastikan ada workspace default,
+  /// 4. kirim perubahan tertunda di background.
+  Future<WorkspaceModel> prepareWorkspace(String ownerId) async {
+    if (ownerId != localGuestOwnerId) {
+      if (_sync.isRemoteEnabled) {
+        try {
+          await _sync
+              .pullFromRemote(ownerId)
+              .timeout(const Duration(seconds: 8));
+        } catch (error) {
+          debugPrint('[WorkspaceRepository] Pull awal gagal/timeout: $error');
+        }
+      }
+      await adoptGuestData(ownerId);
+    }
+
+    final workspace = await ensureDefaultWorkspace(ownerId);
+    _pushInBackground();
+    return workspace;
+  }
+
   Future<WorkspaceModel> ensureDefaultWorkspace(String ownerId) async {
     final existing = await (_db.select(_db.workspaces)
           ..where((t) => t.ownerId.equals(ownerId))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
           ..limit(1))
         .getSingleOrNull();
 
@@ -59,15 +82,66 @@ class WorkspaceRepository {
           ),
         );
 
-    final created = WorkspaceModel(
+    _pushInBackground();
+    return WorkspaceModel(
       id: id,
       ownerId: ownerId,
       name: defaultName,
       createdAt: now,
     );
+  }
 
-    unawaited(_syncWorkspaceToRemote(created));
-    return created;
+  /// Memindahkan data yang dibuat saat mode lokal (tanpa login) ke akun [ownerId].
+  ///
+  /// Jika akun belum punya workspace, workspace lokal pertama diadopsi.
+  /// Jika sudah punya, halaman lokal digabungkan ke workspace pertama akun.
+  Future<void> adoptGuestData(String ownerId) async {
+    if (ownerId == localGuestOwnerId) return;
+
+    final guestWorkspaces = await (_db.select(_db.workspaces)
+          ..where((t) => t.ownerId.equals(localGuestOwnerId))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+    if (guestWorkspaces.isEmpty) return;
+
+    final target = await (_db.select(_db.workspaces)
+          ..where((t) => t.ownerId.equals(ownerId))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+
+    await _db.transaction(() async {
+      String? targetId = target?.id;
+
+      for (final guest in guestWorkspaces) {
+        if (targetId == null) {
+          targetId = guest.id;
+          await (_db.update(_db.workspaces)
+                ..where((t) => t.id.equals(guest.id)))
+              .write(
+            WorkspacesCompanion(
+              ownerId: Value(ownerId),
+              isSynced: const Value(false),
+            ),
+          );
+          await (_db.update(_db.pages)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(const PagesCompanion(isSynced: Value(false)));
+        } else {
+          await (_db.update(_db.pages)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(
+            PagesCompanion(
+              workspaceId: Value(targetId),
+              isSynced: const Value(false),
+            ),
+          );
+          await (_db.delete(_db.workspaces)
+                ..where((t) => t.id.equals(guest.id)))
+              .go();
+        }
+      }
+    });
   }
 
   Stream<List<PageNode>> watchPages(
@@ -77,8 +151,7 @@ class WorkspaceRepository {
     final query = _db.select(_db.pages)
       ..where(
         (t) =>
-            t.workspaceId.equals(workspaceId) &
-            t.isArchived.equals(archived),
+            t.workspaceId.equals(workspaceId) & t.isArchived.equals(archived),
       )
       ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
 
@@ -107,7 +180,8 @@ class WorkspaceRepository {
           ),
         );
 
-    final created = PageNode(
+    _pushInBackground();
+    return PageNode(
       id: id,
       workspaceId: workspaceId,
       parentId: parentId,
@@ -116,160 +190,66 @@ class WorkspaceRepository {
       createdAt: now,
       updatedAt: now,
     );
-
-    unawaited(_syncPageUpsertToRemote(created));
-    return created;
   }
 
   Future<void> renamePage({
     required String pageId,
     required String title,
   }) async {
-    final now = DateTime.now().toUtc();
     final cleanTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
 
     await (_db.update(_db.pages)..where((t) => t.id.equals(pageId))).write(
       PagesCompanion(
         title: Value(cleanTitle),
-        updatedAt: Value(now),
+        updatedAt: Value(DateTime.now().toUtc()),
         isSynced: const Value(false),
       ),
     );
-
-    final updated = await (_db.select(_db.pages)
-          ..where((t) => t.id.equals(pageId)))
-        .getSingleOrNull();
-    if (updated != null) {
-      unawaited(_syncPageUpsertToRemote(_mapPage(updated)));
-    }
+    _pushInBackground();
   }
 
   Future<void> setPageArchived({
     required String pageId,
     required bool isArchived,
   }) async {
-    final now = DateTime.now().toUtc();
-
     await (_db.update(_db.pages)..where((t) => t.id.equals(pageId))).write(
       PagesCompanion(
         isArchived: Value(isArchived),
-        updatedAt: Value(now),
+        updatedAt: Value(DateTime.now().toUtc()),
         isSynced: const Value(false),
       ),
     );
-
-    final updated = await (_db.select(_db.pages)
-          ..where((t) => t.id.equals(pageId)))
-        .getSingleOrNull();
-    if (updated != null) {
-      unawaited(_syncPageUpsertToRemote(_mapPage(updated)));
-    }
+    _pushInBackground();
   }
 
+  /// Menghapus halaman secara permanen. Cloud dihapus lebih dulu; bila gagal,
+  /// error dilempar dan halaman tetap ada di Trash (tidak "hidup kembali" saat pull).
   Future<void> deletePagePermanently(String pageId) async {
-    await (_db.delete(_db.pages)..where((t) => t.id.equals(pageId))).go();
+    await _sync.deletePageRemote(pageId);
 
-    final client = _supabase;
-    if (client == null) return;
-    try {
-      await client.from('pages').delete().eq('id', pageId);
-    } catch (error) {
-      debugPrint('[WorkspaceRepository] Gagal hapus page di Supabase: $error');
-    }
+    await _db.transaction(() async {
+      // Anak dari halaman yang dihapus naik ke root (sama dengan ON DELETE SET NULL di server).
+      await (_db.update(_db.pages)..where((t) => t.parentId.equals(pageId)))
+          .write(
+        const PagesCompanion(
+          parentId: Value(null),
+          isSynced: Value(false),
+        ),
+      );
+      await (_db.delete(_db.pages)..where((t) => t.id.equals(pageId))).go();
+    });
+    _pushInBackground();
   }
 
+  /// Sinkronisasi manual: kirim perubahan lokal, lalu tarik data cloud.
   Future<void> syncFromRemote(String ownerId) async {
-    final client = _supabase;
-    if (client == null || ownerId == localGuestOwnerId) return;
-
-    final remoteWorkspaces = await client
-        .from('workspaces')
-        .select()
-        .eq('owner_id', ownerId);
-
-    for (final row in remoteWorkspaces) {
-      final wsId = row['id'] as String;
-      await _db.into(_db.workspaces).insertOnConflictUpdate(
-            WorkspacesCompanion.insert(
-              id: wsId,
-              ownerId: row['owner_id'] as String,
-              name: row['name'] as String,
-              createdAt: DateTime.parse(row['created_at'] as String),
-              isSynced: const Value(true),
-            ),
-          );
-
-      final remotePages = await client
-          .from('pages')
-          .select()
-          .eq('workspace_id', wsId);
-
-      for (final p in remotePages) {
-        final content = p['content'];
-        final contentJson =
-            content is String ? content : jsonEncode(content ?? {});
-        await _db.into(_db.pages).insertOnConflictUpdate(
-              PagesCompanion.insert(
-                id: p['id'] as String,
-                workspaceId: p['workspace_id'] as String,
-                parentId: Value(p['parent_id'] as String?),
-                title: Value((p['title'] as String?) ?? 'Untitled'),
-                icon: Value(p['icon'] as String?),
-                contentJson: Value(contentJson),
-                isArchived: Value((p['is_archived'] as bool?) ?? false),
-                createdAt: DateTime.parse(p['created_at'] as String),
-                updatedAt: DateTime.parse(p['updated_at'] as String),
-                isSynced: const Value(true),
-              ),
-            );
-      }
-    }
+    if (!_sync.isRemoteEnabled || ownerId == localGuestOwnerId) return;
+    await _sync.pushPending();
+    await _sync.pullFromRemote(ownerId);
   }
 
-  Future<void> _syncWorkspaceToRemote(WorkspaceModel workspace) async {
-    final client = _supabase;
-    if (client == null || workspace.ownerId == localGuestOwnerId) return;
-
-    try {
-      await client.from('workspaces').upsert({
-        'id': workspace.id,
-        'owner_id': workspace.ownerId,
-        'name': workspace.name,
-        'created_at': workspace.createdAt.toIso8601String(),
-      });
-      await (_db.update(_db.workspaces)
-            ..where((t) => t.id.equals(workspace.id)))
-          .write(const WorkspacesCompanion(isSynced: Value(true)));
-    } catch (error) {
-      debugPrint(
-        '[WorkspaceRepository] Gagal sync workspace ke Supabase: $error',
-      );
-    }
-  }
-
-  Future<void> _syncPageUpsertToRemote(PageNode page) async {
-    final client = _supabase;
-    if (client == null) return;
-
-    try {
-      final decodedContent = jsonDecode(page.contentJson);
-      await client.from('pages').upsert({
-        'id': page.id,
-        'workspace_id': page.workspaceId,
-        'parent_id': page.parentId,
-        'title': page.title,
-        'icon': page.icon,
-        'content': decodedContent,
-        'is_archived': page.isArchived,
-        'created_at': page.createdAt.toIso8601String(),
-        'updated_at': page.updatedAt.toIso8601String(),
-      });
-      await (_db.update(_db.pages)..where((t) => t.id.equals(page.id))).write(
-        const PagesCompanion(isSynced: Value(true)),
-      );
-    } catch (error) {
-      debugPrint('[WorkspaceRepository] Gagal sync page ke Supabase: $error');
-    }
+  void _pushInBackground() {
+    unawaited(_sync.pushPending().catchError((Object _) => false));
   }
 
   WorkspaceModel _mapWorkspace(Workspace row) {
@@ -299,9 +279,10 @@ class WorkspaceRepository {
 }
 
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
-  final supabase = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
-  return WorkspaceRepository(db: db, supabase: supabase);
+  return WorkspaceRepository(
+    db: ref.watch(appDatabaseProvider),
+    sync: ref.watch(syncServiceProvider),
+  );
 });
 
 final currentOwnerIdProvider = Provider<String>((ref) {
@@ -312,7 +293,7 @@ final currentOwnerIdProvider = Provider<String>((ref) {
 final activeWorkspaceProvider = FutureProvider<WorkspaceModel>((ref) async {
   final repo = ref.watch(workspaceRepositoryProvider);
   final ownerId = ref.watch(currentOwnerIdProvider);
-  return repo.ensureDefaultWorkspace(ownerId);
+  return repo.prepareWorkspace(ownerId);
 });
 
 final activePagesProvider = StreamProvider<List<PageNode>>((ref) {

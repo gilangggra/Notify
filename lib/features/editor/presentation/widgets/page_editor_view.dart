@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,14 +23,18 @@ class PageEditorView extends ConsumerStatefulWidget {
   ConsumerState<PageEditorView> createState() => _PageEditorViewState();
 }
 
-class _PageEditorViewState extends ConsumerState<PageEditorView> {
+class _PageEditorViewState extends ConsumerState<PageEditorView>
+    with WidgetsBindingObserver {
   late final EditorState _editorState;
   late final EditorScrollController _scrollController;
+  late final EditorController _editorController;
   StreamSubscription<EditorTransactionValue>? _transactionSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _editorController = ref.read(editorControllerProvider.notifier);
     final editorService = ref.read(editorServiceProvider);
     _editorState = editorService.createEditorState(widget.page.contentJson);
     _scrollController = EditorScrollController(
@@ -57,8 +61,19 @@ class _PageEditorViewState extends ConsumerState<PageEditorView> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Simpan segera saat app tidak lagi aktif agar edit terakhir tidak hilang.
+    if (state != AppLifecycleState.resumed) {
+      unawaited(_editorController.flush());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _transactionSub?.cancel();
+    // Flush dulu (serialisasi sinkron) sebelum editor di-dispose.
+    unawaited(_editorController.flush());
     _scrollController.dispose();
     _editorState.dispose();
     super.dispose();

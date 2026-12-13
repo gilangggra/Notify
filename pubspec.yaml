@@ -41,7 +41,9 @@ dependencies:
   appflowy_editor:
     git:
       url: https://github.com/AppFlowy-IO/appflowy-editor.git
-      ref: main
+      # Dikunci ke commit tertentu agar build reproduksibel. Versi 6.2.0 di
+      # pub.dev belum kompatibel dengan Flutter SDK terbaru (onFocusReceived).
+      ref: cabdd2819d5796787c2a808e6f2161e21251d8fd
   uuid: ^4.7.0
   drift: ^2.36.0
   drift_flutter: ^0.3.1

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/main.dart';
@@ -16,7 +17,7 @@ void main() {
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      repository = WorkspaceRepository(db: db);
+      repository = WorkspaceRepository(db: db, sync: SyncService(db: db));
       service = WorkspaceService(repository);
     });
 

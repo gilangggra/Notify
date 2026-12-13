@@ -1,64 +1,49 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/sync_service.dart';
 
-/// Repositori untuk menyimpan dan menyinkronkan konten JSON dokumen ke Drift & Supabase.
+/// Repositori untuk menyimpan konten JSON dokumen ke Drift lalu mendorongnya ke cloud.
 class EditorRepository {
-  EditorRepository({
+  const EditorRepository({
     required this._db,
-    this._supabase,
+    required this._sync,
   });
 
   final AppDatabase _db;
-  final SupabaseClient? _supabase;
+  final SyncService _sync;
 
-  /// Menyimpan konten JSON dokumen ke SQLite lokal, lalu sinkronkan ke Supabase jika aktif.
-  /// Mengembalikan `true` jika berhasil tersinkronisasi ke cloud, `false` jika hanya lokal.
+  /// Menyimpan konten ke SQLite lokal, lalu mencoba push ke cloud.
+  ///
+  /// Mengembalikan `true` hanya jika baris halaman benar-benar tersinkron
+  /// (diverifikasi dari database, bukan asumsi).
   Future<bool> savePageContent({
     required String pageId,
     required String contentJson,
   }) async {
-    final now = DateTime.now().toUtc();
-
     await (_db.update(_db.pages)..where((t) => t.id.equals(pageId))).write(
       PagesCompanion(
         contentJson: Value(contentJson),
-        updatedAt: Value(now),
+        updatedAt: Value(DateTime.now().toUtc()),
         isSynced: const Value(false),
       ),
     );
 
-    final client = _supabase;
-    if (client == null) {
-      return false;
-    }
+    if (!_sync.isRemoteEnabled) return false;
 
-    try {
-      final decoded = jsonDecode(contentJson);
-      await client.from('pages').update({
-        'content': decoded,
-        'updated_at': now.toIso8601String(),
-      }).eq('id', pageId);
+    await _sync.pushPending();
 
-      await (_db.update(_db.pages)..where((t) => t.id.equals(pageId))).write(
-        const PagesCompanion(isSynced: Value(true)),
-      );
-      return true;
-    } catch (error) {
-      debugPrint('[EditorRepository] Gagal sync konten ke Supabase: $error');
-      return false;
-    }
+    final row = await (_db.select(_db.pages)
+          ..where((t) => t.id.equals(pageId)))
+        .getSingleOrNull();
+    return row?.isSynced ?? false;
   }
 }
 
 final editorRepositoryProvider = Provider<EditorRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
-  final supabase = SupabaseConfig.isConfigured ? Supabase.instance.client : null;
-  return EditorRepository(db: db, supabase: supabase);
+  return EditorRepository(
+    db: ref.watch(appDatabaseProvider),
+    sync: ref.watch(syncServiceProvider),
+  );
 });
