@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
@@ -216,52 +217,9 @@ class WorkspaceHomeScreen extends ConsumerWidget {
               );
             }
 
-            return Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          selectedPage.title,
-                          style: theme.textTheme.headlineSmall,
-                        ),
-                      ),
-                      Chip(
-                        avatar: Icon(
-                          selectedPage.isSynced
-                              ? Icons.cloud_done_outlined
-                              : Icons.cloud_off_outlined,
-                          size: 16,
-                        ),
-                        label: Text(
-                          selectedPage.isSynced ? 'Synced' : 'Lokal',
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Expanded(
-                    child: Card(
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Text(
-                            'Editor blok (AppFlowyEditor) untuk halaman '
-                            '"${selectedPage.title}" akan dihubungkan di Step 5.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            return PageEditorView(
+              key: ValueKey(selectedPage.id),
+              page: selectedPage,
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),

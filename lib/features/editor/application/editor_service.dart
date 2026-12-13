@@ -1,0 +1,52 @@
+import 'dart:convert';
+
+import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:notify/features/editor/data/editor_repository.dart';
+
+/// Service / UseCase untuk konversi dokumen AppFlowyEditor <-> JSON dan penyimpanan.
+class EditorService {
+  const EditorService(this._repository);
+
+  final EditorRepository _repository;
+
+  /// Membuat [EditorState] dari [contentJson] halaman, fallback ke dokumen kosong jika invalid.
+  EditorState createEditorState(String contentJson) {
+    final trimmed = contentJson.trim();
+    if (trimmed.isEmpty || trimmed == '{}') {
+      return EditorState.blank(withInitialText: true);
+    }
+
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic> && decoded.containsKey('document')) {
+        return EditorState(document: Document.fromJson(decoded));
+      }
+    } catch (_) {
+      // Fallback ke dokumen kosong jika JSON lama/rusak.
+    }
+    return EditorState.blank(withInitialText: true);
+  }
+
+  /// Mengubah isi [EditorState] menjadi string JSON untuk disimpan di Drift & Supabase.
+  String serializeDocument(EditorState editorState) {
+    return jsonEncode(editorState.document.toJson());
+  }
+
+  Future<bool> saveContent({
+    required String pageId,
+    required EditorState editorState,
+  }) {
+    final json = serializeDocument(editorState);
+    return _repository.savePageContent(
+      pageId: pageId,
+      contentJson: json,
+    );
+  }
+}
+
+final editorServiceProvider = Provider<EditorService>((ref) {
+  final repository = ref.watch(editorRepositoryProvider);
+  return EditorService(repository);
+});
