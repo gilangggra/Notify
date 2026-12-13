@@ -84,6 +84,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Form(
                 key: _formKey,
                 child: AutofillGroup(
+                  onDisposeAction: _isRegisterMode
+                      ? AutofillContextAction.cancel
+                      : AutofillContextAction.commit,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -165,25 +168,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ],
                       if (_isRegisterMode) ...[
                         AuthTextField(
+                          key: const ValueKey('auth_name_field'),
                           controller: _nameController,
                           label: 'Nama Tampilan',
                           hintText: 'Contoh: Gilang',
                           enabled: !isLoading,
-                          autofillHints: const [AutofillHints.name],
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
                       AuthTextField(
+                        key: const ValueKey('auth_email_field'),
                         controller: _emailController,
                         label: 'Email',
                         hintText: 'nama@email.com',
                         enabled: !isLoading,
                         keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
+                        autofillHints: _isRegisterMode
+                            ? null
+                            : const [AutofillHints.email],
                         validator: authService.validateEmail,
                       ),
                       const SizedBox(height: AppSpacing.md),
                       AuthTextField(
+                        key: const ValueKey('auth_password_field'),
                         controller: _passwordController,
                         label: 'Password',
                         hintText: 'Minimal 6 karakter',
@@ -191,7 +198,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         isPassword: true,
                         textInputAction: TextInputAction.done,
                         autofillHints: _isRegisterMode
-                            ? const [AutofillHints.newPassword]
+                            ? null
                             : const [AutofillHints.password],
                         validator: authService.validatePassword,
                         onFieldSubmitted: (_) => _submit(),

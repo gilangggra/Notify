@@ -52,6 +52,11 @@ class SupabaseAuthRepository implements AuthRepository {
       password: password,
     );
     final user = response.user;
+    if (user != null && (user.identities?.isEmpty ?? false)) {
+      // Saat konfirmasi email aktif, Supabase mengembalikan user dengan
+      // identities kosong jika email sudah pernah terdaftar.
+      throw const AuthException('User already registered');
+    }
     return user == null ? null : AppUser.fromSupabase(user);
   }
 
@@ -69,6 +74,11 @@ class SupabaseAuthRepository implements AuthRepository {
           : null,
     );
     final user = response.user;
+    if (user != null && (user.identities?.isEmpty ?? false)) {
+      // Saat konfirmasi email aktif, Supabase mengembalikan user dengan
+      // identities kosong jika email sudah pernah terdaftar.
+      throw const AuthException('User already registered');
+    }
     return user == null ? null : AppUser.fromSupabase(user);
   }
 

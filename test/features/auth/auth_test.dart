@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/features/auth/application/auth_service.dart';
@@ -37,6 +38,9 @@ class _FakeAuthRepository implements AuthRepository {
     required String password,
     String? displayName,
   }) async {
+    if (email == 'existing@example.com') {
+      throw const AuthException('User already registered');
+    }
     _user = AppUser(id: 'user-2', email: email, displayName: displayName);
     _controller.add(_user);
     return _user;
@@ -82,6 +86,22 @@ void main() {
         displayName: 'Baru',
       );
       expect(signedUp?.displayName, 'Baru');
+    });
+
+    test('maps duplicate email signUp error to friendly message', () async {
+      await expectLater(
+        service.signUp(
+          email: 'existing@example.com',
+          password: 'password123',
+        ),
+        throwsA(
+          isA<AuthFailure>().having(
+            (e) => e.message,
+            'message',
+            'Email ini sudah terdaftar. Silakan masuk.',
+          ),
+        ),
+      );
     });
   });
 

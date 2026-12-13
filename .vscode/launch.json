@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Notify (with env.json)",
+      "request": "launch",
+      "type": "dart",
+      "args": [
+        "--dart-define-from-file=env.json"
+      ]
+    },
+    {
+      "name": "Notify (Local Only)",
+      "request": "launch",
+      "type": "dart"
+    }
+  ]
+}
