@@ -38,7 +38,10 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.2.0
   supabase_flutter: ^2.18.5
-  appflowy_editor: ^6.2.0
+  appflowy_editor:
+    git:
+      url: https://github.com/AppFlowy-IO/appflowy-editor.git
+      ref: main
   uuid: ^4.7.0
   drift: ^2.36.0
   drift_flutter: ^0.3.1

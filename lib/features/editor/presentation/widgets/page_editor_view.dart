@@ -1,0 +1,165 @@
+import 'dart:async';
+
+import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/editor/application/editor_service.dart';
+import 'package:notify/features/editor/domain/editor_models.dart';
+import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
+import 'package:notify/features/workspace/domain/workspace_models.dart';
+
+/// Tampilan editor blok berbasis AppFlowyEditor dengan auto-save & mobile toolbar.
+class PageEditorView extends ConsumerStatefulWidget {
+  const PageEditorView({
+    super.key,
+    required this.page,
+  });
+
+  final PageNode page;
+
+  @override
+  ConsumerState<PageEditorView> createState() => _PageEditorViewState();
+}
+
+class _PageEditorViewState extends ConsumerState<PageEditorView> {
+  late final EditorState _editorState;
+  late final EditorScrollController _scrollController;
+  StreamSubscription<EditorTransactionValue>? _transactionSub;
+
+  @override
+  void initState() {
+    super.initState();
+    final editorService = ref.read(editorServiceProvider);
+    _editorState = editorService.createEditorState(widget.page.contentJson);
+    _scrollController = EditorScrollController(
+      editorState: _editorState,
+      shrinkWrap: false,
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(editorControllerProvider.notifier).setInitialStatus(
+            isSynced: widget.page.isSynced,
+          );
+    });
+
+    _transactionSub = _editorState.transactionStream.listen((event) {
+      if (event.$1 == TransactionTime.after &&
+          event.$2.operations.isNotEmpty) {
+        ref.read(editorControllerProvider.notifier).scheduleAutoSave(
+              pageId: widget.page.id,
+              editorState: _editorState,
+            );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _transactionSub?.cancel();
+    _scrollController.dispose();
+    _editorState.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final syncStatus = ref.watch(editorControllerProvider);
+    final editorStyle = EditorStyle.mobile(
+      cursorColor: theme.colorScheme.primary,
+      dragHandleColor: theme.colorScheme.primary,
+      selectionColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+      textStyleConfiguration: TextStyleConfiguration(
+        text: TextStyle(
+          fontSize: 16,
+          height: 1.5,
+          color: theme.colorScheme.onSurface,
+        ),
+        bold: const TextStyle(fontWeight: FontWeight.w700),
+        italic: const TextStyle(fontStyle: FontStyle.italic),
+        underline: const TextStyle(decoration: TextDecoration.underline),
+        strikethrough: const TextStyle(decoration: TextDecoration.lineThrough),
+        code: TextStyle(
+          fontFamily: 'monospace',
+          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    );
+
+    return MobileToolbarV2(
+      toolbarHeight: 48,
+      toolbarItems: [
+        textDecorationMobileToolbarItemV2,
+        buildTextAndBackgroundColorMobileToolbarItem(),
+        blocksMobileToolbarItem,
+        linkMobileToolbarItem,
+        dividerMobileToolbarItem,
+      ],
+      editorState: _editorState,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.page.title,
+                    style: theme.textTheme.headlineSmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                _SyncStatusChip(status: syncStatus),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: AppFlowyEditor(
+              editorState: _editorState,
+              editorScrollController: _scrollController,
+              editorStyle: editorStyle,
+              blockComponentBuilders: standardBlockComponentBuilderMap,
+              showMagnifier: true,
+              footer: const SizedBox(height: 120),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncStatusChip extends StatelessWidget {
+  const _SyncStatusChip({required this.status});
+
+  final EditorSyncStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label) = switch (status) {
+      EditorSyncStatus.saved => (Icons.cloud_done_outlined, 'Saved'),
+      EditorSyncStatus.saving => (Icons.sync, 'Menyimpan...'),
+      EditorSyncStatus.localOnly => (Icons.cloud_off_outlined, 'Lokal'),
+      EditorSyncStatus.error => (Icons.error_outline, 'Gagal'),
+    };
+
+    return Chip(
+      avatar: Icon(icon, size: 16),
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
