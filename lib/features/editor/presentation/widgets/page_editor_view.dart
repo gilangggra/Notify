@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:notify/core/sync/realtime_models.dart';
+import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/database/application/database_service.dart';
@@ -74,18 +76,36 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     });
   }
 
-  void _reloadFromRestoredVersion(PageVersionModel version) {
+  @override
+  void didUpdateWidget(covariant PageEditorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.page.id == oldWidget.page.id &&
+        widget.page.contentJson != oldWidget.page.contentJson &&
+        !_editorController.hasPendingSaveFor(widget.page.id)) {
+      final currentJson =
+          ref.read(editorServiceProvider).serializeDocument(_editorState);
+      if (currentJson != widget.page.contentJson) {
+        _reloadFromContentJson(widget.page.contentJson);
+      }
+    }
+  }
+
+  void _reloadFromContentJson(String contentJson) {
     _transactionSub?.cancel();
     final oldScroll = _scrollController;
     final oldState = _editorState;
     setState(() {
       _editorRevision++;
-      _initEditorFromJson(version.contentJson);
+      _initEditorFromJson(contentJson);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       oldScroll.dispose();
       oldState.dispose();
     });
+  }
+
+  void _reloadFromRestoredVersion(PageVersionModel version) {
+    _reloadFromContentJson(version.contentJson);
   }
 
   void _showCommentsSheet() {
@@ -338,6 +358,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     final theme = Theme.of(context);
     final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
     final syncStatus = ref.watch(editorControllerProvider);
+    final collaborators = ref.watch(pageCollaboratorsProvider(widget.page.id));
     final builders = <String, BlockComponentBuilder>{
       ...standardBlockComponentBuilderMap,
       DatabaseEmbedBlockKeys.type: DatabaseEmbedBlockComponentBuilder(
@@ -377,45 +398,54 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  widget.page.title,
-                  style: theme.textTheme.headlineSmall,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.page.title,
+                      style: theme.textTheme.headlineSmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton(
+                    tooltip: 'Komentar',
+                    onPressed: _showCommentsSheet,
+                    icon: const Icon(Icons.comment_outlined, size: 20),
+                  ),
+                  IconButton(
+                    tooltip: 'Riwayat versi',
+                    onPressed: _showVersionsSheet,
+                    icon: const Icon(Icons.history, size: 20),
+                  ),
+                  if (canEdit) ...[
+                    IconButton(
+                      tooltip: 'Sisipkan media',
+                      onPressed: _showInsertMediaSheet,
+                      icon: const Icon(Icons.image_outlined, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: 'Sisipkan database',
+                      onPressed: _showEmbedDatabaseSheet,
+                      icon: const Icon(Icons.table_chart_outlined, size: 20),
+                    ),
+                    _SyncStatusChip(status: syncStatus),
+                  ] else
+                    const Chip(
+                      avatar: Icon(Icons.visibility_outlined, size: 16),
+                      label: Text('Read-only'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.xs),
-              IconButton(
-                tooltip: 'Komentar',
-                onPressed: _showCommentsSheet,
-                icon: const Icon(Icons.comment_outlined, size: 20),
-              ),
-              IconButton(
-                tooltip: 'Riwayat versi',
-                onPressed: _showVersionsSheet,
-                icon: const Icon(Icons.history, size: 20),
-              ),
-              if (canEdit) ...[
-                IconButton(
-                  tooltip: 'Sisipkan media',
-                  onPressed: _showInsertMediaSheet,
-                  icon: const Icon(Icons.image_outlined, size: 20),
-                ),
-                IconButton(
-                  tooltip: 'Sisipkan database',
-                  onPressed: _showEmbedDatabaseSheet,
-                  icon: const Icon(Icons.table_chart_outlined, size: 20),
-                ),
-                _SyncStatusChip(status: syncStatus),
-              ] else
-                const Chip(
-                  avatar: Icon(Icons.visibility_outlined, size: 16),
-                  label: Text('Read-only'),
-                  visualDensity: VisualDensity.compact,
-                ),
+              if (collaborators.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                _PagePresenceBanner(collaborators: collaborators),
+              ],
             ],
           ),
         ),
@@ -448,6 +478,49 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
       ],
       editorState: _editorState,
       child: editorBody,
+    );
+  }
+}
+
+class _PagePresenceBanner extends StatelessWidget {
+  const _PagePresenceBanner({required this.collaborators});
+
+  final List<OnlineMember> collaborators;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final names = collaborators.map((c) => c.displayName).join(', ');
+    return Row(
+      children: [
+        ...collaborators.take(3).map(
+              (member) => Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: CircleAvatar(
+                  radius: 10,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: Text(
+                    member.initials,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            'Online di halaman ini: $names',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }

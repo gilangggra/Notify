@@ -29,6 +29,9 @@ class EditorController extends Notifier<EditorSyncStatus> {
     state = isSynced ? EditorSyncStatus.saved : EditorSyncStatus.localOnly;
   }
 
+  /// Apakah ada perubahan lokal tertunda yang belum di-flush untuk [pageId].
+  bool hasPendingSaveFor(String pageId) => _pendingPageId == pageId;
+
   /// Menjadwalkan auto-save dengan debounce setelah user berhenti mengetik.
   void scheduleAutoSave({
     required String pageId,
