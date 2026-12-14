@@ -5,9 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/database/application/database_service.dart';
+import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
 import 'package:notify/features/editor/domain/editor_models.dart';
 import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
+import 'package:notify/features/editor/presentation/widgets/database_embed_block.dart';
+import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
 /// Tampilan editor blok berbasis AppFlowyEditor dengan auto-save & mobile toolbar.
@@ -79,10 +83,87 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     super.dispose();
   }
 
+  Future<void> _insertDatabaseEmbed(String databaseId) async {
+    final insertPath = [
+      _editorState.document.root.children.length,
+    ];
+    final tx = _editorState.transaction
+      ..insertNode(insertPath, databaseEmbedNode(databaseId: databaseId));
+    await _editorState.apply(tx);
+  }
+
+  Future<void> _showEmbedDatabaseSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, ref, _) {
+          final databases =
+              ref.watch(workspaceDatabasesProvider).value ?? const [];
+          return SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: Text(
+                      'Sisipkan Database ke Halaman',
+                      style: Theme.of(sheetContext).textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  ListTile(
+                    leading: const Icon(Icons.add_box_outlined),
+                    title: const Text('Buat & sisipkan database baru'),
+                    onTap: () async {
+                      final activeDb =
+                          await ref.read(activeWorkspaceProvider.future);
+                      final created = await ref
+                          .read(databaseServiceProvider)
+                          .createDatabase(
+                            workspaceId: activeDb.id,
+                            pageId: widget.page.id,
+                            title: 'Database ${widget.page.title}',
+                          );
+                      if (!sheetContext.mounted) return;
+                      Navigator.of(sheetContext).pop();
+                      await _insertDatabaseEmbed(created.id);
+                    },
+                  ),
+                  if (databases.isNotEmpty) const Divider(height: 1),
+                  ...databases.map(
+                    (db) => ListTile(
+                      leading: const Icon(Icons.table_chart_outlined),
+                      title: Text(db.title),
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        await _insertDatabaseEmbed(db.id);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final syncStatus = ref.watch(editorControllerProvider);
+    final builders = <String, BlockComponentBuilder>{
+      ...standardBlockComponentBuilderMap,
+      DatabaseEmbedBlockKeys.type: DatabaseEmbedBlockComponentBuilder(
+        editorState: _editorState,
+      ),
+    };
     final editorStyle = EditorStyle.mobile(
       cursorColor: theme.colorScheme.primary,
       dragHandleColor: theme.colorScheme.primary,
@@ -135,7 +216,12 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xs),
+                IconButton(
+                  tooltip: 'Sisipkan database',
+                  onPressed: _showEmbedDatabaseSheet,
+                  icon: const Icon(Icons.table_chart_outlined, size: 20),
+                ),
                 _SyncStatusChip(status: syncStatus),
               ],
             ),
@@ -146,7 +232,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
               editorState: _editorState,
               editorScrollController: _scrollController,
               editorStyle: editorStyle,
-              blockComponentBuilders: standardBlockComponentBuilderMap,
+              blockComponentBuilders: builders,
               showMagnifier: true,
               footer: const SizedBox(height: 120),
             ),

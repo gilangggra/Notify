@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/widgets/database_cell_editor.dart';
@@ -23,108 +24,24 @@ class DatabaseTableView extends ConsumerWidget {
   static const double _actionColumnWidth = 56;
 
   Future<void> _showAddFieldDialog(BuildContext context, WidgetRef ref) async {
-    final nameController = TextEditingController();
-    final optionsController = TextEditingController();
-    var selectedType = DatabaseFieldType.text;
-
-    final confirmed = await showDialog<bool>(
+    final databases =
+        ref.read(workspaceDatabasesProvider).value ?? const <DatabaseModel>[];
+    final result = await showDialog<_AddFieldInput>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Tambah Kolom'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: nameController,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama kolom',
-                    hintText: 'Contoh: Tenggat, Prioritas',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<DatabaseFieldType>(
-                  initialValue: selectedType,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipe properti',
-                  ),
-                  items: DatabaseFieldType.values
-                      .map(
-                        (type) => DropdownMenuItem(
-                          value: type,
-                          child: Text(_fieldTypeLabel(type)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selectedType = value);
-                    }
-                  },
-                ),
-                if (selectedType == DatabaseFieldType.select ||
-                    selectedType == DatabaseFieldType.multiSelect) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: optionsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Opsi (pisahkan dengan koma)',
-                      hintText: 'Rendah, Sedang, Tinggi',
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Tambah'),
-            ),
-          ],
-        ),
+      builder: (_) => _AddFieldDialog(
+        currentDatabaseId: database.id,
+        databases: databases,
       ),
     );
 
-    final rawName = nameController.text;
-    final rawOptions = optionsController.text;
-    nameController.dispose();
-    optionsController.dispose();
+    if (result == null) return;
 
-    if (confirmed != true) return;
-
-    final options = _parseOptions(rawOptions);
     await ref.read(databaseControllerProvider.notifier).addField(
           databaseId: database.id,
-          name: rawName,
-          type: selectedType,
-          options: options,
+          name: result.name,
+          type: result.type,
+          options: result.options,
         );
-  }
-
-  List<SelectOption> _parseOptions(String raw) {
-    const palette = ['#64748B', '#3B82F6', '#22C55E', '#F59E0B', '#EF4444'];
-    final parts = raw
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-
-    return [
-      for (var i = 0; i < parts.length; i++)
-        SelectOption(
-          id: 'opt_${i}_${parts[i].toLowerCase().replaceAll(' ', '_')}',
-          name: parts[i],
-          colorHex: palette[i % palette.length],
-        ),
-    ];
   }
 
   @override
@@ -260,6 +177,8 @@ class DatabaseTableView extends ConsumerWidget {
                                         child: DatabaseCellEditor(
                                           field: field,
                                           value: row.cells[field.id],
+                                          allFields: fields,
+                                          row: row,
                                           onChanged: (nextValue) {
                                             ref
                                                 .read(databaseControllerProvider
@@ -330,7 +249,198 @@ class DatabaseTableView extends ConsumerWidget {
       DatabaseFieldType.url => Icons.link,
       DatabaseFieldType.select => Icons.arrow_drop_down_circle_outlined,
       DatabaseFieldType.multiSelect => Icons.checklist_outlined,
+      DatabaseFieldType.relation => Icons.call_made_outlined,
+      DatabaseFieldType.formula => Icons.functions_outlined,
     };
+  }
+}
+
+class _AddFieldInput {
+  const _AddFieldInput({
+    required this.name,
+    required this.type,
+    required this.options,
+  });
+
+  final String name;
+  final DatabaseFieldType type;
+  final List<SelectOption> options;
+}
+
+class _AddFieldDialog extends StatefulWidget {
+  const _AddFieldDialog({
+    required this.currentDatabaseId,
+    required this.databases,
+  });
+
+  final String currentDatabaseId;
+  final List<DatabaseModel> databases;
+
+  @override
+  State<_AddFieldDialog> createState() => _AddFieldDialogState();
+}
+
+class _AddFieldDialogState extends State<_AddFieldDialog> {
+  final _nameController = TextEditingController();
+  final _extraController = TextEditingController();
+  var _selectedType = DatabaseFieldType.text;
+  String? _targetDatabaseId;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final db in widget.databases) {
+      if (db.id != widget.currentDatabaseId) {
+        _targetDatabaseId = db.id;
+        break;
+      }
+    }
+    _targetDatabaseId ??= widget.databases.firstOrNull?.id;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _extraController.dispose();
+    super.dispose();
+  }
+
+  List<SelectOption> _buildOptions() {
+    if (_selectedType == DatabaseFieldType.relation) {
+      final target = _targetDatabaseId ?? '';
+      if (target.isEmpty) return const [];
+      return [SelectOption(id: '__target__', name: target, colorHex: '#3B5BDB')];
+    }
+    if (_selectedType == DatabaseFieldType.formula) {
+      return [
+        SelectOption(
+          id: '__formula__',
+          name: _extraController.text.trim(),
+          colorHex: '#64748B',
+        ),
+      ];
+    }
+    if (_selectedType == DatabaseFieldType.select ||
+        _selectedType == DatabaseFieldType.multiSelect) {
+      const palette = ['#64748B', '#3B82F6', '#22C55E', '#F59E0B', '#EF4444'];
+      final parts = _extraController.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      return [
+        for (var i = 0; i < parts.length; i++)
+          SelectOption(
+            id: 'opt_${i}_${parts[i].toLowerCase().replaceAll(' ', '_')}',
+            name: parts[i],
+            colorHex: palette[i % palette.length],
+          ),
+      ];
+    }
+    return const [];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tambah Kolom'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _nameController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Nama kolom',
+                hintText: 'Contoh: Tenggat, Total, Proyek',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<DatabaseFieldType>(
+              initialValue: _selectedType,
+              decoration: const InputDecoration(
+                labelText: 'Tipe properti',
+              ),
+              items: DatabaseFieldType.values
+                  .map(
+                    (type) => DropdownMenuItem(
+                      value: type,
+                      child: Text(_fieldTypeLabel(type)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _selectedType = value);
+                }
+              },
+            ),
+            if (_selectedType == DatabaseFieldType.select ||
+                _selectedType == DatabaseFieldType.multiSelect) ...[
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _extraController,
+                decoration: const InputDecoration(
+                  labelText: 'Opsi (pisahkan dengan koma)',
+                  hintText: 'Rendah, Sedang, Tinggi',
+                ),
+              ),
+            ],
+            if (_selectedType == DatabaseFieldType.formula) ...[
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _extraController,
+                decoration: const InputDecoration(
+                  labelText: 'Ekspresi formula',
+                  hintText: '{Harga} * {Qty}',
+                ),
+              ),
+            ],
+            if (_selectedType == DatabaseFieldType.relation &&
+                widget.databases.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              DropdownButtonFormField<String>(
+                initialValue: _targetDatabaseId,
+                decoration: const InputDecoration(
+                  labelText: 'Database target',
+                ),
+                items: widget.databases
+                    .map(
+                      (db) => DropdownMenuItem(
+                        value: db.id,
+                        child: Text(db.title),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _targetDatabaseId = value);
+                  }
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            _AddFieldInput(
+              name: _nameController.text,
+              type: _selectedType,
+              options: _buildOptions(),
+            ),
+          ),
+          child: const Text('Tambah'),
+        ),
+      ],
+    );
   }
 
   static String _fieldTypeLabel(DatabaseFieldType type) {
@@ -342,6 +452,8 @@ class DatabaseTableView extends ConsumerWidget {
       DatabaseFieldType.url => 'URL',
       DatabaseFieldType.select => 'Select',
       DatabaseFieldType.multiSelect => 'Multi-Select',
+      DatabaseFieldType.relation => 'Relation',
+      DatabaseFieldType.formula => 'Formula',
     };
   }
 }

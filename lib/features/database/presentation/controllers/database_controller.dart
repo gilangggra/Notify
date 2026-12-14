@@ -161,6 +161,18 @@ class DatabaseController extends AsyncNotifier<void> {
     }
   }
 
+  Future<void> renameDatabase({
+    required String databaseId,
+    required String title,
+  }) async {
+    await _runAction(
+      () => ref.read(databaseServiceProvider).renameDatabase(
+            databaseId: databaseId,
+            title: title,
+          ),
+    );
+  }
+
   Future<void> _runAction(Future<Object?> Function() action) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(action);

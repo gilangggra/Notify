@@ -126,6 +126,23 @@ class DatabaseRepository {
     );
   }
 
+  Future<void> renameDatabase({
+    required String databaseId,
+    required String title,
+  }) async {
+    final cleanTitle =
+        title.trim().isEmpty ? 'Untitled Database' : title.trim();
+    await (_db.update(_db.databases)..where((t) => t.id.equals(databaseId)))
+        .write(
+      DatabasesCompanion(
+        title: Value(cleanTitle),
+        updatedAt: Value(DateTime.now().toUtc()),
+        isSynced: const Value(false),
+      ),
+    );
+    _pushInBackground();
+  }
+
   Future<DatabaseFieldModel> addField({
     required String databaseId,
     required String name,

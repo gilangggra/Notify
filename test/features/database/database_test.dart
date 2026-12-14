@@ -189,5 +189,73 @@ void main() {
       );
       expect(byDate['2026-12-14']?.length, 2);
     });
+
+    test('renames database and supports relation & formula metadata', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final targetDb = await databaseService.createDatabase(
+        workspaceId: ws.id,
+        title: 'Proyek',
+      );
+      final mainDb = await databaseService.createDatabase(
+        workspaceId: ws.id,
+        title: 'Tugas',
+      );
+
+      await databaseService.renameDatabase(
+        databaseId: mainDb.id,
+        title: 'Daftar Tugas',
+      );
+      final dbs = await databaseRepo.watchDatabases(ws.id).first;
+      expect(
+        dbs.firstWhere((d) => d.id == mainDb.id).title,
+        'Daftar Tugas',
+      );
+
+      final relField = await databaseService.addField(
+        databaseId: mainDb.id,
+        name: 'Proyek Terkait',
+        type: DatabaseFieldType.relation,
+        options: [
+          SelectOption(
+            id: '__target__',
+            name: targetDb.id,
+            colorHex: '#3B5BDB',
+          ),
+        ],
+      );
+      expect(relField.relationTargetDatabaseId, targetDb.id);
+
+      final numField = await databaseService.addField(
+        databaseId: mainDb.id,
+        name: 'Jam',
+        type: DatabaseFieldType.number,
+      );
+      final formulaField = await databaseService.addField(
+        databaseId: mainDb.id,
+        name: 'Biaya',
+        type: DatabaseFieldType.formula,
+        options: const [
+          SelectOption(
+            id: '__formula__',
+            name: '{Jam} * 100',
+            colorHex: '#64748B',
+          ),
+        ],
+      );
+
+      final fields = await databaseRepo.watchFields(mainDb.id).first;
+      final row = await databaseService.addRow(
+        databaseId: mainDb.id,
+        cells: {numField.id: 4},
+      );
+      expect(
+        databaseService.evaluateFormula(
+          field: formulaField,
+          allFields: fields,
+          row: row,
+        ),
+        400,
+      );
+    });
   });
 }
