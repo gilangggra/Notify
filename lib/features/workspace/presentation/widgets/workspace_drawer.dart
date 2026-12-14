@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:notify/features/database/data/database_repository.dart';
@@ -11,8 +12,9 @@ import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 import 'package:notify/features/workspace/presentation/widgets/page_tree_tile.dart';
+import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
-/// Drawer sidebar mobile untuk navigasi workspace, pencarian, dan trash.
+/// Drawer sidebar mobile untuk navigasi workspace, switcher, anggota, & trash.
 class WorkspaceDrawer extends ConsumerWidget {
   const WorkspaceDrawer({
     super.key,
@@ -23,10 +25,103 @@ class WorkspaceDrawer extends ConsumerWidget {
   final ValueChanged<PageNode> onRenamePage;
   final VoidCallback onOpenTrash;
 
+  Future<void> _showCreateWorkspaceDialog(
+    BuildContext context,
+    WorkspaceController controller,
+  ) async {
+    final name = await showTextPromptDialog(
+      context: context,
+      title: 'Workspace Baru',
+      labelText: 'Nama workspace',
+      hintText: 'Contoh: Tim Produk, Kuliah',
+      confirmLabel: 'Buat',
+    );
+    if (name == null) return;
+    await controller.createWorkspace(name);
+  }
+
+  void _showWorkspaceSwitcherSheet(
+    BuildContext context,
+    WidgetRef drawerRef,
+    WorkspaceModel? active,
+  ) {
+    final controller = drawerRef.read(workspaceControllerProvider.notifier);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, sheetRef, _) {
+          final workspaces =
+              sheetRef.watch(userWorkspacesProvider).value ?? const [];
+          return SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Pilih Workspace',
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(sheetContext).pop();
+                            _showCreateWorkspaceDialog(context, controller);
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Baru'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  ...workspaces.map(
+                    (ws) => ListTile(
+                      leading: const Icon(Icons.workspaces_outlined),
+                      title: Text(ws.name),
+                      trailing: active?.id == ws.id
+                          ? const Icon(Icons.check)
+                          : null,
+                      onTap: () {
+                        controller.switchWorkspace(ws.id);
+                        Navigator.of(sheetContext).pop();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showMembersSheet(
+    BuildContext context,
+    WorkspaceModel workspace,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final workspaceAsync = ref.watch(activeWorkspaceProvider);
+    final role = ref.watch(activeWorkspaceRoleProvider);
     final pagesAsync = ref.watch(activePagesProvider);
     final archivedCount =
         ref.watch(archivedPagesProvider).value?.length ?? 0;
@@ -45,39 +140,68 @@ class WorkspaceDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                AppSpacing.md,
                 AppSpacing.sm,
-                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.xs,
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.workspaces_outlined,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: workspaceAsync.when(
-                      data: (ws) => Text(
-                        ws.name,
-                        style: theme.textTheme.titleLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      onTap: () {
+                        final ws = workspaceAsync.value;
+                        _showWorkspaceSwitcherSheet(context, ref, ws);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.workspaces_outlined,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: workspaceAsync.when(
+                                data: (ws) => Text(
+                                  ws.name,
+                                  style: theme.textTheme.titleLarge,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                loading: () =>
+                                    const Text('Memuat workspace...'),
+                                error: (_, _) => const Text('Workspace'),
+                              ),
+                            ),
+                            const Icon(Icons.unfold_more, size: 18),
+                          ],
+                        ),
                       ),
-                      loading: () => const Text('Memuat workspace...'),
-                      error: (_, _) => const Text('Workspace'),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Halaman baru',
-                    onPressed: () async {
-                      await ref
-                          .read(workspaceControllerProvider.notifier)
-                          .createPage();
-                      if (context.mounted) Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Icons.note_add_outlined),
-                  ),
+                  if (workspaceAsync.value != null)
+                    IconButton(
+                      tooltip: 'Anggota workspace',
+                      onPressed: () {
+                        final ws = workspaceAsync.value!;
+                        Navigator.of(context).pop();
+                        _showMembersSheet(context, ws);
+                      },
+                      icon: const Icon(Icons.group_outlined),
+                    ),
+                  if (role.canEdit)
+                    IconButton(
+                      tooltip: 'Halaman baru',
+                      onPressed: () async {
+                        await ref
+                            .read(workspaceControllerProvider.notifier)
+                            .createPage();
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.note_add_outlined),
+                    ),
                 ],
               ),
             ),
@@ -144,12 +268,17 @@ class WorkspaceDrawer extends ConsumerWidget {
                           Navigator.of(context).pop();
                         },
                         onCreateSubPage: (parent) async {
+                          if (!role.canEdit) return;
                           await ref
                               .read(workspaceControllerProvider.notifier)
                               .createPage(parentId: parent.id);
                         },
-                        onRenamePage: onRenamePage,
+                        onRenamePage: (page) {
+                          if (!role.canEdit) return;
+                          onRenamePage(page);
+                        },
                         onArchivePage: (page) {
+                          if (!role.canEdit) return;
                           ref
                               .read(workspaceControllerProvider.notifier)
                               .moveToTrash(page.id);
@@ -182,16 +311,17 @@ class WorkspaceDrawer extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Database baru',
-                    onPressed: () async {
-                      await ref
-                          .read(databaseControllerProvider.notifier)
-                          .createDatabase();
-                      if (context.mounted) Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Icons.add, size: 20),
-                  ),
+                  if (role.canEdit)
+                    IconButton(
+                      tooltip: 'Database baru',
+                      onPressed: () async {
+                        await ref
+                            .read(databaseControllerProvider.notifier)
+                            .createDatabase();
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.add, size: 20),
+                    ),
                 ],
               ),
             ),
@@ -224,21 +354,24 @@ class WorkspaceDrawer extends ConsumerWidget {
                       return ListTile(
                         dense: true,
                         selected: isSelected,
-                        leading: const Icon(Icons.table_chart_outlined, size: 18),
+                        leading:
+                            const Icon(Icons.table_chart_outlined, size: 18),
                         title: Text(
                           db.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: IconButton(
-                          tooltip: 'Hapus database',
-                          onPressed: () {
-                            ref
-                                .read(databaseControllerProvider.notifier)
-                                .deleteDatabase(db.id);
-                          },
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                        ),
+                        trailing: role.canEdit
+                            ? IconButton(
+                                tooltip: 'Hapus database',
+                                onPressed: () {
+                                  ref
+                                      .read(databaseControllerProvider.notifier)
+                                      .deleteDatabase(db.id);
+                                },
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                              )
+                            : null,
                         onTap: () {
                           ref
                               .read(selectedDatabaseIdProvider.notifier)
@@ -254,15 +387,16 @@ class WorkspaceDrawer extends ConsumerWidget {
               error: (_, _) => const SizedBox.shrink(),
             ),
             const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Trash'),
-              trailing: archivedCount > 0 ? Text('$archivedCount') : null,
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenTrash();
-              },
-            ),
+            if (role.canEdit)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Trash'),
+                trailing: archivedCount > 0 ? Text('$archivedCount') : null,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenTrash();
+                },
+              ),
             if (currentUser != null)
               ListTile(
                 leading: const Icon(Icons.logout_outlined),

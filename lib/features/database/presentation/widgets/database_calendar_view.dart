@@ -14,11 +14,13 @@ class DatabaseCalendarView extends ConsumerStatefulWidget {
     required this.database,
     required this.fields,
     required this.rows,
+    this.readOnly = false,
   });
 
   final DatabaseModel database;
   final List<DatabaseFieldModel> fields;
   final List<DatabaseRowModel> rows;
+  final bool readOnly;
 
   @override
   ConsumerState<DatabaseCalendarView> createState() =>
@@ -138,11 +140,12 @@ class _DatabaseCalendarViewState extends ConsumerState<DatabaseCalendarView> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                onPressed: _addDateField,
-                icon: const Icon(Icons.add),
-                label: const Text('Tambah Kolom Tanggal'),
-              ),
+              if (!widget.readOnly)
+                FilledButton.icon(
+                  onPressed: _addDateField,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah Kolom Tanggal'),
+                ),
             ],
           ),
         ),
@@ -307,11 +310,12 @@ class _DatabaseCalendarViewState extends ConsumerState<DatabaseCalendarView> {
                   ),
                 ),
               ),
-              TextButton.icon(
-                onPressed: () => _addRowOnSelectedDay(dateField, primaryField),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Tambah'),
-              ),
+              if (!widget.readOnly)
+                TextButton.icon(
+                  onPressed: () => _addRowOnSelectedDay(dateField, primaryField),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tambah'),
+                ),
             ],
           ),
         ),
@@ -339,15 +343,17 @@ class _DatabaseCalendarViewState extends ConsumerState<DatabaseCalendarView> {
                 child: ListTile(
                   leading: const Icon(Icons.event_note_outlined),
                   title: Text(title),
-                  trailing: IconButton(
-                    tooltip: 'Hapus baris',
-                    onPressed: () {
-                      ref
-                          .read(databaseControllerProvider.notifier)
-                          .deleteRow(row.id);
-                    },
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                  ),
+                  trailing: widget.readOnly
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus baris',
+                          onPressed: () {
+                            ref
+                                .read(databaseControllerProvider.notifier)
+                                .deleteRow(row.id);
+                          },
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                        ),
                 ),
               ),
             );

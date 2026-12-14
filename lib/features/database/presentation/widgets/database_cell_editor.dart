@@ -17,6 +17,7 @@ class DatabaseCellEditor extends ConsumerWidget {
     required this.onChanged,
     this.allFields = const [],
     this.row,
+    this.readOnly = false,
   });
 
   final DatabaseFieldModel field;
@@ -24,6 +25,7 @@ class DatabaseCellEditor extends ConsumerWidget {
   final ValueChanged<Object?> onChanged;
   final List<DatabaseFieldModel> allFields;
   final DatabaseRowModel? row;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +39,7 @@ class DatabaseCellEditor extends ConsumerWidget {
           alignment: Alignment.centerLeft,
           child: Checkbox(
             value: checked,
-            onChanged: (next) => onChanged(next ?? false),
+            onChanged: readOnly ? null : (next) => onChanged(next ?? false),
           ),
         ),
       );
@@ -78,7 +80,7 @@ class DatabaseCellEditor extends ConsumerWidget {
     }
 
     return InkWell(
-      onTap: () => _openEditor(context, ref),
+      onTap: readOnly ? null : () => _openEditor(context, ref),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(

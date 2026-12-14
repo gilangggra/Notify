@@ -141,6 +141,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final role = ref.watch(activeWorkspaceRoleProvider);
     final selectedDatabase = ref.watch(selectedDatabaseProvider);
     final selectedPage = ref.watch(selectedPageProvider);
     final pagesAsync = ref.watch(activePagesProvider);
@@ -152,14 +153,14 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           selectedDatabase?.title ?? selectedPage?.title ?? 'Notify Workspace',
         ),
         actions: [
-          if (selectedDatabase != null)
+          if (role.canEdit && selectedDatabase != null)
             IconButton(
               tooltip: 'Ganti nama database',
               onPressed: () =>
                   _showRenameDatabaseDialog(context, ref, selectedDatabase),
               icon: const Icon(Icons.edit_outlined),
             )
-          else if (selectedPage != null)
+          else if (role.canEdit && selectedPage != null)
             IconButton(
               tooltip: 'Ganti nama',
               onPressed: () => _showRenameDialog(context, ref, selectedPage),
@@ -247,7 +248,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-      floatingActionButton: selectedDatabase != null
+      floatingActionButton: (selectedDatabase != null || !role.canEdit)
           ? null
           : FloatingActionButton.extended(
               onPressed: () {

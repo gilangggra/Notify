@@ -46,6 +46,52 @@ class WorkspaceService {
     return _repository.syncFromRemote(ownerId);
   }
 
+  Future<WorkspaceModel> createWorkspace({
+    required String ownerId,
+    String? ownerEmail,
+    required String name,
+  }) {
+    return _repository.createWorkspace(
+      ownerId: ownerId,
+      ownerEmail: ownerEmail,
+      name: name,
+    );
+  }
+
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  }) {
+    return _repository.renameWorkspace(workspaceId: workspaceId, name: name);
+  }
+
+  Future<WorkspaceMemberModel> inviteMember({
+    required String workspaceId,
+    required String email,
+    WorkspaceRole role = WorkspaceRole.editor,
+  }) {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(cleanEmail)) {
+      throw const FormatException('Format email anggota tidak valid.');
+    }
+    return _repository.inviteMember(
+      workspaceId: workspaceId,
+      email: cleanEmail,
+      role: role,
+    );
+  }
+
+  Future<void> updateMemberRole({
+    required String memberId,
+    required WorkspaceRole role,
+  }) {
+    return _repository.updateMemberRole(memberId: memberId, role: role);
+  }
+
+  Future<void> removeMember(String memberId) {
+    return _repository.removeMember(memberId);
+  }
+
   /// Mengubah daftar halaman datar menjadi struktur pohon bertingkat.
   List<PageTreeEntry> buildPageTree(List<PageNode> pages) {
     final byParent = <String?, List<PageNode>>{};

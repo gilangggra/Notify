@@ -10,6 +10,7 @@ import 'package:notify/features/database/presentation/widgets/database_board_vie
 import 'package:notify/features/database/presentation/widgets/database_calendar_view.dart';
 import 'package:notify/features/database/presentation/widgets/database_filter_sort_bar.dart';
 import 'package:notify/features/database/presentation/widgets/database_table_view.dart';
+import 'package:notify/features/workspace/data/workspace_repository.dart';
 
 /// Layar utama untuk menampilkan satu database (Table, Board, dan Calendar)
 /// lengkap dengan Filter & Sort.
@@ -24,6 +25,7 @@ class DatabaseViewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final readOnly = !ref.watch(activeWorkspaceRoleProvider).canEdit;
     final viewType = ref.watch(databaseViewTypeProvider);
     final filter = ref.watch(databaseFilterProvider);
     final sort = ref.watch(databaseSortProvider);
@@ -60,6 +62,12 @@ class DatabaseViewScreen extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (readOnly)
+                const Chip(
+                  avatar: Icon(Icons.visibility_outlined, size: 16),
+                  label: Text('Read-only'),
+                  visualDensity: VisualDensity.compact,
+                ),
             ],
           ),
         ),
@@ -113,16 +121,19 @@ class DatabaseViewScreen extends ConsumerWidget {
                       database: database,
                       fields: fields,
                       rows: visibleRows,
+                      readOnly: readOnly,
                     ),
                   DatabaseViewType.board => DatabaseBoardView(
                       database: database,
                       fields: fields,
                       rows: visibleRows,
+                      readOnly: readOnly,
                     ),
                   DatabaseViewType.calendar => DatabaseCalendarView(
                       database: database,
                       fields: fields,
                       rows: visibleRows,
+                      readOnly: readOnly,
                     ),
                 };
               },

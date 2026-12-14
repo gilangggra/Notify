@@ -14,11 +14,13 @@ class DatabaseBoardView extends ConsumerWidget {
     required this.database,
     required this.fields,
     required this.rows,
+    this.readOnly = false,
   });
 
   final DatabaseModel database;
   final List<DatabaseFieldModel> fields;
   final List<DatabaseRowModel> rows;
+  final bool readOnly;
 
   static const double _columnWidth = 280;
 
@@ -124,11 +126,12 @@ class DatabaseBoardView extends ConsumerWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                onPressed: () => _showAddStatusField(ref),
-                icon: const Icon(Icons.add),
-                label: const Text('Tambah Kolom Status'),
-              ),
+              if (!readOnly)
+                FilledButton.icon(
+                  onPressed: () => _showAddStatusField(ref),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah Kolom Status'),
+                ),
             ],
           ),
         ),
@@ -154,6 +157,7 @@ class DatabaseBoardView extends ConsumerWidget {
           groupField: groupField,
           primaryField: primaryField,
           allFields: fields,
+          readOnly: readOnly,
           onAddCard: () => _showAddCardDialog(
             context,
             ref,
@@ -194,6 +198,7 @@ class _BoardColumn extends ConsumerWidget {
     required this.groupField,
     required this.primaryField,
     required this.allFields,
+    required this.readOnly,
     required this.onAddCard,
     required this.onMoveRow,
     required this.onEditRowTitle,
@@ -205,6 +210,7 @@ class _BoardColumn extends ConsumerWidget {
   final DatabaseFieldModel groupField;
   final DatabaseFieldModel? primaryField;
   final List<DatabaseFieldModel> allFields;
+  final bool readOnly;
   final VoidCallback onAddCard;
   final void Function(DatabaseRowModel row, String? targetOptionId) onMoveRow;
   final void Function(DatabaseRowModel row, String currentTitle) onEditRowTitle;
@@ -221,7 +227,7 @@ class _BoardColumn extends ConsumerWidget {
 
     return DragTarget<DatabaseRowModel>(
       onWillAcceptWithDetails: (details) =>
-          details.data.cells[groupField.id] != option?.id,
+          !readOnly && details.data.cells[groupField.id] != option?.id,
       onAcceptWithDetails: (details) => onMoveRow(details.data, option?.id),
       builder: (context, candidateData, _) {
         final isHighlighted = candidateData.isNotEmpty;
@@ -275,11 +281,15 @@ class _BoardColumn extends ConsumerWidget {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Tambah kartu ke ${option?.name ?? 'Tanpa Status'}',
-                      onPressed: onAddCard,
-                      icon: const Icon(Icons.add, size: 18),
-                    ),
+                    if (!readOnly)
+                      IconButton(
+                        tooltip:
+                            'Tambah kartu ke ${option?.name ?? 'Tanpa Status'}',
+                        onPressed: onAddCard,
+                        icon: const Icon(Icons.add, size: 18),
+                      )
+                    else
+                      const SizedBox(width: 8),
                   ],
                 ),
               ),
@@ -314,6 +324,7 @@ class _BoardColumn extends ConsumerWidget {
                             title: title,
                             groupField: groupField,
                             primaryField: primaryField,
+                            readOnly: readOnly,
                             otherFields: allFields
                                 .where(
                                   (f) =>
@@ -328,12 +339,14 @@ class _BoardColumn extends ConsumerWidget {
                         },
                       ),
               ),
-              const Divider(height: 1),
-              TextButton.icon(
-                onPressed: onAddCard,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Tambah Kartu'),
-              ),
+              if (!readOnly) ...[
+                const Divider(height: 1),
+                TextButton.icon(
+                  onPressed: onAddCard,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tambah Kartu'),
+                ),
+              ],
             ],
           ),
         );
@@ -349,6 +362,7 @@ class _BoardCard extends StatelessWidget {
     required this.title,
     required this.groupField,
     required this.primaryField,
+    required this.readOnly,
     required this.otherFields,
     required this.onTapTitle,
     required this.onMoveToOption,
@@ -360,6 +374,7 @@ class _BoardCard extends StatelessWidget {
   final String title;
   final DatabaseFieldModel groupField;
   final DatabaseFieldModel? primaryField;
+  final bool readOnly;
   final List<DatabaseFieldModel> otherFields;
   final VoidCallback onTapTitle;
   final ValueChanged<String?> onMoveToOption;
@@ -372,7 +387,7 @@ class _BoardCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: primaryField != null ? onTapTitle : null,
+        onTap: (!readOnly && primaryField != null) ? onTapTitle : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -397,7 +412,8 @@ class _BoardCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  PopupMenuButton<String>(
+                  if (!readOnly)
+                    PopupMenuButton<String>(
                     tooltip: 'Opsi kartu',
                     onSelected: (value) {
                       if (value == '__delete__') {
@@ -437,6 +453,7 @@ class _BoardCard extends StatelessWidget {
 
     return LongPressDraggable<DatabaseRowModel>(
       data: row,
+      maxSimultaneousDrags: readOnly ? 0 : 1,
       feedback: Material(
         elevation: 6,
         borderRadius: BorderRadius.circular(AppRadius.md),

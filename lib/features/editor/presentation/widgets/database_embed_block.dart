@@ -28,10 +28,12 @@ Node databaseEmbedNode({required String databaseId}) {
 class DatabaseEmbedBlockComponentBuilder extends BlockComponentBuilder {
   DatabaseEmbedBlockComponentBuilder({
     required this.editorState,
+    this.canEdit = true,
     super.configuration,
   });
 
   final EditorState editorState;
+  final bool canEdit;
 
   @override
   BlockComponentWidget build(BlockComponentContext blockComponentContext) {
@@ -40,6 +42,7 @@ class DatabaseEmbedBlockComponentBuilder extends BlockComponentBuilder {
       key: node.key,
       node: node,
       editorState: editorState,
+      canEdit: canEdit,
       configuration: configuration,
       showActions: showActions(node),
       actionBuilder: (context, state) => actionBuilder(
@@ -63,6 +66,7 @@ class DatabaseEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
     super.key,
     required super.node,
     required this.editorState,
+    this.canEdit = true,
     super.showActions,
     super.actionBuilder,
     super.actionTrailingBuilder,
@@ -70,6 +74,7 @@ class DatabaseEmbedBlockComponentWidget extends BlockComponentStatefulWidget {
   });
 
   final EditorState editorState;
+  final bool canEdit;
 
   @override
   State<DatabaseEmbedBlockComponentWidget> createState() =>
@@ -105,7 +110,7 @@ class _DatabaseEmbedBlockComponentWidgetState
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: _EmbeddedDatabaseCard(
         databaseId: databaseId,
-        onRemoveBlock: _removeBlock,
+        onRemoveBlock: widget.canEdit ? _removeBlock : null,
       ),
     );
 
@@ -208,7 +213,7 @@ class _EmbeddedDatabaseCard extends ConsumerWidget {
   });
 
   final String databaseId;
-  final VoidCallback onRemoveBlock;
+  final VoidCallback? onRemoveBlock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -227,11 +232,13 @@ class _EmbeddedDatabaseCard extends ConsumerWidget {
         child: ListTile(
           leading: const Icon(Icons.table_chart_outlined),
           title: const Text('Database tidak ditemukan atau sudah dihapus'),
-          trailing: IconButton(
-            tooltip: 'Hapus blok',
-            onPressed: onRemoveBlock,
-            icon: const Icon(Icons.close, size: 18),
-          ),
+          trailing: onRemoveBlock == null
+              ? null
+              : IconButton(
+                  tooltip: 'Hapus blok',
+                  onPressed: onRemoveBlock,
+                  icon: const Icon(Icons.close, size: 18),
+                ),
         ),
       );
     }
@@ -271,11 +278,12 @@ class _EmbeddedDatabaseCard extends ConsumerWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Hapus blok database',
-                  onPressed: onRemoveBlock,
-                  icon: const Icon(Icons.close, size: 18),
-                ),
+                if (onRemoveBlock != null)
+                  IconButton(
+                    tooltip: 'Hapus blok database',
+                    onPressed: onRemoveBlock,
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
               ],
             ),
             if (rows.isNotEmpty) ...[

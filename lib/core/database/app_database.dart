@@ -79,14 +79,35 @@ class DatabaseRows extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Tabel lokal mirror dari `public.workspace_members` di Supabase.
+class WorkspaceMembers extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get userId => text().nullable()();
+  TextColumn get email => text()();
+  TextColumn get role => text().withDefault(const Constant('editor'))();
+  DateTimeColumn get createdAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
-  tables: [Workspaces, Pages, Databases, DatabaseFields, DatabaseRows],
+  tables: [
+    Workspaces,
+    WorkspaceMembers,
+    Pages,
+    Databases,
+    DatabaseFields,
+    DatabaseRows,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +117,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(databases);
             await m.createTable(databaseFields);
             await m.createTable(databaseRows);
+          }
+          if (from < 3) {
+            await m.createTable(workspaceMembers);
           }
         },
       );
