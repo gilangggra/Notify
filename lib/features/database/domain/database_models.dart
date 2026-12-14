@@ -59,7 +59,9 @@ enum DatabaseFieldType {
   date('date'),
   url('url'),
   select('select'),
-  multiSelect('multi_select');
+  multiSelect('multi_select'),
+  relation('relation'),
+  formula('formula');
 
   const DatabaseFieldType(this.value);
 
@@ -146,6 +148,19 @@ class DatabaseFieldModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isSynced;
+
+  /// ID database target jika kolom bertipe [DatabaseFieldType.relation].
+  String? get relationTargetDatabaseId {
+    if (type != DatabaseFieldType.relation || options.isEmpty) return null;
+    final id = options.first.name.trim();
+    return id.isEmpty ? null : id;
+  }
+
+  /// Ekspresi formula jika kolom bertipe [DatabaseFieldType.formula].
+  String get formulaExpression {
+    if (type != DatabaseFieldType.formula || options.isEmpty) return '';
+    return options.first.name;
+  }
 }
 
 /// Satu baris data pada database; [cells] memetakan `fieldId` -> nilai.

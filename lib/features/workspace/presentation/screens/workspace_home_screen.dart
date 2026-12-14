@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
+import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
 import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
@@ -32,6 +33,26 @@ class WorkspaceHomeScreen extends ConsumerWidget {
     if (newTitle != null) {
       await ref.read(workspaceControllerProvider.notifier).renamePage(
             pageId: page.id,
+            title: newTitle,
+          );
+    }
+  }
+
+  Future<void> _showRenameDatabaseDialog(
+    BuildContext context,
+    WidgetRef ref,
+    DatabaseModel database,
+  ) async {
+    final newTitle = await showTextPromptDialog(
+      context: context,
+      title: 'Ganti Nama Database',
+      labelText: 'Nama database',
+      initialValue: database.title,
+    );
+
+    if (newTitle != null) {
+      await ref.read(databaseControllerProvider.notifier).renameDatabase(
+            databaseId: database.id,
             title: newTitle,
           );
     }
@@ -131,7 +152,14 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           selectedDatabase?.title ?? selectedPage?.title ?? 'Notify Workspace',
         ),
         actions: [
-          if (selectedDatabase == null && selectedPage != null)
+          if (selectedDatabase != null)
+            IconButton(
+              tooltip: 'Ganti nama database',
+              onPressed: () =>
+                  _showRenameDatabaseDialog(context, ref, selectedDatabase),
+              icon: const Icon(Icons.edit_outlined),
+            )
+          else if (selectedPage != null)
             IconButton(
               tooltip: 'Ganti nama',
               onPressed: () => _showRenameDialog(context, ref, selectedPage),

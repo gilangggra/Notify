@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:notify/features/database/application/formula_evaluator.dart';
 import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 
@@ -68,6 +69,26 @@ class DatabaseService {
 
   Future<void> deleteDatabase(String databaseId) {
     return _repository.deleteDatabase(databaseId);
+  }
+
+  Future<void> renameDatabase({
+    required String databaseId,
+    required String title,
+  }) {
+    return _repository.renameDatabase(databaseId: databaseId, title: title);
+  }
+
+  /// Menghitung nilai sel untuk kolom bertipe [DatabaseFieldType.formula].
+  Object? evaluateFormula({
+    required DatabaseFieldModel field,
+    required List<DatabaseFieldModel> allFields,
+    required DatabaseRowModel row,
+  }) {
+    return FormulaEvaluator.evaluate(
+      expression: field.formulaExpression,
+      fields: allFields,
+      row: row,
+    );
   }
 
   /// Mencari kolom [DatabaseFieldType.select] pertama untuk pengelompokan Kanban Board.
@@ -202,6 +223,8 @@ class DatabaseService {
       case DatabaseFieldType.number:
       case DatabaseFieldType.url:
       case DatabaseFieldType.date:
+      case DatabaseFieldType.relation:
+      case DatabaseFieldType.formula:
         final query = filterValue.toString().trim().toLowerCase();
         if (query.isEmpty) return true;
         final text = (cellValue?.toString() ?? '').toLowerCase();
@@ -229,6 +252,8 @@ class DatabaseService {
       case DatabaseFieldType.date:
       case DatabaseFieldType.select:
       case DatabaseFieldType.multiSelect:
+      case DatabaseFieldType.relation:
+      case DatabaseFieldType.formula:
         return a.toString().toLowerCase().compareTo(b.toString().toLowerCase());
     }
   }

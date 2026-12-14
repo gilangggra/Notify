@@ -1,24 +1,32 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
+import 'package:notify/features/database/application/database_service.dart';
+import 'package:notify/features/database/application/formula_evaluator.dart';
+import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 
 /// Sel interaktif untuk menampilkan dan mengedit nilai satu properti pada baris database.
-class DatabaseCellEditor extends StatelessWidget {
+class DatabaseCellEditor extends ConsumerWidget {
   const DatabaseCellEditor({
     super.key,
     required this.field,
     required this.value,
     required this.onChanged,
+    this.allFields = const [],
+    this.row,
   });
 
   final DatabaseFieldModel field;
   final Object? value;
   final ValueChanged<Object?> onChanged;
+  final List<DatabaseFieldModel> allFields;
+  final DatabaseRowModel? row;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     if (field.type == DatabaseFieldType.checkbox) {
@@ -35,8 +43,42 @@ class DatabaseCellEditor extends StatelessWidget {
       );
     }
 
+    if (field.type == DatabaseFieldType.formula) {
+      final computed = row == null
+          ? ''
+          : FormulaEvaluator.evaluate(
+              expression: field.formulaExpression,
+              fields: allFields,
+              row: row!,
+            );
+      final display = computed?.toString() ?? '';
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              display.isEmpty ? '-' : display,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: display.startsWith('#')
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return InkWell(
-      onTap: () => _openEditor(context),
+      onTap: () => _openEditor(context, ref),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
@@ -46,14 +88,14 @@ class DatabaseCellEditor extends StatelessWidget {
           ),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _buildDisplay(theme),
+            child: _buildDisplay(theme, ref),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDisplay(ThemeData theme) {
+  Widget _buildDisplay(ThemeData theme, WidgetRef ref) {
     switch (field.type) {
       case DatabaseFieldType.select:
         final selectedId = value as String?;
@@ -90,6 +132,44 @@ class DatabaseCellEditor extends StatelessWidget {
               .toList(),
         );
 
+      case DatabaseFieldType.relation:
+        final targetDbId = field.relationTargetDatabaseId;
+        final linkedIds = value is List
+            ? (value as List).whereType<String>().toList()
+            : const <String>[];
+        if (targetDbId == null || linkedIds.isEmpty) {
+          return Text(
+            'Tautkan...',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+        }
+        final targetFields =
+            ref.watch(databaseFieldsProvider(targetDbId)).value ?? const [];
+        final targetRows =
+            ref.watch(databaseRowsProvider(targetDbId)).value ?? const [];
+        final service = ref.watch(databaseServiceProvider);
+        final rowById = {for (final r in targetRows) r.id: r};
+
+        return Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: linkedIds.map((id) {
+            final linkedRow = rowById[id];
+            final title = linkedRow == null
+                ? 'Baris terhapus'
+                : service.resolveRowTitle(fields: targetFields, row: linkedRow);
+            return _OptionTag(
+              option: SelectOption(
+                id: id,
+                name: title,
+                colorHex: '#3B5BDB',
+              ),
+            );
+          }).toList(),
+        );
+
       case DatabaseFieldType.date:
         final raw = value as String?;
         final display = raw != null && raw.length >= 10
@@ -120,6 +200,7 @@ class DatabaseCellEditor extends StatelessWidget {
         );
 
       case DatabaseFieldType.checkbox:
+      case DatabaseFieldType.formula:
         return const SizedBox.shrink();
     }
   }
@@ -132,10 +213,11 @@ class DatabaseCellEditor extends StatelessWidget {
     return null;
   }
 
-  Future<void> _openEditor(BuildContext context) async {
+  Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
     switch (field.type) {
       case DatabaseFieldType.date:
-        final current = value is String ? DateTime.tryParse(value as String) : null;
+        final current =
+            value is String ? DateTime.tryParse(value as String) : null;
         final picked = await showDatePicker(
           context: context,
           initialDate: current ?? DateTime.now(),
@@ -155,6 +237,10 @@ class DatabaseCellEditor extends StatelessWidget {
         await _showMultiSelectSheet(context);
         return;
 
+      case DatabaseFieldType.relation:
+        await _showRelationSheet(context);
+        return;
+
       case DatabaseFieldType.text:
       case DatabaseFieldType.number:
       case DatabaseFieldType.url:
@@ -162,6 +248,7 @@ class DatabaseCellEditor extends StatelessWidget {
         return;
 
       case DatabaseFieldType.checkbox:
+      case DatabaseFieldType.formula:
         return;
     }
   }
@@ -224,9 +311,8 @@ class DatabaseCellEditor extends StatelessWidget {
               ...field.options.map(
                 (opt) => ListTile(
                   leading: _OptionTag(option: opt),
-                  trailing: opt.id == selectedId
-                      ? const Icon(Icons.check)
-                      : null,
+                  trailing:
+                      opt.id == selectedId ? const Icon(Icons.check) : null,
                   onTap: () {
                     onChanged(opt.id);
                     Navigator.of(context).pop();
@@ -310,6 +396,95 @@ class DatabaseCellEditor extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _showRelationSheet(BuildContext context) async {
+    final targetDbId = field.relationTargetDatabaseId;
+    if (targetDbId == null) return;
+
+    final current = value is List
+        ? (value as List).whereType<String>().toSet()
+        : <String>{};
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, ref, _) {
+          final targetFields =
+              ref.watch(databaseFieldsProvider(targetDbId)).value ?? const [];
+          final targetRows =
+              ref.watch(databaseRowsProvider(targetDbId)).value ?? const [];
+          final service = ref.watch(databaseServiceProvider);
+
+          return StatefulBuilder(
+            builder: (sheetContext, setModalState) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            field.name,
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: () {
+                            onChanged(current.toList());
+                            Navigator.of(sheetContext).pop();
+                          },
+                          child: const Text('Selesai'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (targetRows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      child: Text('Database target belum memiliki baris data.'),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: targetRows.length,
+                        itemBuilder: (_, index) {
+                          final targetRow = targetRows[index];
+                          final title = service.resolveRowTitle(
+                            fields: targetFields,
+                            row: targetRow,
+                          );
+                          return CheckboxListTile(
+                            value: current.contains(targetRow.id),
+                            title: Text(title),
+                            onChanged: (checked) {
+                              setModalState(() {
+                                if (checked == true) {
+                                  current.add(targetRow.id);
+                                } else {
+                                  current.remove(targetRow.id);
+                                }
+                              });
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
