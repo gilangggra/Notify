@@ -92,6 +92,23 @@ class WorkspaceService {
     return _repository.removeMember(memberId);
   }
 
+  Future<PageNode> setPagePublicSharing({
+    required String pageId,
+    required bool isPublic,
+  }) {
+    return _repository.setPagePublicSharing(
+      pageId: pageId,
+      isPublic: isPublic,
+    );
+  }
+
+  String buildShareLink(String shareToken) =>
+      'https://notify.app/shared/$shareToken';
+
+  Future<PageNode?> fetchSharedPageByToken(String token) {
+    return _repository.fetchSharedPageByToken(token);
+  }
+
   /// Mengubah daftar halaman datar menjadi struktur pohon bertingkat.
   List<PageTreeEntry> buildPageTree(List<PageNode> pages) {
     final byParent = <String?, List<PageNode>>{};

@@ -90,6 +90,8 @@ class PageNode {
     this.icon,
     this.contentJson = '{}',
     this.isArchived = false,
+    this.isPublic = false,
+    this.shareToken,
     required this.createdAt,
     required this.updatedAt,
     this.isSynced = false,
@@ -102,6 +104,8 @@ class PageNode {
   final String? icon;
   final String contentJson;
   final bool isArchived;
+  final bool isPublic;
+  final String? shareToken;
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isSynced;
@@ -115,6 +119,9 @@ class PageNode {
     String? icon,
     String? contentJson,
     bool? isArchived,
+    bool? isPublic,
+    String? shareToken,
+    bool clearShareToken = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isSynced,
@@ -127,6 +134,8 @@ class PageNode {
       icon: icon ?? this.icon,
       contentJson: contentJson ?? this.contentJson,
       isArchived: isArchived ?? this.isArchived,
+      isPublic: isPublic ?? this.isPublic,
+      shareToken: clearShareToken ? null : (shareToken ?? this.shareToken),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isSynced: isSynced ?? this.isSynced,

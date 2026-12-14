@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/sync/realtime_models.dart';
@@ -18,8 +20,10 @@ import 'package:notify/features/editor/presentation/controllers/editor_controlle
 import 'package:notify/features/editor/presentation/widgets/database_embed_block.dart';
 import 'package:notify/features/editor/presentation/widgets/page_comments_sheet.dart';
 import 'package:notify/features/editor/presentation/widgets/page_versions_sheet.dart';
+import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
+import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
 /// Tampilan editor blok berbasis AppFlowyEditor dengan auto-save & mobile toolbar.
 class PageEditorView extends ConsumerStatefulWidget {
@@ -130,6 +134,115 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
         pageTitle: widget.page.title,
         editorState: _editorState,
         onRestored: _reloadFromRestoredVersion,
+      ),
+    );
+  }
+
+  void _showSharePageSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, sheetRef, _) {
+          final pages = sheetRef.watch(activePagesProvider).value ?? const [];
+          var currentPage = widget.page;
+          for (final p in pages) {
+            if (p.id == widget.page.id) {
+              currentPage = p;
+              break;
+            }
+          }
+          final shareToken = currentPage.shareToken;
+          final shareUrl = shareToken == null
+              ? null
+              : sheetRef
+                  .read(workspaceServiceProvider)
+                  .buildShareLink(shareToken);
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Bagikan Halaman',
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Bagikan tautan publik (Read-only)'),
+                    subtitle: const Text(
+                      'Siapa pun yang memiliki tautan dapat membaca catatan ini.',
+                    ),
+                    value: currentPage.isPublic,
+                    onChanged: (value) async {
+                      await sheetRef
+                          .read(workspaceControllerProvider.notifier)
+                          .togglePageSharing(
+                            pageId: currentPage.id,
+                            isPublic: value,
+                          );
+                    },
+                  ),
+                  if (currentPage.isPublic &&
+                      shareToken != null &&
+                      shareUrl != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(
+                          color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: SelectableText(
+                        shareUrl,
+                        style: Theme.of(sheetContext).textTheme.bodySmall,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: shareUrl),
+                              );
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Tautan publik disalin'),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 18),
+                            label: const Text('Salin Tautan'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              context.push('/shared/$shareToken');
+                            },
+                            icon: const Icon(Icons.open_in_new, size: 18),
+                            label: const Text('Pratinjau'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -366,27 +479,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
         canEdit: canEdit,
       ),
     };
-    final editorStyle = EditorStyle.mobile(
-      cursorColor: theme.colorScheme.primary,
-      dragHandleColor: theme.colorScheme.primary,
-      selectionColor: theme.colorScheme.primary.withValues(alpha: 0.25),
-      textStyleConfiguration: TextStyleConfiguration(
-        text: TextStyle(
-          fontSize: 16,
-          height: 1.5,
-          color: theme.colorScheme.onSurface,
-        ),
-        bold: const TextStyle(fontWeight: FontWeight.w700),
-        italic: const TextStyle(fontStyle: FontStyle.italic),
-        underline: const TextStyle(decoration: TextDecoration.underline),
-        strikethrough: const TextStyle(decoration: TextDecoration.lineThrough),
-        code: TextStyle(
-          fontFamily: 'monospace',
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-    );
+    final editorStyle = buildNotifyEditorStyle(theme);
 
     final editorBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -415,22 +508,47 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
                   IconButton(
                     tooltip: 'Komentar',
                     onPressed: _showCommentsSheet,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
                     icon: const Icon(Icons.comment_outlined, size: 20),
                   ),
                   IconButton(
                     tooltip: 'Riwayat versi',
                     onPressed: _showVersionsSheet,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
                     icon: const Icon(Icons.history, size: 20),
                   ),
                   if (canEdit) ...[
                     IconButton(
+                      tooltip: 'Bagikan',
+                      onPressed: _showSharePageSheet,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      icon: const Icon(Icons.share_outlined, size: 20),
+                    ),
+                    IconButton(
                       tooltip: 'Sisipkan media',
                       onPressed: _showInsertMediaSheet,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
                       icon: const Icon(Icons.image_outlined, size: 20),
                     ),
                     IconButton(
                       tooltip: 'Sisipkan database',
                       onPressed: _showEmbedDatabaseSheet,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
                       icon: const Icon(Icons.table_chart_outlined, size: 20),
                     ),
                     _SyncStatusChip(status: syncStatus),
@@ -545,4 +663,29 @@ class _SyncStatusChip extends StatelessWidget {
       visualDensity: VisualDensity.compact,
     );
   }
+}
+
+/// Konfigurasi [EditorStyle] standar Notify untuk mode edit dan pratinjau publik.
+EditorStyle buildNotifyEditorStyle(ThemeData theme) {
+  return EditorStyle.mobile(
+    cursorColor: theme.colorScheme.primary,
+    dragHandleColor: theme.colorScheme.primary,
+    selectionColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+    textStyleConfiguration: TextStyleConfiguration(
+      text: TextStyle(
+        fontSize: 16,
+        height: 1.5,
+        color: theme.colorScheme.onSurface,
+      ),
+      bold: const TextStyle(fontWeight: FontWeight.w700),
+      italic: const TextStyle(fontStyle: FontStyle.italic),
+      underline: const TextStyle(decoration: TextDecoration.underline),
+      strikethrough: const TextStyle(decoration: TextDecoration.lineThrough),
+      code: TextStyle(
+        fontFamily: 'monospace',
+        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      ),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+  );
 }

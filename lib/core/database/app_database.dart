@@ -25,6 +25,8 @@ class Pages extends Table {
   TextColumn get icon => text().nullable()();
   TextColumn get contentJson => text().withDefault(const Constant('{}'))();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  BoolColumn get isPublic => boolean().withDefault(const Constant(false))();
+  TextColumn get shareToken => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
@@ -139,7 +141,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,6 +158,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.createTable(pageComments);
             await m.createTable(pageVersions);
+          }
+          if (from < 5) {
+            await m.addColumn(pages, pages.isPublic);
+            await m.addColumn(pages, pages.shareToken);
           }
         },
       );

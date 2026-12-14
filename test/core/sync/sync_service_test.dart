@@ -41,6 +41,18 @@ class FakeGateway implements RemoteGateway {
   final calls = <String>[];
 
   @override
+  Future<Map<String, dynamic>?> fetchSharedPage(String token) async {
+    for (final p in pages.values) {
+      if (p['share_token'] == token &&
+          p['is_public'] == true &&
+          p['is_archived'] != true) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  @override
   Future<void> upsertWorkspace(Map<String, dynamic> row) async {
     if (failWorkspaceUpsert) throw Exception('network down');
     calls.add('ws:${row['id']}');
