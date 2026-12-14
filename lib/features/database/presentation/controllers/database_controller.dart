@@ -33,6 +33,34 @@ final databaseViewTypeProvider =
   _DatabaseViewTypeNotifier.new,
 );
 
+/// State filter aktif pada tampilan database.
+class _DatabaseFilterNotifier extends Notifier<DatabaseFilter?> {
+  @override
+  DatabaseFilter? build() => null;
+
+  void setFilter(DatabaseFilter? filter) => state = filter;
+  void clear() => state = null;
+}
+
+final databaseFilterProvider =
+    NotifierProvider<_DatabaseFilterNotifier, DatabaseFilter?>(
+  _DatabaseFilterNotifier.new,
+);
+
+/// State sort aktif pada tampilan database.
+class _DatabaseSortNotifier extends Notifier<DatabaseSort?> {
+  @override
+  DatabaseSort? build() => null;
+
+  void setSort(DatabaseSort? sort) => state = sort;
+  void clear() => state = null;
+}
+
+final databaseSortProvider =
+    NotifierProvider<_DatabaseSortNotifier, DatabaseSort?>(
+  _DatabaseSortNotifier.new,
+);
+
 /// Database yang sedang aktif berdasarkan [selectedDatabaseIdProvider].
 final selectedDatabaseProvider = Provider<DatabaseModel?>((ref) {
   final selectedId = ref.watch(selectedDatabaseIdProvider);
