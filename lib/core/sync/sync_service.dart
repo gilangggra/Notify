@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/realtime_models.dart';
 
 /// Pemilik workspace untuk data yang dibuat tanpa login (mode lokal).
 const String guestOwnerId = 'local-guest';
@@ -631,91 +632,35 @@ class SyncService {
     for (final row in remoteWorkspaces) {
       final wsId = row['id'] as String;
       if (!unsyncedWorkspaceIds.contains(wsId)) {
-        await _db.into(_db.workspaces).insertOnConflictUpdate(
-              WorkspacesCompanion.insert(
-                id: wsId,
-                ownerId: row['owner_id'] as String,
-                name: row['name'] as String,
-                createdAt: DateTime.parse(row['created_at'] as String),
-                isSynced: const Value(true),
-              ),
-            );
+        await _upsertWorkspaceFromRemote(row);
       }
 
       final remoteMembers = await gateway.fetchWorkspaceMembers(wsId);
       for (final m in remoteMembers) {
         final memberId = m['id'] as String;
         if (unsyncedMemberIds.contains(memberId)) continue;
-
-        await _db.into(_db.workspaceMembers).insertOnConflictUpdate(
-              WorkspaceMembersCompanion.insert(
-                id: memberId,
-                workspaceId: m['workspace_id'] as String,
-                userId: Value(m['user_id'] as String?),
-                email: m['email'] as String,
-                role: Value((m['role'] as String?) ?? 'editor'),
-                createdAt: DateTime.parse(m['created_at'] as String),
-                isSynced: const Value(true),
-              ),
-            );
+        await _upsertWorkspaceMemberFromRemote(m);
       }
 
       final remotePages = await gateway.fetchPages(wsId);
       for (final p in remotePages) {
         final pageId = p['id'] as String;
         if (!unsyncedPageIds.contains(pageId)) {
-          await _db.into(_db.pages).insertOnConflictUpdate(
-                PagesCompanion.insert(
-                  id: pageId,
-                  workspaceId: p['workspace_id'] as String,
-                  parentId: Value(p['parent_id'] as String?),
-                  title: Value((p['title'] as String?) ?? 'Untitled'),
-                  icon: Value(p['icon'] as String?),
-                  contentJson: Value(_encodeJson(p['content'], '{}')),
-                  isArchived: Value((p['is_archived'] as bool?) ?? false),
-                  createdAt: DateTime.parse(p['created_at'] as String),
-                  updatedAt: DateTime.parse(p['updated_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertPageFromRemote(p);
         }
 
         final remoteComments = await gateway.fetchPageComments(pageId);
         for (final c in remoteComments) {
           final commentId = c['id'] as String;
           if (unsyncedCommentIds.contains(commentId)) continue;
-
-          await _db.into(_db.pageComments).insertOnConflictUpdate(
-                PageCommentsCompanion.insert(
-                  id: commentId,
-                  pageId: c['page_id'] as String,
-                  authorId: Value(c['author_id'] as String?),
-                  authorEmail: c['author_email'] as String,
-                  content: c['content'] as String,
-                  isResolved: Value((c['is_resolved'] as bool?) ?? false),
-                  createdAt: DateTime.parse(c['created_at'] as String),
-                  updatedAt: DateTime.parse(c['updated_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertPageCommentFromRemote(c);
         }
 
         final remoteVersions = await gateway.fetchPageVersions(pageId);
         for (final v in remoteVersions) {
           final versionId = v['id'] as String;
           if (unsyncedVersionIds.contains(versionId)) continue;
-
-          await _db.into(_db.pageVersions).insertOnConflictUpdate(
-                PageVersionsCompanion.insert(
-                  id: versionId,
-                  pageId: v['page_id'] as String,
-                  title: v['title'] as String,
-                  contentJson: Value(_encodeJson(v['content'], '{}')),
-                  createdByEmail: v['created_by_email'] as String,
-                  createdAt: DateTime.parse(v['created_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertPageVersionFromRemote(v);
         }
       }
 
@@ -723,59 +668,287 @@ class SyncService {
       for (final d in remoteDatabases) {
         final dbId = d['id'] as String;
         if (!unsyncedDatabaseIds.contains(dbId)) {
-          await _db.into(_db.databases).insertOnConflictUpdate(
-                DatabasesCompanion.insert(
-                  id: dbId,
-                  workspaceId: d['workspace_id'] as String,
-                  pageId: Value(d['page_id'] as String?),
-                  title: Value((d['title'] as String?) ?? 'Untitled Database'),
-                  icon: Value(d['icon'] as String?),
-                  createdAt: DateTime.parse(d['created_at'] as String),
-                  updatedAt: DateTime.parse(d['updated_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertDatabaseFromRemote(d);
         }
 
         final remoteFields = await gateway.fetchDatabaseFields(dbId);
         for (final f in remoteFields) {
           final fieldId = f['id'] as String;
           if (unsyncedFieldIds.contains(fieldId)) continue;
-
-          await _db.into(_db.databaseFields).insertOnConflictUpdate(
-                DatabaseFieldsCompanion.insert(
-                  id: fieldId,
-                  databaseId: f['database_id'] as String,
-                  name: f['name'] as String,
-                  fieldType: f['field_type'] as String,
-                  optionsJson: Value(_encodeJson(f['options'], '[]')),
-                  position: Value((f['position'] as int?) ?? 0),
-                  createdAt: DateTime.parse(f['created_at'] as String),
-                  updatedAt: DateTime.parse(f['updated_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertDatabaseFieldFromRemote(f);
         }
 
         final remoteRows = await gateway.fetchDatabaseRows(dbId);
         for (final r in remoteRows) {
           final rowId = r['id'] as String;
           if (unsyncedRowIds.contains(rowId)) continue;
-
-          await _db.into(_db.databaseRows).insertOnConflictUpdate(
-                DatabaseRowsCompanion.insert(
-                  id: rowId,
-                  databaseId: r['database_id'] as String,
-                  cellsJson: Value(_encodeJson(r['cells'], '{}')),
-                  position: Value((r['position'] as int?) ?? 0),
-                  createdAt: DateTime.parse(r['created_at'] as String),
-                  updatedAt: DateTime.parse(r['updated_at'] as String),
-                  isSynced: const Value(true),
-                ),
-              );
+          await _upsertDatabaseRowFromRemote(r);
         }
       }
     }
+  }
+
+  /// Menerapkan satu event perubahan tabel dari Supabase Realtime ke Drift lokal.
+  /// Mengembalikan `true` jika database lokal diperbarui, `false` jika diabaikan.
+  Future<bool> applyRealtimeEvent(RealtimeTableEvent event) async {
+    final row = event.record;
+    final id = row['id'] as String?;
+    if (id == null || id.isEmpty) return false;
+
+    if (event.action == RealtimeEventAction.delete) {
+      return _applyRealtimeDelete(table: event.table, id: id);
+    }
+
+    switch (event.table) {
+      case 'workspaces':
+        if (await _hasUnsynced(_db.select(_db.workspaces)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        await _upsertWorkspaceFromRemote(row);
+        return true;
+      case 'workspace_members':
+        if (await _hasUnsynced(_db.select(_db.workspaceMembers)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final wsId = row['workspace_id'] as String?;
+        if (wsId == null || !await _workspaceExists(wsId)) return false;
+        await _upsertWorkspaceMemberFromRemote(row);
+        return true;
+      case 'pages':
+        if (await _hasUnsynced(_db.select(_db.pages)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final wsId = row['workspace_id'] as String?;
+        if (wsId == null || !await _workspaceExists(wsId)) return false;
+        await _upsertPageFromRemote(row);
+        return true;
+      case 'page_comments':
+        if (await _hasUnsynced(_db.select(_db.pageComments)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final pageId = row['page_id'] as String?;
+        if (pageId == null || !await _pageExists(pageId)) return false;
+        await _upsertPageCommentFromRemote(row);
+        return true;
+      case 'page_versions':
+        if (await _hasUnsynced(_db.select(_db.pageVersions)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final pageId = row['page_id'] as String?;
+        if (pageId == null || !await _pageExists(pageId)) return false;
+        await _upsertPageVersionFromRemote(row);
+        return true;
+      case 'databases':
+        if (await _hasUnsynced(_db.select(_db.databases)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final wsId = row['workspace_id'] as String?;
+        if (wsId == null || !await _workspaceExists(wsId)) return false;
+        await _upsertDatabaseFromRemote(row);
+        return true;
+      case 'database_fields':
+        if (await _hasUnsynced(_db.select(_db.databaseFields)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final dbId = row['database_id'] as String?;
+        if (dbId == null || !await _databaseExists(dbId)) return false;
+        await _upsertDatabaseFieldFromRemote(row);
+        return true;
+      case 'database_rows':
+        if (await _hasUnsynced(_db.select(_db.databaseRows)..where((t) => t.id.equals(id) & t.isSynced.equals(false)))) {
+          return false;
+        }
+        final dbId = row['database_id'] as String?;
+        if (dbId == null || !await _databaseExists(dbId)) return false;
+        await _upsertDatabaseRowFromRemote(row);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  Future<bool> _applyRealtimeDelete({
+    required String table,
+    required String id,
+  }) async {
+    int deleted = 0;
+    switch (table) {
+      case 'workspaces':
+        deleted = await (_db.delete(_db.workspaces)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'workspace_members':
+        deleted = await (_db.delete(_db.workspaceMembers)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'pages':
+        deleted = await (_db.delete(_db.pages)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'page_comments':
+        deleted = await (_db.delete(_db.pageComments)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'page_versions':
+        deleted = await (_db.delete(_db.pageVersions)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'databases':
+        deleted = await (_db.delete(_db.databases)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'database_fields':
+        deleted = await (_db.delete(_db.databaseFields)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+      case 'database_rows':
+        deleted = await (_db.delete(_db.databaseRows)
+              ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+            .go();
+    }
+    return deleted > 0;
+  }
+
+  Future<bool> _hasUnsynced<T extends Table, D>(
+    SimpleSelectStatement<T, D> query,
+  ) async {
+    return (await query.getSingleOrNull()) != null;
+  }
+
+  Future<bool> _workspaceExists(String id) async {
+    final row = await (_db.select(_db.workspaces)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<bool> _pageExists(String id) async {
+    final row = await (_db.select(_db.pages)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<bool> _databaseExists(String id) async {
+    final row = await (_db.select(_db.databases)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<void> _upsertWorkspaceFromRemote(Map<String, dynamic> row) {
+    return _db.into(_db.workspaces).insertOnConflictUpdate(
+          WorkspacesCompanion.insert(
+            id: row['id'] as String,
+            ownerId: row['owner_id'] as String,
+            name: row['name'] as String,
+            createdAt: DateTime.parse(row['created_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertWorkspaceMemberFromRemote(Map<String, dynamic> m) {
+    return _db.into(_db.workspaceMembers).insertOnConflictUpdate(
+          WorkspaceMembersCompanion.insert(
+            id: m['id'] as String,
+            workspaceId: m['workspace_id'] as String,
+            userId: Value(m['user_id'] as String?),
+            email: m['email'] as String,
+            role: Value((m['role'] as String?) ?? 'editor'),
+            createdAt: DateTime.parse(m['created_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertPageFromRemote(Map<String, dynamic> p) {
+    return _db.into(_db.pages).insertOnConflictUpdate(
+          PagesCompanion.insert(
+            id: p['id'] as String,
+            workspaceId: p['workspace_id'] as String,
+            parentId: Value(p['parent_id'] as String?),
+            title: Value((p['title'] as String?) ?? 'Untitled'),
+            icon: Value(p['icon'] as String?),
+            contentJson: Value(_encodeJson(p['content'], '{}')),
+            isArchived: Value((p['is_archived'] as bool?) ?? false),
+            createdAt: DateTime.parse(p['created_at'] as String),
+            updatedAt: DateTime.parse(p['updated_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertPageCommentFromRemote(Map<String, dynamic> c) {
+    return _db.into(_db.pageComments).insertOnConflictUpdate(
+          PageCommentsCompanion.insert(
+            id: c['id'] as String,
+            pageId: c['page_id'] as String,
+            authorId: Value(c['author_id'] as String?),
+            authorEmail: c['author_email'] as String,
+            content: c['content'] as String,
+            isResolved: Value((c['is_resolved'] as bool?) ?? false),
+            createdAt: DateTime.parse(c['created_at'] as String),
+            updatedAt: DateTime.parse(c['updated_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertPageVersionFromRemote(Map<String, dynamic> v) {
+    return _db.into(_db.pageVersions).insertOnConflictUpdate(
+          PageVersionsCompanion.insert(
+            id: v['id'] as String,
+            pageId: v['page_id'] as String,
+            title: v['title'] as String,
+            contentJson: Value(_encodeJson(v['content'], '{}')),
+            createdByEmail: v['created_by_email'] as String,
+            createdAt: DateTime.parse(v['created_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertDatabaseFromRemote(Map<String, dynamic> d) {
+    return _db.into(_db.databases).insertOnConflictUpdate(
+          DatabasesCompanion.insert(
+            id: d['id'] as String,
+            workspaceId: d['workspace_id'] as String,
+            pageId: Value(d['page_id'] as String?),
+            title: Value((d['title'] as String?) ?? 'Untitled Database'),
+            icon: Value(d['icon'] as String?),
+            createdAt: DateTime.parse(d['created_at'] as String),
+            updatedAt: DateTime.parse(d['updated_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertDatabaseFieldFromRemote(Map<String, dynamic> f) {
+    return _db.into(_db.databaseFields).insertOnConflictUpdate(
+          DatabaseFieldsCompanion.insert(
+            id: f['id'] as String,
+            databaseId: f['database_id'] as String,
+            name: f['name'] as String,
+            fieldType: f['field_type'] as String,
+            optionsJson: Value(_encodeJson(f['options'], '[]')),
+            position: Value((f['position'] as int?) ?? 0),
+            createdAt: DateTime.parse(f['created_at'] as String),
+            updatedAt: DateTime.parse(f['updated_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _upsertDatabaseRowFromRemote(Map<String, dynamic> r) {
+    return _db.into(_db.databaseRows).insertOnConflictUpdate(
+          DatabaseRowsCompanion.insert(
+            id: r['id'] as String,
+            databaseId: r['database_id'] as String,
+            cellsJson: Value(_encodeJson(r['cells'], '{}')),
+            position: Value((r['position'] as int?) ?? 0),
+            createdAt: DateTime.parse(r['created_at'] as String),
+            updatedAt: DateTime.parse(r['updated_at'] as String),
+            isSynced: const Value(true),
+          ),
+        );
   }
 
   /// Menghapus halaman di cloud. Melempar error jika gagal, sehingga pemanggil

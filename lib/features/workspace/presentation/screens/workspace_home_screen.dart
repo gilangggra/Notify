@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
+import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/database/domain/database_models.dart';
@@ -56,6 +57,71 @@ class WorkspaceHomeScreen extends ConsumerWidget {
             title: newTitle,
           );
     }
+  }
+
+  void _showPresenceSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => Consumer(
+        builder: (context, ref, _) {
+          final members = ref.watch(workspacePresenceProvider);
+          final pages = ref.watch(activePagesProvider).value ?? const [];
+          final pageTitles = {for (final p in pages) p.id: p.title};
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Anggota Online (${members.length})',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (members.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                      child: Text('Belum ada anggota lain yang aktif.'),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: members.length,
+                        itemBuilder: (context, index) {
+                          final member = members[index];
+                          final pageTitle = member.pageId == null
+                              ? null
+                              : pageTitles[member.pageId];
+                          return ListTile(
+                            leading: CircleAvatar(
+                              child: Text(member.initials),
+                            ),
+                            title: Text(member.email),
+                            subtitle: Text(
+                              pageTitle != null
+                                  ? 'Sedang membuka: $pageTitle'
+                                  : 'Aktif di workspace',
+                            ),
+                            trailing: const Icon(
+                              Icons.circle,
+                              size: 10,
+                              color: Colors.green,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _showTrashSheet(BuildContext context, WidgetRef ref) {
@@ -146,6 +212,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
     final selectedPage = ref.watch(selectedPageProvider);
     final pagesAsync = ref.watch(activePagesProvider);
     final controllerState = ref.watch(workspaceControllerProvider);
+    final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -153,6 +220,12 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           selectedDatabase?.title ?? selectedPage?.title ?? 'Notify Workspace',
         ),
         actions: [
+          if (realtimeState.isConnected ||
+              realtimeState.onlineMembers.isNotEmpty)
+            _WorkspacePresenceButton(
+              state: realtimeState,
+              onPressed: () => _showPresenceSheet(context, ref),
+            ),
           if (role.canEdit && selectedDatabase != null)
             IconButton(
               tooltip: 'Ganti nama database',
@@ -257,6 +330,31 @@ class WorkspaceHomeScreen extends ConsumerWidget {
               icon: const Icon(Icons.add),
               label: const Text('Halaman Baru'),
             ),
+    );
+  }
+}
+
+class _WorkspacePresenceButton extends StatelessWidget {
+  const _WorkspacePresenceButton({
+    required this.state,
+    required this.onPressed,
+  });
+
+  final RealtimeState state;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = state.onlineMembers.length;
+    final label = count > 0 ? '$count online' : 'Live';
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(
+        Icons.circle,
+        size: 10,
+        color: state.isConnected ? Colors.green : Colors.amber,
+      ),
+      label: Text(label),
     );
   }
 }
