@@ -305,11 +305,22 @@ class WorkspaceRepository {
           await (_db.update(_db.pages)
                 ..where((t) => t.workspaceId.equals(guest.id)))
               .write(const PagesCompanion(isSynced: Value(false)));
+          await (_db.update(_db.databases)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(const DatabasesCompanion(isSynced: Value(false)));
         } else {
           await (_db.update(_db.pages)
                 ..where((t) => t.workspaceId.equals(guest.id)))
               .write(
             PagesCompanion(
+              workspaceId: Value(targetId),
+              isSynced: const Value(false),
+            ),
+          );
+          await (_db.update(_db.databases)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(
+            DatabasesCompanion(
               workspaceId: Value(targetId),
               isSynced: const Value(false),
             ),
@@ -414,6 +425,12 @@ class WorkspaceRepository {
           isSynced: Value(false),
         ),
       );
+      await (_db.delete(_db.pageComments)
+            ..where((t) => t.pageId.equals(pageId)))
+          .go();
+      await (_db.delete(_db.pageVersions)
+            ..where((t) => t.pageId.equals(pageId)))
+          .go();
       await (_db.delete(_db.pages)..where((t) => t.id.equals(pageId))).go();
     });
     _pushInBackground();

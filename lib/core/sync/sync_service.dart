@@ -276,36 +276,8 @@ class SyncService {
       }
     }
 
-    final normalizedEmail = gateway.userEmail?.trim().toLowerCase();
-    final allMembers = await _db.select(_db.workspaceMembers).get();
-    final memberWorkspaceIds = <String>{};
-    final viewerOnlyWorkspaceIds = <String>{};
-
-    for (final m in allMembers) {
-      final matchesUser = m.userId == userId ||
-          (normalizedEmail != null &&
-              normalizedEmail.isNotEmpty &&
-              m.email.toLowerCase() == normalizedEmail);
-      if (!matchesUser) continue;
-
-      if (m.role == 'viewer') {
-        viewerOnlyWorkspaceIds.add(m.workspaceId);
-      } else {
-        memberWorkspaceIds.add(m.workspaceId);
-      }
-    }
-
-    final ownedByMeIds = (await (_db.select(_db.workspaces)
-              ..where((t) => t.ownerId.equals(userId)))
-            .get())
-        .map((w) => w.id)
-        .toSet();
-
-    // Workspace yang boleh diedit oleh user (owner langsung atau role != viewer).
-    final ownedWorkspaceIds = <String>{
-      ...ownedByMeIds,
-      ...memberWorkspaceIds,
-    }.difference(viewerOnlyWorkspaceIds.difference(ownedByMeIds)).toList();
+    final editableIds = await _editableWorkspaceIds(userId, gateway.userEmail);
+    final ownedWorkspaceIds = editableIds.toList();
 
     final pendingMembers = ownedWorkspaceIds.isEmpty
         ? const <WorkspaceMember>[]
@@ -645,6 +617,24 @@ class SyncService {
     );
 
     final remoteWorkspaces = await gateway.fetchWorkspaces(ownerId);
+    final remoteWorkspaceIds = {
+      for (final row in remoteWorkspaces) row['id'] as String,
+    };
+
+    final staleWorkspaceIds = (await (_db.select(_db.workspaces)
+              ..where(
+                (t) =>
+                    t.isSynced.equals(true) &
+                    t.ownerId.equals(guestOwnerId).not() &
+                    t.id.isNotIn(remoteWorkspaceIds),
+              ))
+            .get())
+        .map((w) => w.id)
+        .toList();
+    if (staleWorkspaceIds.isNotEmpty) {
+      await _deleteSyncedWorkspaceData(staleWorkspaceIds);
+    }
+
     for (final row in remoteWorkspaces) {
       final wsId = row['id'] as String;
       if (!unsyncedWorkspaceIds.contains(wsId)) {
@@ -652,56 +642,235 @@ class SyncService {
       }
 
       final remoteMembers = await gateway.fetchWorkspaceMembers(wsId);
+      final remoteMemberIds = <String>{};
       for (final m in remoteMembers) {
         final memberId = m['id'] as String;
+        remoteMemberIds.add(memberId);
         if (unsyncedMemberIds.contains(memberId)) continue;
         await _upsertWorkspaceMemberFromRemote(m);
       }
+      await (_db.delete(_db.workspaceMembers)
+            ..where(
+              (t) =>
+                  t.workspaceId.equals(wsId) &
+                  t.isSynced.equals(true) &
+                  t.id.isNotIn(remoteMemberIds),
+            ))
+          .go();
 
       final remotePages = await gateway.fetchPages(wsId);
+      final remotePageIds = <String>{};
       for (final p in remotePages) {
         final pageId = p['id'] as String;
+        remotePageIds.add(pageId);
         if (!unsyncedPageIds.contains(pageId)) {
           await _upsertPageFromRemote(p);
         }
 
         final remoteComments = await gateway.fetchPageComments(pageId);
+        final remoteCommentIds = <String>{};
         for (final c in remoteComments) {
           final commentId = c['id'] as String;
+          remoteCommentIds.add(commentId);
           if (unsyncedCommentIds.contains(commentId)) continue;
           await _upsertPageCommentFromRemote(c);
         }
+        await (_db.delete(_db.pageComments)
+              ..where(
+                (t) =>
+                    t.pageId.equals(pageId) &
+                    t.isSynced.equals(true) &
+                    t.id.isNotIn(remoteCommentIds),
+              ))
+            .go();
 
         final remoteVersions = await gateway.fetchPageVersions(pageId);
+        final remoteVersionIds = <String>{};
         for (final v in remoteVersions) {
           final versionId = v['id'] as String;
+          remoteVersionIds.add(versionId);
           if (unsyncedVersionIds.contains(versionId)) continue;
           await _upsertPageVersionFromRemote(v);
         }
+        await (_db.delete(_db.pageVersions)
+              ..where(
+                (t) =>
+                    t.pageId.equals(pageId) &
+                    t.isSynced.equals(true) &
+                    t.id.isNotIn(remoteVersionIds),
+              ))
+            .go();
+      }
+      final stalePageIds = (await (_db.select(_db.pages)
+                ..where(
+                  (t) =>
+                      t.workspaceId.equals(wsId) &
+                      t.isSynced.equals(true) &
+                      t.id.isNotIn(remotePageIds),
+                ))
+              .get())
+          .map((p) => p.id)
+          .toList();
+      if (stalePageIds.isNotEmpty) {
+        await _deleteSyncedPagesAndChildren(stalePageIds);
       }
 
       final remoteDatabases = await gateway.fetchDatabases(wsId);
+      final remoteDatabaseIds = <String>{};
       for (final d in remoteDatabases) {
         final dbId = d['id'] as String;
+        remoteDatabaseIds.add(dbId);
         if (!unsyncedDatabaseIds.contains(dbId)) {
           await _upsertDatabaseFromRemote(d);
         }
 
         final remoteFields = await gateway.fetchDatabaseFields(dbId);
+        final remoteFieldIds = <String>{};
         for (final f in remoteFields) {
           final fieldId = f['id'] as String;
+          remoteFieldIds.add(fieldId);
           if (unsyncedFieldIds.contains(fieldId)) continue;
           await _upsertDatabaseFieldFromRemote(f);
         }
+        await (_db.delete(_db.databaseFields)
+              ..where(
+                (t) =>
+                    t.databaseId.equals(dbId) &
+                    t.isSynced.equals(true) &
+                    t.id.isNotIn(remoteFieldIds),
+              ))
+            .go();
 
         final remoteRows = await gateway.fetchDatabaseRows(dbId);
+        final remoteRowIds = <String>{};
         for (final r in remoteRows) {
           final rowId = r['id'] as String;
+          remoteRowIds.add(rowId);
           if (unsyncedRowIds.contains(rowId)) continue;
           await _upsertDatabaseRowFromRemote(r);
         }
+        await (_db.delete(_db.databaseRows)
+              ..where(
+                (t) =>
+                    t.databaseId.equals(dbId) &
+                    t.isSynced.equals(true) &
+                    t.id.isNotIn(remoteRowIds),
+              ))
+            .go();
+      }
+      final staleDbIds = (await (_db.select(_db.databases)
+                ..where(
+                  (t) =>
+                      t.workspaceId.equals(wsId) &
+                      t.isSynced.equals(true) &
+                      t.id.isNotIn(remoteDatabaseIds),
+                ))
+              .get())
+          .map((d) => d.id)
+          .toList();
+      if (staleDbIds.isNotEmpty) {
+        await _deleteSyncedDatabasesAndChildren(staleDbIds);
       }
     }
+  }
+
+  /// Menghitung ID workspace lokal yang boleh ditulis oleh [userId] (owner langsung
+  /// atau anggota dengan role selain `viewer`).
+  Future<Set<String>> _editableWorkspaceIds(
+    String userId,
+    String? userEmail,
+  ) async {
+    final normalizedEmail = userEmail?.trim().toLowerCase();
+    final allMembers = await _db.select(_db.workspaceMembers).get();
+    final memberWorkspaceIds = <String>{};
+    final viewerOnlyWorkspaceIds = <String>{};
+
+    for (final m in allMembers) {
+      final matchesUser = m.userId == userId ||
+          (normalizedEmail != null &&
+              normalizedEmail.isNotEmpty &&
+              m.email.toLowerCase() == normalizedEmail);
+      if (!matchesUser) continue;
+
+      if (m.role == 'viewer') {
+        viewerOnlyWorkspaceIds.add(m.workspaceId);
+      } else {
+        memberWorkspaceIds.add(m.workspaceId);
+      }
+    }
+
+    final ownedByMeIds = (await (_db.select(_db.workspaces)
+              ..where((t) => t.ownerId.equals(userId)))
+            .get())
+        .map((w) => w.id)
+        .toSet();
+
+    return <String>{
+      ...ownedByMeIds,
+      ...memberWorkspaceIds,
+    }.difference(viewerOnlyWorkspaceIds.difference(ownedByMeIds));
+  }
+
+  Future<void> _deleteSyncedPagesAndChildren(List<String> pageIds) async {
+    await _db.transaction(() async {
+      await (_db.delete(_db.pageComments)
+            ..where((t) => t.pageId.isIn(pageIds) & t.isSynced.equals(true)))
+          .go();
+      await (_db.delete(_db.pageVersions)
+            ..where((t) => t.pageId.isIn(pageIds) & t.isSynced.equals(true)))
+          .go();
+      await (_db.delete(_db.pages)
+            ..where((t) => t.id.isIn(pageIds) & t.isSynced.equals(true)))
+          .go();
+    });
+  }
+
+  Future<void> _deleteSyncedDatabasesAndChildren(List<String> dbIds) async {
+    await _db.transaction(() async {
+      await (_db.delete(_db.databaseFields)
+            ..where(
+              (t) => t.databaseId.isIn(dbIds) & t.isSynced.equals(true),
+            ))
+          .go();
+      await (_db.delete(_db.databaseRows)
+            ..where(
+              (t) => t.databaseId.isIn(dbIds) & t.isSynced.equals(true),
+            ))
+          .go();
+      await (_db.delete(_db.databases)
+            ..where((t) => t.id.isIn(dbIds) & t.isSynced.equals(true)))
+          .go();
+    });
+  }
+
+  Future<void> _deleteSyncedWorkspaceData(List<String> workspaceIds) async {
+    final pageIds = (await (_db.select(_db.pages)
+              ..where((t) => t.workspaceId.isIn(workspaceIds)))
+            .get())
+        .map((p) => p.id)
+        .toList();
+    if (pageIds.isNotEmpty) {
+      await _deleteSyncedPagesAndChildren(pageIds);
+    }
+    final dbIds = (await (_db.select(_db.databases)
+              ..where((t) => t.workspaceId.isIn(workspaceIds)))
+            .get())
+        .map((d) => d.id)
+        .toList();
+    if (dbIds.isNotEmpty) {
+      await _deleteSyncedDatabasesAndChildren(dbIds);
+    }
+    await (_db.delete(_db.workspaceMembers)
+          ..where(
+            (t) =>
+                t.workspaceId.isIn(workspaceIds) & t.isSynced.equals(true),
+          ))
+        .go();
+    await (_db.delete(_db.workspaces)
+          ..where(
+            (t) => t.id.isIn(workspaceIds) & t.isSynced.equals(true),
+          ))
+        .go();
   }
 
   /// Menerapkan satu event perubahan tabel dari Supabase Realtime ke Drift lokal.
@@ -987,10 +1156,8 @@ class SyncService {
         .getSingleOrNull();
     if (page == null) return;
 
-    final workspace = await (_db.select(_db.workspaces)
-          ..where((t) => t.id.equals(page.workspaceId)))
-        .getSingleOrNull();
-    if (workspace == null || workspace.ownerId != userId) return;
+    final editableIds = await _editableWorkspaceIds(userId, gateway.userEmail);
+    if (!editableIds.contains(page.workspaceId)) return;
 
     await gateway.deletePage(pageId);
   }
