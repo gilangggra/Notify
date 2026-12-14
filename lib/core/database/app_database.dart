@@ -93,11 +93,43 @@ class WorkspaceMembers extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Tabel lokal mirror dari `public.page_comments` di Supabase.
+class PageComments extends Table {
+  TextColumn get id => text()();
+  TextColumn get pageId => text()();
+  TextColumn get authorId => text().nullable()();
+  TextColumn get authorEmail => text()();
+  TextColumn get content => text()();
+  BoolColumn get isResolved => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tabel lokal mirror dari `public.page_versions` di Supabase.
+class PageVersions extends Table {
+  TextColumn get id => text()();
+  TextColumn get pageId => text()();
+  TextColumn get title => text()();
+  TextColumn get contentJson => text().withDefault(const Constant('{}'))();
+  TextColumn get createdByEmail => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Workspaces,
     WorkspaceMembers,
     Pages,
+    PageComments,
+    PageVersions,
     Databases,
     DatabaseFields,
     DatabaseRows,
@@ -107,7 +139,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -120,6 +152,10 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(workspaceMembers);
+          }
+          if (from < 4) {
+            await m.createTable(pageComments);
+            await m.createTable(pageVersions);
           }
         },
       );

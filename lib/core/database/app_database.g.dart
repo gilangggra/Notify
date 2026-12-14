@@ -1433,6 +1433,1043 @@ class PagesCompanion extends UpdateCompanion<Page> {
   }
 }
 
+class $PageCommentsTable extends PageComments
+    with TableInfo<$PageCommentsTable, PageComment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PageCommentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageIdMeta = const VerificationMeta('pageId');
+  @override
+  late final GeneratedColumn<String> pageId = GeneratedColumn<String>(
+    'page_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorIdMeta = const VerificationMeta(
+    'authorId',
+  );
+  @override
+  late final GeneratedColumn<String> authorId = GeneratedColumn<String>(
+    'author_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _authorEmailMeta = const VerificationMeta(
+    'authorEmail',
+  );
+  @override
+  late final GeneratedColumn<String> authorEmail = GeneratedColumn<String>(
+    'author_email',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isResolvedMeta = const VerificationMeta(
+    'isResolved',
+  );
+  @override
+  late final GeneratedColumn<bool> isResolved = GeneratedColumn<bool>(
+    'is_resolved',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_resolved" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    pageId,
+    authorId,
+    authorEmail,
+    content,
+    isResolved,
+    createdAt,
+    updatedAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'page_comments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PageComment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('page_id')) {
+      context.handle(
+        _pageIdMeta,
+        pageId.isAcceptableOrUnknown(data['page_id']!, _pageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageIdMeta);
+    }
+    if (data.containsKey('author_id')) {
+      context.handle(
+        _authorIdMeta,
+        authorId.isAcceptableOrUnknown(data['author_id']!, _authorIdMeta),
+      );
+    }
+    if (data.containsKey('author_email')) {
+      context.handle(
+        _authorEmailMeta,
+        authorEmail.isAcceptableOrUnknown(
+          data['author_email']!,
+          _authorEmailMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_authorEmailMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('is_resolved')) {
+      context.handle(
+        _isResolvedMeta,
+        isResolved.isAcceptableOrUnknown(data['is_resolved']!, _isResolvedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PageComment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PageComment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      pageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_id'],
+      )!,
+      authorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_id'],
+      ),
+      authorEmail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_email'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      isResolved: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_resolved'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $PageCommentsTable createAlias(String alias) {
+    return $PageCommentsTable(attachedDatabase, alias);
+  }
+}
+
+class PageComment extends DataClass implements Insertable<PageComment> {
+  final String id;
+  final String pageId;
+  final String? authorId;
+  final String authorEmail;
+  final String content;
+  final bool isResolved;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isSynced;
+  const PageComment({
+    required this.id,
+    required this.pageId,
+    this.authorId,
+    required this.authorEmail,
+    required this.content,
+    required this.isResolved,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['page_id'] = Variable<String>(pageId);
+    if (!nullToAbsent || authorId != null) {
+      map['author_id'] = Variable<String>(authorId);
+    }
+    map['author_email'] = Variable<String>(authorEmail);
+    map['content'] = Variable<String>(content);
+    map['is_resolved'] = Variable<bool>(isResolved);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  PageCommentsCompanion toCompanion(bool nullToAbsent) {
+    return PageCommentsCompanion(
+      id: Value(id),
+      pageId: Value(pageId),
+      authorId: authorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(authorId),
+      authorEmail: Value(authorEmail),
+      content: Value(content),
+      isResolved: Value(isResolved),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory PageComment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PageComment(
+      id: serializer.fromJson<String>(json['id']),
+      pageId: serializer.fromJson<String>(json['pageId']),
+      authorId: serializer.fromJson<String?>(json['authorId']),
+      authorEmail: serializer.fromJson<String>(json['authorEmail']),
+      content: serializer.fromJson<String>(json['content']),
+      isResolved: serializer.fromJson<bool>(json['isResolved']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'pageId': serializer.toJson<String>(pageId),
+      'authorId': serializer.toJson<String?>(authorId),
+      'authorEmail': serializer.toJson<String>(authorEmail),
+      'content': serializer.toJson<String>(content),
+      'isResolved': serializer.toJson<bool>(isResolved),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  PageComment copyWith({
+    String? id,
+    String? pageId,
+    Value<String?> authorId = const Value.absent(),
+    String? authorEmail,
+    String? content,
+    bool? isResolved,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? isSynced,
+  }) => PageComment(
+    id: id ?? this.id,
+    pageId: pageId ?? this.pageId,
+    authorId: authorId.present ? authorId.value : this.authorId,
+    authorEmail: authorEmail ?? this.authorEmail,
+    content: content ?? this.content,
+    isResolved: isResolved ?? this.isResolved,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  PageComment copyWithCompanion(PageCommentsCompanion data) {
+    return PageComment(
+      id: data.id.present ? data.id.value : this.id,
+      pageId: data.pageId.present ? data.pageId.value : this.pageId,
+      authorId: data.authorId.present ? data.authorId.value : this.authorId,
+      authorEmail: data.authorEmail.present
+          ? data.authorEmail.value
+          : this.authorEmail,
+      content: data.content.present ? data.content.value : this.content,
+      isResolved: data.isResolved.present
+          ? data.isResolved.value
+          : this.isResolved,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageComment(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('authorId: $authorId, ')
+          ..write('authorEmail: $authorEmail, ')
+          ..write('content: $content, ')
+          ..write('isResolved: $isResolved, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    pageId,
+    authorId,
+    authorEmail,
+    content,
+    isResolved,
+    createdAt,
+    updatedAt,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PageComment &&
+          other.id == this.id &&
+          other.pageId == this.pageId &&
+          other.authorId == this.authorId &&
+          other.authorEmail == this.authorEmail &&
+          other.content == this.content &&
+          other.isResolved == this.isResolved &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.isSynced == this.isSynced);
+}
+
+class PageCommentsCompanion extends UpdateCompanion<PageComment> {
+  final Value<String> id;
+  final Value<String> pageId;
+  final Value<String?> authorId;
+  final Value<String> authorEmail;
+  final Value<String> content;
+  final Value<bool> isResolved;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const PageCommentsCompanion({
+    this.id = const Value.absent(),
+    this.pageId = const Value.absent(),
+    this.authorId = const Value.absent(),
+    this.authorEmail = const Value.absent(),
+    this.content = const Value.absent(),
+    this.isResolved = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PageCommentsCompanion.insert({
+    required String id,
+    required String pageId,
+    this.authorId = const Value.absent(),
+    required String authorEmail,
+    required String content,
+    this.isResolved = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       pageId = Value(pageId),
+       authorEmail = Value(authorEmail),
+       content = Value(content),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<PageComment> custom({
+    Expression<String>? id,
+    Expression<String>? pageId,
+    Expression<String>? authorId,
+    Expression<String>? authorEmail,
+    Expression<String>? content,
+    Expression<bool>? isResolved,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (pageId != null) 'page_id': pageId,
+      if (authorId != null) 'author_id': authorId,
+      if (authorEmail != null) 'author_email': authorEmail,
+      if (content != null) 'content': content,
+      if (isResolved != null) 'is_resolved': isResolved,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PageCommentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? pageId,
+    Value<String?>? authorId,
+    Value<String>? authorEmail,
+    Value<String>? content,
+    Value<bool>? isResolved,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return PageCommentsCompanion(
+      id: id ?? this.id,
+      pageId: pageId ?? this.pageId,
+      authorId: authorId ?? this.authorId,
+      authorEmail: authorEmail ?? this.authorEmail,
+      content: content ?? this.content,
+      isResolved: isResolved ?? this.isResolved,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (pageId.present) {
+      map['page_id'] = Variable<String>(pageId.value);
+    }
+    if (authorId.present) {
+      map['author_id'] = Variable<String>(authorId.value);
+    }
+    if (authorEmail.present) {
+      map['author_email'] = Variable<String>(authorEmail.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (isResolved.present) {
+      map['is_resolved'] = Variable<bool>(isResolved.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageCommentsCompanion(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('authorId: $authorId, ')
+          ..write('authorEmail: $authorEmail, ')
+          ..write('content: $content, ')
+          ..write('isResolved: $isResolved, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PageVersionsTable extends PageVersions
+    with TableInfo<$PageVersionsTable, PageVersion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PageVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageIdMeta = const VerificationMeta('pageId');
+  @override
+  late final GeneratedColumn<String> pageId = GeneratedColumn<String>(
+    'page_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentJsonMeta = const VerificationMeta(
+    'contentJson',
+  );
+  @override
+  late final GeneratedColumn<String> contentJson = GeneratedColumn<String>(
+    'content_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _createdByEmailMeta = const VerificationMeta(
+    'createdByEmail',
+  );
+  @override
+  late final GeneratedColumn<String> createdByEmail = GeneratedColumn<String>(
+    'created_by_email',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    pageId,
+    title,
+    contentJson,
+    createdByEmail,
+    createdAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'page_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PageVersion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('page_id')) {
+      context.handle(
+        _pageIdMeta,
+        pageId.isAcceptableOrUnknown(data['page_id']!, _pageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('content_json')) {
+      context.handle(
+        _contentJsonMeta,
+        contentJson.isAcceptableOrUnknown(
+          data['content_json']!,
+          _contentJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_by_email')) {
+      context.handle(
+        _createdByEmailMeta,
+        createdByEmail.isAcceptableOrUnknown(
+          data['created_by_email']!,
+          _createdByEmailMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByEmailMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PageVersion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PageVersion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      pageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      contentJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_json'],
+      )!,
+      createdByEmail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by_email'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $PageVersionsTable createAlias(String alias) {
+    return $PageVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class PageVersion extends DataClass implements Insertable<PageVersion> {
+  final String id;
+  final String pageId;
+  final String title;
+  final String contentJson;
+  final String createdByEmail;
+  final DateTime createdAt;
+  final bool isSynced;
+  const PageVersion({
+    required this.id,
+    required this.pageId,
+    required this.title,
+    required this.contentJson,
+    required this.createdByEmail,
+    required this.createdAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['page_id'] = Variable<String>(pageId);
+    map['title'] = Variable<String>(title);
+    map['content_json'] = Variable<String>(contentJson);
+    map['created_by_email'] = Variable<String>(createdByEmail);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  PageVersionsCompanion toCompanion(bool nullToAbsent) {
+    return PageVersionsCompanion(
+      id: Value(id),
+      pageId: Value(pageId),
+      title: Value(title),
+      contentJson: Value(contentJson),
+      createdByEmail: Value(createdByEmail),
+      createdAt: Value(createdAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory PageVersion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PageVersion(
+      id: serializer.fromJson<String>(json['id']),
+      pageId: serializer.fromJson<String>(json['pageId']),
+      title: serializer.fromJson<String>(json['title']),
+      contentJson: serializer.fromJson<String>(json['contentJson']),
+      createdByEmail: serializer.fromJson<String>(json['createdByEmail']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'pageId': serializer.toJson<String>(pageId),
+      'title': serializer.toJson<String>(title),
+      'contentJson': serializer.toJson<String>(contentJson),
+      'createdByEmail': serializer.toJson<String>(createdByEmail),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  PageVersion copyWith({
+    String? id,
+    String? pageId,
+    String? title,
+    String? contentJson,
+    String? createdByEmail,
+    DateTime? createdAt,
+    bool? isSynced,
+  }) => PageVersion(
+    id: id ?? this.id,
+    pageId: pageId ?? this.pageId,
+    title: title ?? this.title,
+    contentJson: contentJson ?? this.contentJson,
+    createdByEmail: createdByEmail ?? this.createdByEmail,
+    createdAt: createdAt ?? this.createdAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  PageVersion copyWithCompanion(PageVersionsCompanion data) {
+    return PageVersion(
+      id: data.id.present ? data.id.value : this.id,
+      pageId: data.pageId.present ? data.pageId.value : this.pageId,
+      title: data.title.present ? data.title.value : this.title,
+      contentJson: data.contentJson.present
+          ? data.contentJson.value
+          : this.contentJson,
+      createdByEmail: data.createdByEmail.present
+          ? data.createdByEmail.value
+          : this.createdByEmail,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageVersion(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('title: $title, ')
+          ..write('contentJson: $contentJson, ')
+          ..write('createdByEmail: $createdByEmail, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    pageId,
+    title,
+    contentJson,
+    createdByEmail,
+    createdAt,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PageVersion &&
+          other.id == this.id &&
+          other.pageId == this.pageId &&
+          other.title == this.title &&
+          other.contentJson == this.contentJson &&
+          other.createdByEmail == this.createdByEmail &&
+          other.createdAt == this.createdAt &&
+          other.isSynced == this.isSynced);
+}
+
+class PageVersionsCompanion extends UpdateCompanion<PageVersion> {
+  final Value<String> id;
+  final Value<String> pageId;
+  final Value<String> title;
+  final Value<String> contentJson;
+  final Value<String> createdByEmail;
+  final Value<DateTime> createdAt;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const PageVersionsCompanion({
+    this.id = const Value.absent(),
+    this.pageId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.contentJson = const Value.absent(),
+    this.createdByEmail = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PageVersionsCompanion.insert({
+    required String id,
+    required String pageId,
+    required String title,
+    this.contentJson = const Value.absent(),
+    required String createdByEmail,
+    required DateTime createdAt,
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       pageId = Value(pageId),
+       title = Value(title),
+       createdByEmail = Value(createdByEmail),
+       createdAt = Value(createdAt);
+  static Insertable<PageVersion> custom({
+    Expression<String>? id,
+    Expression<String>? pageId,
+    Expression<String>? title,
+    Expression<String>? contentJson,
+    Expression<String>? createdByEmail,
+    Expression<DateTime>? createdAt,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (pageId != null) 'page_id': pageId,
+      if (title != null) 'title': title,
+      if (contentJson != null) 'content_json': contentJson,
+      if (createdByEmail != null) 'created_by_email': createdByEmail,
+      if (createdAt != null) 'created_at': createdAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PageVersionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? pageId,
+    Value<String>? title,
+    Value<String>? contentJson,
+    Value<String>? createdByEmail,
+    Value<DateTime>? createdAt,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return PageVersionsCompanion(
+      id: id ?? this.id,
+      pageId: pageId ?? this.pageId,
+      title: title ?? this.title,
+      contentJson: contentJson ?? this.contentJson,
+      createdByEmail: createdByEmail ?? this.createdByEmail,
+      createdAt: createdAt ?? this.createdAt,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (pageId.present) {
+      map['page_id'] = Variable<String>(pageId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (contentJson.present) {
+      map['content_json'] = Variable<String>(contentJson.value);
+    }
+    if (createdByEmail.present) {
+      map['created_by_email'] = Variable<String>(createdByEmail.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageVersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('title: $title, ')
+          ..write('contentJson: $contentJson, ')
+          ..write('createdByEmail: $createdByEmail, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $DatabasesTable extends Databases
     with TableInfo<$DatabasesTable, Database> {
   @override
@@ -2976,6 +4013,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $PagesTable pages = $PagesTable(this);
+  late final $PageCommentsTable pageComments = $PageCommentsTable(this);
+  late final $PageVersionsTable pageVersions = $PageVersionsTable(this);
   late final $DatabasesTable databases = $DatabasesTable(this);
   late final $DatabaseFieldsTable databaseFields = $DatabaseFieldsTable(this);
   late final $DatabaseRowsTable databaseRows = $DatabaseRowsTable(this);
@@ -2987,6 +4026,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workspaces,
     workspaceMembers,
     pages,
+    pageComments,
+    pageVersions,
     databases,
     databaseFields,
     databaseRows,
@@ -3751,6 +4792,546 @@ typedef $$PagesTableProcessedTableManager =
       $$PagesTableUpdateCompanionBuilder,
       (Page, BaseReferences<_$AppDatabase, $PagesTable, Page>),
       Page,
+      PrefetchHooks Function()
+    >;
+typedef $$PageCommentsTableCreateCompanionBuilder =
+    PageCommentsCompanion Function({
+      required String id,
+      required String pageId,
+      Value<String?> authorId,
+      required String authorEmail,
+      required String content,
+      Value<bool> isResolved,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+typedef $$PageCommentsTableUpdateCompanionBuilder =
+    PageCommentsCompanion Function({
+      Value<String> id,
+      Value<String> pageId,
+      Value<String?> authorId,
+      Value<String> authorEmail,
+      Value<String> content,
+      Value<bool> isResolved,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+
+class $$PageCommentsTableFilterComposer
+    extends Composer<_$AppDatabase, $PageCommentsTable> {
+  $$PageCommentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorId => $composableBuilder(
+    column: $table.authorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isResolved => $composableBuilder(
+    column: $table.isResolved,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PageCommentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PageCommentsTable> {
+  $$PageCommentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorId => $composableBuilder(
+    column: $table.authorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isResolved => $composableBuilder(
+    column: $table.isResolved,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PageCommentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PageCommentsTable> {
+  $$PageCommentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get pageId =>
+      $composableBuilder(column: $table.pageId, builder: (column) => column);
+
+  GeneratedColumn<String> get authorId =>
+      $composableBuilder(column: $table.authorId, builder: (column) => column);
+
+  GeneratedColumn<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<bool> get isResolved => $composableBuilder(
+    column: $table.isResolved,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$PageCommentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PageCommentsTable,
+          PageComment,
+          $$PageCommentsTableFilterComposer,
+          $$PageCommentsTableOrderingComposer,
+          $$PageCommentsTableAnnotationComposer,
+          $$PageCommentsTableCreateCompanionBuilder,
+          $$PageCommentsTableUpdateCompanionBuilder,
+          (
+            PageComment,
+            BaseReferences<_$AppDatabase, $PageCommentsTable, PageComment>,
+          ),
+          PageComment,
+          PrefetchHooks Function()
+        > {
+  $$PageCommentsTableTableManager(_$AppDatabase db, $PageCommentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PageCommentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PageCommentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PageCommentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> pageId = const Value.absent(),
+                Value<String?> authorId = const Value.absent(),
+                Value<String> authorEmail = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<bool> isResolved = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PageCommentsCompanion(
+                id: id,
+                pageId: pageId,
+                authorId: authorId,
+                authorEmail: authorEmail,
+                content: content,
+                isResolved: isResolved,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String pageId,
+                Value<String?> authorId = const Value.absent(),
+                required String authorEmail,
+                required String content,
+                Value<bool> isResolved = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PageCommentsCompanion.insert(
+                id: id,
+                pageId: pageId,
+                authorId: authorId,
+                authorEmail: authorEmail,
+                content: content,
+                isResolved: isResolved,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PageCommentsTable, PageComment>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PageCommentsTable,
+                    PageComment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PageCommentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PageCommentsTable,
+      PageComment,
+      $$PageCommentsTableFilterComposer,
+      $$PageCommentsTableOrderingComposer,
+      $$PageCommentsTableAnnotationComposer,
+      $$PageCommentsTableCreateCompanionBuilder,
+      $$PageCommentsTableUpdateCompanionBuilder,
+      (
+        PageComment,
+        BaseReferences<_$AppDatabase, $PageCommentsTable, PageComment>,
+      ),
+      PageComment,
+      PrefetchHooks Function()
+    >;
+typedef $$PageVersionsTableCreateCompanionBuilder =
+    PageVersionsCompanion Function({
+      required String id,
+      required String pageId,
+      required String title,
+      Value<String> contentJson,
+      required String createdByEmail,
+      required DateTime createdAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+typedef $$PageVersionsTableUpdateCompanionBuilder =
+    PageVersionsCompanion Function({
+      Value<String> id,
+      Value<String> pageId,
+      Value<String> title,
+      Value<String> contentJson,
+      Value<String> createdByEmail,
+      Value<DateTime> createdAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+
+class $$PageVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PageVersionsTable> {
+  $$PageVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentJson => $composableBuilder(
+    column: $table.contentJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdByEmail => $composableBuilder(
+    column: $table.createdByEmail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PageVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PageVersionsTable> {
+  $$PageVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentJson => $composableBuilder(
+    column: $table.contentJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdByEmail => $composableBuilder(
+    column: $table.createdByEmail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PageVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PageVersionsTable> {
+  $$PageVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get pageId =>
+      $composableBuilder(column: $table.pageId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get contentJson => $composableBuilder(
+    column: $table.contentJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdByEmail => $composableBuilder(
+    column: $table.createdByEmail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$PageVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PageVersionsTable,
+          PageVersion,
+          $$PageVersionsTableFilterComposer,
+          $$PageVersionsTableOrderingComposer,
+          $$PageVersionsTableAnnotationComposer,
+          $$PageVersionsTableCreateCompanionBuilder,
+          $$PageVersionsTableUpdateCompanionBuilder,
+          (
+            PageVersion,
+            BaseReferences<_$AppDatabase, $PageVersionsTable, PageVersion>,
+          ),
+          PageVersion,
+          PrefetchHooks Function()
+        > {
+  $$PageVersionsTableTableManager(_$AppDatabase db, $PageVersionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PageVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PageVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PageVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> pageId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> contentJson = const Value.absent(),
+                Value<String> createdByEmail = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PageVersionsCompanion(
+                id: id,
+                pageId: pageId,
+                title: title,
+                contentJson: contentJson,
+                createdByEmail: createdByEmail,
+                createdAt: createdAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String pageId,
+                required String title,
+                Value<String> contentJson = const Value.absent(),
+                required String createdByEmail,
+                required DateTime createdAt,
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PageVersionsCompanion.insert(
+                id: id,
+                pageId: pageId,
+                title: title,
+                contentJson: contentJson,
+                createdByEmail: createdByEmail,
+                createdAt: createdAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PageVersionsTable, PageVersion>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PageVersionsTable,
+                    PageVersion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PageVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PageVersionsTable,
+      PageVersion,
+      $$PageVersionsTableFilterComposer,
+      $$PageVersionsTableOrderingComposer,
+      $$PageVersionsTableAnnotationComposer,
+      $$PageVersionsTableCreateCompanionBuilder,
+      $$PageVersionsTableUpdateCompanionBuilder,
+      (
+        PageVersion,
+        BaseReferences<_$AppDatabase, $PageVersionsTable, PageVersion>,
+      ),
+      PageVersion,
       PrefetchHooks Function()
     >;
 typedef $$DatabasesTableCreateCompanionBuilder = DatabasesCompanion Function({
@@ -4563,6 +6144,10 @@ class $AppDatabaseManager {
       $$WorkspaceMembersTableTableManager(_db, _db.workspaceMembers);
   $$PagesTableTableManager get pages =>
       $$PagesTableTableManager(_db, _db.pages);
+  $$PageCommentsTableTableManager get pageComments =>
+      $$PageCommentsTableTableManager(_db, _db.pageComments);
+  $$PageVersionsTableTableManager get pageVersions =>
+      $$PageVersionsTableTableManager(_db, _db.pageVersions);
   $$DatabasesTableTableManager get databases =>
       $$DatabasesTableTableManager(_db, _db.databases);
   $$DatabaseFieldsTableTableManager get databaseFields =>

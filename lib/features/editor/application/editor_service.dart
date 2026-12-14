@@ -4,6 +4,7 @@ import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:notify/features/editor/data/editor_repository.dart';
+import 'package:notify/features/editor/domain/editor_models.dart';
 
 /// Service / UseCase untuk konversi dokumen AppFlowyEditor <-> JSON dan penyimpanan.
 class EditorService {
@@ -53,6 +54,55 @@ class EditorService {
       pageId: pageId,
       contentJson: contentJson,
     );
+  }
+
+  Future<PageCommentModel> addComment({
+    required String pageId,
+    String? authorId,
+    required String authorEmail,
+    required String content,
+  }) {
+    if (content.trim().isEmpty) {
+      throw const FormatException('Komentar tidak boleh kosong.');
+    }
+    return _repository.addComment(
+      pageId: pageId,
+      authorId: authorId,
+      authorEmail: authorEmail,
+      content: content,
+    );
+  }
+
+  Future<void> toggleCommentResolved({
+    required String commentId,
+    required bool isResolved,
+  }) {
+    return _repository.toggleCommentResolved(
+      commentId: commentId,
+      isResolved: isResolved,
+    );
+  }
+
+  Future<void> deleteComment(String commentId) {
+    return _repository.deleteComment(commentId);
+  }
+
+  Future<PageVersionModel> createVersionSnapshot({
+    required String pageId,
+    required String title,
+    required EditorState editorState,
+    required String createdByEmail,
+  }) {
+    return _repository.createVersionSnapshot(
+      pageId: pageId,
+      title: title,
+      contentJson: serializeDocument(editorState),
+      createdByEmail: createdByEmail,
+    );
+  }
+
+  Future<void> restoreVersion(PageVersionModel version) {
+    return _repository.restoreVersion(version);
   }
 }
 

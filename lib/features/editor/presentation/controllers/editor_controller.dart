@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
 import 'package:notify/features/editor/domain/editor_models.dart';
 
@@ -69,6 +70,51 @@ class EditorController extends Notifier<EditorSyncStatus> {
       if (!ref.mounted) return;
       state = EditorSyncStatus.error;
     }
+  }
+
+  Future<void> addComment({
+    required String pageId,
+    required String content,
+  }) async {
+    final user = ref.read(currentUserProvider);
+    await _service.addComment(
+      pageId: pageId,
+      authorId: user?.id,
+      authorEmail: user?.email ?? 'local@notify',
+      content: content,
+    );
+  }
+
+  Future<void> toggleCommentResolved({
+    required String commentId,
+    required bool isResolved,
+  }) {
+    return _service.toggleCommentResolved(
+      commentId: commentId,
+      isResolved: isResolved,
+    );
+  }
+
+  Future<void> deleteComment(String commentId) {
+    return _service.deleteComment(commentId);
+  }
+
+  Future<PageVersionModel> saveSnapshot({
+    required String pageId,
+    required String title,
+    required EditorState editorState,
+  }) {
+    final user = ref.read(currentUserProvider);
+    return _service.createVersionSnapshot(
+      pageId: pageId,
+      title: title,
+      editorState: editorState,
+      createdByEmail: user?.email ?? 'local@notify',
+    );
+  }
+
+  Future<void> restoreVersion(PageVersionModel version) {
+    return _service.restoreVersion(version);
   }
 }
 

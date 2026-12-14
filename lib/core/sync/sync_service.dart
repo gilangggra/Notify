@@ -29,6 +29,13 @@ abstract class RemoteGateway {
   Future<List<Map<String, dynamic>>> fetchWorkspaceMembers(String workspaceId);
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId);
 
+  Future<void> upsertPageComment(Map<String, dynamic> row);
+  Future<void> deletePageComment(String id);
+  Future<List<Map<String, dynamic>>> fetchPageComments(String pageId);
+
+  Future<void> upsertPageVersion(Map<String, dynamic> row);
+  Future<List<Map<String, dynamic>>> fetchPageVersions(String pageId);
+
   Future<void> upsertDatabase(Map<String, dynamic> row);
   Future<void> upsertDatabaseField(Map<String, dynamic> row);
   Future<void> upsertDatabaseRow(Map<String, dynamic> row);
@@ -100,6 +107,39 @@ class SupabaseRemoteGateway implements RemoteGateway {
           'workspace_id',
           workspaceId,
         );
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Future<void> upsertPageComment(Map<String, dynamic> row) async {
+    await _client.from('page_comments').upsert(row);
+  }
+
+  @override
+  Future<void> deletePageComment(String id) async {
+    await _client.from('page_comments').delete().eq('id', id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPageComments(String pageId) async {
+    final rows = await _client
+        .from('page_comments')
+        .select()
+        .eq('page_id', pageId);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Future<void> upsertPageVersion(Map<String, dynamic> row) async {
+    await _client.from('page_versions').upsert(row);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPageVersions(String pageId) async {
+    final rows = await _client
+        .from('page_versions')
+        .select()
+        .eq('page_id', pageId);
     return List<Map<String, dynamic>>.from(rows);
   }
 
@@ -296,9 +336,11 @@ class SyncService {
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
         .get();
 
+    final failedPageIds = <String>{};
     for (final page in _parentsFirst(pendingPages)) {
       if (failedWorkspaceIds.contains(page.workspaceId)) {
         allSynced = false;
+        failedPageIds.add(page.id);
         continue;
       }
       try {
@@ -326,7 +368,86 @@ class SyncService {
             .write(const PagesCompanion(isSynced: Value(true)));
       } catch (error) {
         allSynced = false;
+        failedPageIds.add(page.id);
         debugPrint('[SyncService] Gagal push page ${page.id}: $error');
+      }
+    }
+
+    final ownedPageIds = ownedWorkspaceIds.isEmpty
+        ? const <String>[]
+        : (await (_db.select(_db.pages)
+                  ..where((t) => t.workspaceId.isIn(ownedWorkspaceIds)))
+                .get())
+            .map((p) => p.id)
+            .toList();
+
+    if (ownedPageIds.isNotEmpty) {
+      final pendingComments = await (_db.select(_db.pageComments)
+            ..where(
+              (t) => t.pageId.isIn(ownedPageIds) & t.isSynced.equals(false),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          .get();
+
+      for (final comment in pendingComments) {
+        if (failedPageIds.contains(comment.pageId)) {
+          allSynced = false;
+          continue;
+        }
+        try {
+          await gateway.upsertPageComment({
+            'id': comment.id,
+            'page_id': comment.pageId,
+            'author_id': comment.authorId,
+            'author_email': comment.authorEmail,
+            'content': comment.content,
+            'is_resolved': comment.isResolved,
+            'created_at': comment.createdAt.toUtc().toIso8601String(),
+            'updated_at': comment.updatedAt.toUtc().toIso8601String(),
+          });
+          await (_db.update(_db.pageComments)
+                ..where(
+                  (t) =>
+                      t.id.equals(comment.id) &
+                      t.updatedAt.equals(comment.updatedAt) &
+                      t.isResolved.equals(comment.isResolved),
+                ))
+              .write(const PageCommentsCompanion(isSynced: Value(true)));
+        } catch (error) {
+          allSynced = false;
+          debugPrint('[SyncService] Gagal push comment ${comment.id}: $error');
+        }
+      }
+
+      final pendingVersions = await (_db.select(_db.pageVersions)
+            ..where(
+              (t) => t.pageId.isIn(ownedPageIds) & t.isSynced.equals(false),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          .get();
+
+      for (final version in pendingVersions) {
+        if (failedPageIds.contains(version.pageId)) {
+          allSynced = false;
+          continue;
+        }
+        try {
+          await gateway.upsertPageVersion({
+            'id': version.id,
+            'page_id': version.pageId,
+            'title': version.title,
+            'content':
+                _decodeJson(version.contentJson, const <String, dynamic>{}),
+            'created_by_email': version.createdByEmail,
+            'created_at': version.createdAt.toUtc().toIso8601String(),
+          });
+          await (_db.update(_db.pageVersions)
+                ..where((t) => t.id.equals(version.id)))
+              .write(const PageVersionsCompanion(isSynced: Value(true)));
+        } catch (error) {
+          allSynced = false;
+          debugPrint('[SyncService] Gagal push version ${version.id}: $error');
+        }
       }
     }
 
@@ -480,6 +601,16 @@ class SyncService {
           .map((r) => r.id)
           .get(),
     );
+    final unsyncedCommentIds = await _unsyncedIds(
+      (_db.select(_db.pageComments)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
+    final unsyncedVersionIds = await _unsyncedIds(
+      (_db.select(_db.pageVersions)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
     final unsyncedDatabaseIds = await _unsyncedIds(
       (_db.select(_db.databases)..where((t) => t.isSynced.equals(false)))
           .map((r) => r.id)
@@ -532,22 +663,60 @@ class SyncService {
       final remotePages = await gateway.fetchPages(wsId);
       for (final p in remotePages) {
         final pageId = p['id'] as String;
-        if (unsyncedPageIds.contains(pageId)) continue;
+        if (!unsyncedPageIds.contains(pageId)) {
+          await _db.into(_db.pages).insertOnConflictUpdate(
+                PagesCompanion.insert(
+                  id: pageId,
+                  workspaceId: p['workspace_id'] as String,
+                  parentId: Value(p['parent_id'] as String?),
+                  title: Value((p['title'] as String?) ?? 'Untitled'),
+                  icon: Value(p['icon'] as String?),
+                  contentJson: Value(_encodeJson(p['content'], '{}')),
+                  isArchived: Value((p['is_archived'] as bool?) ?? false),
+                  createdAt: DateTime.parse(p['created_at'] as String),
+                  updatedAt: DateTime.parse(p['updated_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
 
-        await _db.into(_db.pages).insertOnConflictUpdate(
-              PagesCompanion.insert(
-                id: pageId,
-                workspaceId: p['workspace_id'] as String,
-                parentId: Value(p['parent_id'] as String?),
-                title: Value((p['title'] as String?) ?? 'Untitled'),
-                icon: Value(p['icon'] as String?),
-                contentJson: Value(_encodeJson(p['content'], '{}')),
-                isArchived: Value((p['is_archived'] as bool?) ?? false),
-                createdAt: DateTime.parse(p['created_at'] as String),
-                updatedAt: DateTime.parse(p['updated_at'] as String),
-                isSynced: const Value(true),
-              ),
-            );
+        final remoteComments = await gateway.fetchPageComments(pageId);
+        for (final c in remoteComments) {
+          final commentId = c['id'] as String;
+          if (unsyncedCommentIds.contains(commentId)) continue;
+
+          await _db.into(_db.pageComments).insertOnConflictUpdate(
+                PageCommentsCompanion.insert(
+                  id: commentId,
+                  pageId: c['page_id'] as String,
+                  authorId: Value(c['author_id'] as String?),
+                  authorEmail: c['author_email'] as String,
+                  content: c['content'] as String,
+                  isResolved: Value((c['is_resolved'] as bool?) ?? false),
+                  createdAt: DateTime.parse(c['created_at'] as String),
+                  updatedAt: DateTime.parse(c['updated_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
+
+        final remoteVersions = await gateway.fetchPageVersions(pageId);
+        for (final v in remoteVersions) {
+          final versionId = v['id'] as String;
+          if (unsyncedVersionIds.contains(versionId)) continue;
+
+          await _db.into(_db.pageVersions).insertOnConflictUpdate(
+                PageVersionsCompanion.insert(
+                  id: versionId,
+                  pageId: v['page_id'] as String,
+                  title: v['title'] as String,
+                  contentJson: Value(_encodeJson(v['content'], '{}')),
+                  createdByEmail: v['created_by_email'] as String,
+                  createdAt: DateTime.parse(v['created_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
       }
 
       final remoteDatabases = await gateway.fetchDatabases(wsId);
@@ -627,6 +796,12 @@ class SyncService {
     if (workspace == null || workspace.ownerId != userId) return;
 
     await gateway.deletePage(pageId);
+  }
+
+  Future<void> deletePageCommentRemote(String commentId) async {
+    final gateway = _gateway;
+    if (gateway == null || gateway.userId == null) return;
+    await gateway.deletePageComment(commentId);
   }
 
   Future<void> deleteWorkspaceMemberRemote(String memberId) async {
