@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/database/application/database_service.dart';
 import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
+import 'package:notify/features/editor/application/media_storage_service.dart';
 import 'package:notify/features/editor/domain/editor_models.dart';
 import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
 import 'package:notify/features/editor/presentation/widgets/database_embed_block.dart';
@@ -139,6 +142,135 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     await _editorState.apply(tx);
   }
 
+  Future<void> _insertImageUrl(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    final insertPath = [
+      _editorState.document.root.children.length,
+    ];
+    final tx = _editorState.transaction
+      ..insertNode(insertPath, imageNode(url: trimmed));
+    await _editorState.apply(tx);
+  }
+
+  Future<void> _insertAttachmentLink({
+    required String fileName,
+    required String url,
+  }) async {
+    final insertPath = [
+      _editorState.document.root.children.length,
+    ];
+    final delta = Delta()
+      ..insert(
+        fileName,
+        attributes: {AppFlowyRichTextKeys.href: url},
+      );
+    final tx = _editorState.transaction
+      ..insertNode(insertPath, paragraphNode(delta: delta));
+    await _editorState.apply(tx);
+  }
+
+  Future<void> _pickAndUploadMedia(FileType type) async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: type,
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File kosong atau gagal dibaca')),
+        );
+        return;
+      }
+
+      final result = await ref.read(mediaStorageServiceProvider).uploadFile(
+            workspaceId: widget.page.workspaceId,
+            fileName: file.name,
+            bytes: bytes,
+          );
+      if (result.isImage) {
+        await _insertImageUrl(result.url);
+      } else {
+        await _insertAttachmentLink(
+          fileName: result.fileName,
+          url: result.url,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Berhasil menyisipkan ${result.fileName}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengunggah media: $error')),
+      );
+    }
+  }
+
+  Future<void> _showInsertMediaSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Sisipkan Media & Lampiran',
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih Gambar'),
+                subtitle: const Text('Unggah gambar dari galeri perangkat'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _pickAndUploadMedia(FileType.image);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.attach_file),
+                title: const Text('Pilih File Lampiran'),
+                subtitle: const Text('Unggah dokumen atau file lainnya'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _pickAndUploadMedia(FileType.any);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('Masukkan URL Gambar'),
+                subtitle: const Text('Sisipkan gambar langsung dari URL'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final url = await showTextPromptDialog(
+                    context: context,
+                    title: 'Sisipkan URL Gambar',
+                    labelText: 'URL Gambar',
+                    hintText: 'https://example.com/image.png',
+                    confirmLabel: 'Sisipkan',
+                    keyboardType: TextInputType.url,
+                  );
+                  if (url != null && url.trim().isNotEmpty) {
+                    await _insertImageUrl(url);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showEmbedDatabaseSheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -267,6 +399,11 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
                 icon: const Icon(Icons.history, size: 20),
               ),
               if (canEdit) ...[
+                IconButton(
+                  tooltip: 'Sisipkan media',
+                  onPressed: _showInsertMediaSheet,
+                  icon: const Icon(Icons.image_outlined, size: 20),
+                ),
                 IconButton(
                   tooltip: 'Sisipkan database',
                   onPressed: _showEmbedDatabaseSheet,
