@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
+import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/auth/domain/auth_model.dart';
 import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/editor/data/editor_repository.dart';
@@ -14,16 +16,22 @@ import 'package:notify/features/workspace/data/workspace_repository.dart';
 
 /// Gateway palsu yang meniru aturan foreign key di server.
 class FakeGateway implements RemoteGateway {
-  FakeGateway({this.userId = 'user-1'});
+  FakeGateway({this.userId = 'user-1', this.userEmail = 'user1@example.com'});
 
   @override
   String? userId;
+
+  @override
+  String? userEmail;
+
+  int fetchWorkspacesCalls = 0;
 
   bool failPageUpsert = false;
   bool failWorkspaceUpsert = false;
   bool failDelete = false;
 
   final workspaces = <String, Map<String, dynamic>>{};
+  final workspaceMembers = <String, Map<String, dynamic>>{};
   final pages = <String, Map<String, dynamic>>{};
   final databases = <String, Map<String, dynamic>>{};
   final databaseFields = <String, Map<String, dynamic>>{};
@@ -35,6 +43,20 @@ class FakeGateway implements RemoteGateway {
     if (failWorkspaceUpsert) throw Exception('network down');
     calls.add('ws:${row['id']}');
     workspaces[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> upsertWorkspaceMember(Map<String, dynamic> row) async {
+    if (!workspaces.containsKey(row['workspace_id'])) {
+      throw Exception('FK violation: workspace belum ada');
+    }
+    calls.add('member:${row['id']}');
+    workspaceMembers[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> deleteWorkspaceMember(String id) async {
+    workspaceMembers.remove(id);
   }
 
   @override
@@ -58,8 +80,18 @@ class FakeGateway implements RemoteGateway {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId) async =>
-      workspaces.values.where((w) => w['owner_id'] == ownerId).toList();
+  Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId) async {
+    fetchWorkspacesCalls++;
+    return workspaces.values.where((w) => w['owner_id'] == ownerId).toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWorkspaceMembers(
+    String workspaceId,
+  ) async =>
+      workspaceMembers.values
+          .where((m) => m['workspace_id'] == workspaceId)
+          .toList();
 
   @override
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId) async =>
@@ -401,6 +433,97 @@ void main() {
         gateway.calls.indexOf('db:${database.id}'),
         lessThan(gateway.calls.indexOf('row:${row.id}')),
       );
+    });
+
+    test('push mengirim workspace_members setelah workspace dibuat', () async {
+      final ws = await workspaceRepo.createWorkspace(
+        ownerId: 'user-1',
+        ownerEmail: 'owner@example.com',
+        name: 'Tim Produk',
+      );
+      final member = await workspaceRepo.inviteMember(
+        workspaceId: ws.id,
+        email: 'editor@example.com',
+      );
+
+      final allSynced = await sync.pushPending();
+
+      expect(allSynced, isTrue);
+      expect(gateway.workspaces.containsKey(ws.id), isTrue);
+      expect(gateway.workspaceMembers.containsKey(member.id), isTrue);
+      expect(
+        gateway.calls.indexOf('ws:${ws.id}'),
+        lessThan(gateway.calls.indexOf('member:${member.id}')),
+      );
+    });
+
+    test('anggota undangan (userId null, cocok email) tetap bisa push edit',
+        () async {
+      // Simulasi workspace milik user-1, tetapi user-2 diundang via email saja.
+      gateway.workspaces['ws-shared'] = {
+        'id': 'ws-shared',
+        'owner_id': 'user-1',
+        'name': 'Shared',
+        'created_at': DateTime.utc(2026, 1, 1).toIso8601String(),
+      };
+      await db.into(db.workspaces).insert(
+            WorkspacesCompanion.insert(
+              id: 'ws-shared',
+              ownerId: 'user-1',
+              name: 'Shared',
+              createdAt: DateTime.utc(2026, 1, 1),
+            ),
+          );
+      await db.into(db.workspaceMembers).insert(
+            WorkspaceMembersCompanion.insert(
+              id: 'm-2',
+              workspaceId: 'ws-shared',
+              email: 'invitee@example.com',
+              createdAt: DateTime.utc(2026, 1, 1),
+              // userId sengaja null (belum ditautkan ke auth.uid di lokal)
+            ),
+          );
+
+      gateway.userId = 'user-2';
+      gateway.userEmail = 'Invitee@Example.com';
+
+      final page = await workspaceRepo.createPage(
+        workspaceId: 'ws-shared',
+        title: 'Catatan Bersama',
+      );
+      final allSynced = await sync.pushPending();
+
+      expect(allSynced, isTrue);
+      expect(gateway.pages.containsKey(page.id), isTrue);
+      expect((await readPage(page.id)).isSynced, isTrue);
+    });
+
+    test('berpindah workspace tidak memicu pull ulang dari cloud', () async {
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          remoteGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(
+            const AppUser(id: 'user-1', email: 'user1@example.com'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final first = await container.read(activeWorkspaceProvider.future);
+      final callsAfterInit = gateway.fetchWorkspacesCalls;
+      expect(callsAfterInit, 1);
+
+      final second = await workspaceRepo.createWorkspace(
+        ownerId: 'user-1',
+        ownerEmail: 'user1@example.com',
+        name: 'Workspace Dua',
+      );
+      container.read(selectedWorkspaceIdProvider.notifier).select(second.id);
+      await container.read(activeWorkspaceProvider.future);
+
+      expect(gateway.fetchWorkspacesCalls, callsAfterInit);
+      expect(first.id, isNot(second.id));
     });
   });
 }

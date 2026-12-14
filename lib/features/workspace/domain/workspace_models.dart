@@ -1,3 +1,52 @@
+/// Peran anggota dalam workspace (RBAC).
+enum WorkspaceRole {
+  owner('owner', 'Owner'),
+  admin('admin', 'Admin'),
+  editor('editor', 'Editor'),
+  viewer('viewer', 'Viewer');
+
+  const WorkspaceRole(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  bool get canEdit =>
+      this == WorkspaceRole.owner ||
+      this == WorkspaceRole.admin ||
+      this == WorkspaceRole.editor;
+
+  bool get canManageMembers =>
+      this == WorkspaceRole.owner || this == WorkspaceRole.admin;
+
+  static WorkspaceRole fromValue(String raw) {
+    for (final role in WorkspaceRole.values) {
+      if (role.value == raw) return role;
+    }
+    return WorkspaceRole.viewer;
+  }
+}
+
+/// Model domain untuk anggota sebuah workspace.
+class WorkspaceMemberModel {
+  const WorkspaceMemberModel({
+    required this.id,
+    required this.workspaceId,
+    this.userId,
+    required this.email,
+    required this.role,
+    required this.createdAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String workspaceId;
+  final String? userId;
+  final String email;
+  final WorkspaceRole role;
+  final DateTime createdAt;
+  final bool isSynced;
+}
+
 /// Model domain untuk Workspace di Notify.
 class WorkspaceModel {
   const WorkspaceModel({

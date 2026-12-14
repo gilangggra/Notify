@@ -54,6 +54,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     });
 
     _transactionSub = _editorState.transactionStream.listen((event) {
+      if (!ref.read(activeWorkspaceRoleProvider).canEdit) return;
       if (event.$1 == TransactionTime.after &&
           event.$2.operations.isNotEmpty) {
         ref.read(editorControllerProvider.notifier).scheduleAutoSave(
@@ -157,11 +158,13 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
     final syncStatus = ref.watch(editorControllerProvider);
     final builders = <String, BlockComponentBuilder>{
       ...standardBlockComponentBuilderMap,
       DatabaseEmbedBlockKeys.type: DatabaseEmbedBlockComponentBuilder(
         editorState: _editorState,
+        canEdit: canEdit,
       ),
     };
     final editorStyle = EditorStyle.mobile(
@@ -186,6 +189,60 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
     );
 
+    final editorBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.page.title,
+                  style: theme.textTheme.headlineSmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              if (canEdit) ...[
+                IconButton(
+                  tooltip: 'Sisipkan database',
+                  onPressed: _showEmbedDatabaseSheet,
+                  icon: const Icon(Icons.table_chart_outlined, size: 20),
+                ),
+                _SyncStatusChip(status: syncStatus),
+              ] else
+                const Chip(
+                  avatar: Icon(Icons.visibility_outlined, size: 16),
+                  label: Text('Read-only'),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: AppFlowyEditor(
+            editorState: _editorState,
+            editorScrollController: _scrollController,
+            editorStyle: editorStyle,
+            blockComponentBuilders: builders,
+            editable: canEdit,
+            showMagnifier: canEdit,
+            footer: const SizedBox(height: 120),
+          ),
+        ),
+      ],
+    );
+
+    if (!canEdit) return editorBody;
+
     return MobileToolbarV2(
       toolbarHeight: 48,
       toolbarItems: [
@@ -196,49 +253,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
         dividerMobileToolbarItem,
       ],
       editorState: _editorState,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.page.title,
-                    style: theme.textTheme.headlineSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                IconButton(
-                  tooltip: 'Sisipkan database',
-                  onPressed: _showEmbedDatabaseSheet,
-                  icon: const Icon(Icons.table_chart_outlined, size: 20),
-                ),
-                _SyncStatusChip(status: syncStatus),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: AppFlowyEditor(
-              editorState: _editorState,
-              editorScrollController: _scrollController,
-              editorStyle: editorStyle,
-              blockComponentBuilders: builders,
-              showMagnifier: true,
-              footer: const SizedBox(height: 120),
-            ),
-          ),
-        ],
-      ),
+      child: editorBody,
     );
   }
 }

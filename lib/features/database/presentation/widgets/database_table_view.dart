@@ -14,11 +14,13 @@ class DatabaseTableView extends ConsumerWidget {
     required this.database,
     required this.fields,
     required this.rows,
+    this.readOnly = false,
   });
 
   final DatabaseModel database;
   final List<DatabaseFieldModel> fields;
   final List<DatabaseRowModel> rows;
+  final bool readOnly;
 
   static const double _columnWidth = 156;
   static const double _actionColumnWidth = 56;
@@ -100,27 +102,28 @@ class DatabaseTableView extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                PopupMenuButton<String>(
-                                  tooltip: 'Opsi kolom',
-                                  onSelected: (value) {
-                                    if (value == 'delete') {
-                                      ref
-                                          .read(databaseControllerProvider
-                                              .notifier)
-                                          .deleteField(field.id);
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text('Hapus kolom'),
+                                if (!readOnly)
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Opsi kolom',
+                                    onSelected: (value) {
+                                      if (value == 'delete') {
+                                        ref
+                                            .read(databaseControllerProvider
+                                                .notifier)
+                                            .deleteField(field.id);
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Hapus kolom'),
+                                      ),
+                                    ],
+                                    child: const Icon(
+                                      Icons.more_vert,
+                                      size: 16,
                                     ),
-                                  ],
-                                  child: const Icon(
-                                    Icons.more_vert,
-                                    size: 16,
                                   ),
-                                ),
                               ],
                             ),
                           ),
@@ -128,11 +131,14 @@ class DatabaseTableView extends ConsumerWidget {
                         SizedBox(
                           width: 110,
                           height: 48,
-                          child: TextButton.icon(
-                            onPressed: () => _showAddFieldDialog(context, ref),
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text('Kolom'),
-                          ),
+                          child: readOnly
+                              ? null
+                              : TextButton.icon(
+                                  onPressed: () =>
+                                      _showAddFieldDialog(context, ref),
+                                  icon: const Icon(Icons.add, size: 16),
+                                  label: const Text('Kolom'),
+                                ),
                         ),
                         const SizedBox(width: _actionColumnWidth),
                       ],
@@ -179,6 +185,7 @@ class DatabaseTableView extends ConsumerWidget {
                                           value: row.cells[field.id],
                                           allFields: fields,
                                           row: row,
+                                          readOnly: readOnly,
                                           onChanged: (nextValue) {
                                             ref
                                                 .read(databaseControllerProvider
@@ -195,19 +202,23 @@ class DatabaseTableView extends ConsumerWidget {
                                     const SizedBox(width: 110),
                                     SizedBox(
                                       width: _actionColumnWidth,
-                                      child: IconButton(
-                                        tooltip: 'Hapus baris',
-                                        onPressed: () {
-                                          ref
-                                              .read(databaseControllerProvider
-                                                  .notifier)
-                                              .deleteRow(row.id);
-                                        },
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          size: 18,
-                                        ),
-                                      ),
+                                      child: readOnly
+                                          ? null
+                                          : IconButton(
+                                              tooltip: 'Hapus baris',
+                                              onPressed: () {
+                                                ref
+                                                    .read(
+                                                      databaseControllerProvider
+                                                          .notifier,
+                                                    )
+                                                    .deleteRow(row.id);
+                                              },
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 18,
+                                              ),
+                                            ),
                                     ),
                                   ],
                                 ),
@@ -220,22 +231,24 @@ class DatabaseTableView extends ConsumerWidget {
             ),
           ),
         ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {
-                ref
-                    .read(databaseControllerProvider.notifier)
-                    .addRow(databaseId: database.id);
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah Baris'),
+        if (!readOnly) ...[
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  ref
+                      .read(databaseControllerProvider.notifier)
+                      .addRow(databaseId: database.id);
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah Baris'),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

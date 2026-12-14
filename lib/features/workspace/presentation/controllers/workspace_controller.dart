@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -108,6 +110,76 @@ class WorkspaceController extends AsyncNotifier<void> {
     final ownerId = ref.read(currentOwnerIdProvider);
     await _runAction(
       () => ref.read(workspaceServiceProvider).sync(ownerId),
+    );
+  }
+
+  Future<WorkspaceModel?> createWorkspace(String name) async {
+    state = const AsyncLoading();
+    final user = ref.read(currentUserProvider);
+    final ownerId = ref.read(currentOwnerIdProvider);
+    final result = await AsyncValue.guard(
+      () => ref.read(workspaceServiceProvider).createWorkspace(
+            ownerId: ownerId,
+            ownerEmail: user?.email,
+            name: name,
+          ),
+    );
+    if (!ref.mounted) return null;
+    state = result.whenData((_) {});
+    final created = result.value;
+    if (created != null) {
+      switchWorkspace(created.id);
+    }
+    return created;
+  }
+
+  void switchWorkspace(String workspaceId) {
+    ref.read(selectedWorkspaceIdProvider.notifier).select(workspaceId);
+    ref.read(selectedPageIdProvider.notifier).select(null);
+    ref.read(selectedDatabaseIdProvider.notifier).select(null);
+  }
+
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  }) async {
+    await _runAction(
+      () => ref.read(workspaceServiceProvider).renameWorkspace(
+            workspaceId: workspaceId,
+            name: name,
+          ),
+    );
+  }
+
+  Future<void> inviteMember({
+    required String workspaceId,
+    required String email,
+    WorkspaceRole role = WorkspaceRole.editor,
+  }) async {
+    await _runAction(
+      () => ref.read(workspaceServiceProvider).inviteMember(
+            workspaceId: workspaceId,
+            email: email,
+            role: role,
+          ),
+    );
+  }
+
+  Future<void> updateMemberRole({
+    required String memberId,
+    required WorkspaceRole role,
+  }) async {
+    await _runAction(
+      () => ref.read(workspaceServiceProvider).updateMemberRole(
+            memberId: memberId,
+            role: role,
+          ),
+    );
+  }
+
+  Future<void> removeMember(String memberId) async {
+    await _runAction(
+      () => ref.read(workspaceServiceProvider).removeMember(memberId),
     );
   }
 

@@ -24,14 +24,31 @@ class WorkspaceRepository {
 
   static const String localGuestOwnerId = guestOwnerId;
 
-  Stream<List<WorkspaceModel>> watchWorkspaces(String ownerId) {
-    final query = _db.select(_db.workspaces)
-      ..where((t) => t.ownerId.equals(ownerId))
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+  Stream<List<WorkspaceModel>> watchWorkspaces(
+    String userId, {
+    String? email,
+  }) {
+    final normalizedEmail = email?.trim().toLowerCase();
+    return _db.select(_db.workspaces).watch().asyncMap((allWorkspaces) async {
+      final members = await _db.select(_db.workspaceMembers).get();
+      final joinedIds = <String>{};
+      for (final m in members) {
+        final matchId = m.userId == userId;
+        final matchEmail = normalizedEmail != null &&
+            normalizedEmail.isNotEmpty &&
+            m.email.toLowerCase() == normalizedEmail;
+        if (matchId || matchEmail) {
+          joinedIds.add(m.workspaceId);
+        }
+      }
 
-    return query.watch().map(
-          (rows) => rows.map(_mapWorkspace).toList(),
-        );
+      final visible = allWorkspaces
+          .where((w) => w.ownerId == userId || joinedIds.contains(w.id))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+      return visible.map(_mapWorkspace).toList();
+    });
   }
 
   /// Menyiapkan workspace aktif:
@@ -39,7 +56,10 @@ class WorkspaceRepository {
   /// 2. (login) pindahkan data mode lokal ke akun,
   /// 3. pastikan ada workspace default,
   /// 4. kirim perubahan tertunda di background.
-  Future<WorkspaceModel> prepareWorkspace(String ownerId) async {
+  Future<WorkspaceModel> prepareWorkspace(
+    String ownerId, {
+    String? ownerEmail,
+  }) async {
     if (ownerId != localGuestOwnerId) {
       if (_sync.isRemoteEnabled) {
         try {
@@ -50,15 +70,21 @@ class WorkspaceRepository {
           debugPrint('[WorkspaceRepository] Pull awal gagal/timeout: $error');
         }
       }
-      await adoptGuestData(ownerId);
+      await adoptGuestData(ownerId, ownerEmail: ownerEmail);
     }
 
-    final workspace = await ensureDefaultWorkspace(ownerId);
+    final workspace = await ensureDefaultWorkspace(
+      ownerId,
+      ownerEmail: ownerEmail,
+    );
     _pushInBackground();
     return workspace;
   }
 
-  Future<WorkspaceModel> ensureDefaultWorkspace(String ownerId) async {
+  Future<WorkspaceModel> ensureDefaultWorkspace(
+    String ownerId, {
+    String? ownerEmail,
+  }) async {
     final existing = await (_db.select(_db.workspaces)
           ..where((t) => t.ownerId.equals(ownerId))
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
@@ -69,33 +95,171 @@ class WorkspaceRepository {
       return _mapWorkspace(existing);
     }
 
+    return createWorkspace(
+      ownerId: ownerId,
+      ownerEmail: ownerEmail,
+      name: 'My Workspace',
+    );
+  }
+
+  Future<WorkspaceModel> createWorkspace({
+    required String ownerId,
+    String? ownerEmail,
+    required String name,
+  }) async {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
-    const defaultName = 'My Workspace';
+    final cleanName = name.trim().isEmpty ? 'Untitled Workspace' : name.trim();
+    final cleanEmail = ownerEmail?.trim().toLowerCase() ?? '';
 
-    await _db.into(_db.workspaces).insert(
-          WorkspacesCompanion.insert(
-            id: id,
-            ownerId: ownerId,
-            name: defaultName,
-            createdAt: now,
-          ),
-        );
+    await _db.transaction(() async {
+      await _db.into(_db.workspaces).insert(
+            WorkspacesCompanion.insert(
+              id: id,
+              ownerId: ownerId,
+              name: cleanName,
+              createdAt: now,
+            ),
+          );
+
+      await _db.into(_db.workspaceMembers).insert(
+            WorkspaceMembersCompanion.insert(
+              id: _uuid.v4(),
+              workspaceId: id,
+              userId: Value(ownerId == localGuestOwnerId ? null : ownerId),
+              email: cleanEmail.isEmpty ? 'local@notify' : cleanEmail,
+              role: Value(WorkspaceRole.owner.value),
+              createdAt: now,
+            ),
+          );
+    });
 
     _pushInBackground();
     return WorkspaceModel(
       id: id,
       ownerId: ownerId,
-      name: defaultName,
+      name: cleanName,
       createdAt: now,
     );
   }
 
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  }) async {
+    final cleanName = name.trim().isEmpty ? 'Untitled Workspace' : name.trim();
+    await (_db.update(_db.workspaces)..where((t) => t.id.equals(workspaceId)))
+        .write(
+      WorkspacesCompanion(
+        name: Value(cleanName),
+        isSynced: const Value(false),
+      ),
+    );
+    _pushInBackground();
+  }
+
+  Stream<List<WorkspaceMemberModel>> watchMembers(String workspaceId) {
+    final query = _db.select(_db.workspaceMembers)
+      ..where((t) => t.workspaceId.equals(workspaceId))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+
+    return query.watch().map((rows) => rows.map(_mapMember).toList());
+  }
+
+  Future<WorkspaceMemberModel> inviteMember({
+    required String workspaceId,
+    required String email,
+    WorkspaceRole role = WorkspaceRole.editor,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final now = DateTime.now().toUtc();
+    final existing = await (_db.select(_db.workspaceMembers)
+          ..where(
+            (t) =>
+                t.workspaceId.equals(workspaceId) & t.email.equals(cleanEmail),
+          ))
+        .getSingleOrNull();
+
+    if (existing != null) {
+      await (_db.update(_db.workspaceMembers)
+            ..where((t) => t.id.equals(existing.id)))
+          .write(
+        WorkspaceMembersCompanion(
+          role: Value(role.value),
+          isSynced: const Value(false),
+        ),
+      );
+      _pushInBackground();
+      return _mapMember(existing);
+    }
+
+    final id = _uuid.v4();
+    await _db.into(_db.workspaceMembers).insert(
+          WorkspaceMembersCompanion.insert(
+            id: id,
+            workspaceId: workspaceId,
+            email: cleanEmail,
+            role: Value(role.value),
+            createdAt: now,
+          ),
+        );
+
+    _pushInBackground();
+    return WorkspaceMemberModel(
+      id: id,
+      workspaceId: workspaceId,
+      email: cleanEmail,
+      role: role,
+      createdAt: now,
+    );
+  }
+
+  Future<void> updateMemberRole({
+    required String memberId,
+    required WorkspaceRole role,
+  }) async {
+    await (_db.update(_db.workspaceMembers)
+          ..where((t) => t.id.equals(memberId)))
+        .write(
+      WorkspaceMembersCompanion(
+        role: Value(role.value),
+        isSynced: const Value(false),
+      ),
+    );
+    _pushInBackground();
+  }
+
+  Future<void> removeMember(String memberId) async {
+    await _sync.deleteWorkspaceMemberRemote(memberId);
+    await (_db.delete(_db.workspaceMembers)
+          ..where((t) => t.id.equals(memberId)))
+        .go();
+  }
+
+  WorkspaceRole resolveUserRole({
+    required WorkspaceModel workspace,
+    required List<WorkspaceMemberModel> members,
+    required String userId,
+    String? email,
+  }) {
+    if (workspace.ownerId == userId) return WorkspaceRole.owner;
+    final normalizedEmail = email?.trim().toLowerCase();
+    for (final m in members) {
+      if (m.userId == userId ||
+          (normalizedEmail != null &&
+              normalizedEmail.isNotEmpty &&
+              m.email.toLowerCase() == normalizedEmail)) {
+        return m.role;
+      }
+    }
+    return WorkspaceRole.viewer;
+  }
+
   /// Memindahkan data yang dibuat saat mode lokal (tanpa login) ke akun [ownerId].
-  ///
-  /// Jika akun belum punya workspace, workspace lokal pertama diadopsi.
-  /// Jika sudah punya, halaman lokal digabungkan ke workspace pertama akun.
-  Future<void> adoptGuestData(String ownerId) async {
+  Future<void> adoptGuestData(
+    String ownerId, {
+    String? ownerEmail,
+  }) async {
     if (ownerId == localGuestOwnerId) return;
 
     final guestWorkspaces = await (_db.select(_db.workspaces)
@@ -109,6 +273,8 @@ class WorkspaceRepository {
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
           ..limit(1))
         .getSingleOrNull();
+
+    final cleanEmail = ownerEmail?.trim().toLowerCase() ?? '';
 
     await _db.transaction(() async {
       String? targetId = target?.id;
@@ -124,6 +290,17 @@ class WorkspaceRepository {
               isSynced: const Value(false),
             ),
           );
+          await (_db.update(_db.workspaceMembers)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(
+            WorkspaceMembersCompanion(
+              userId: Value(ownerId),
+              email: cleanEmail.isNotEmpty
+                  ? Value(cleanEmail)
+                  : const Value.absent(),
+              isSynced: const Value(false),
+            ),
+          );
           await (_db.update(_db.pages)
                 ..where((t) => t.workspaceId.equals(guest.id)))
               .write(const PagesCompanion(isSynced: Value(false)));
@@ -136,6 +313,9 @@ class WorkspaceRepository {
               isSynced: const Value(false),
             ),
           );
+          await (_db.delete(_db.workspaceMembers)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .go();
           await (_db.delete(_db.workspaces)
                 ..where((t) => t.id.equals(guest.id)))
               .go();
@@ -222,13 +402,10 @@ class WorkspaceRepository {
     _pushInBackground();
   }
 
-  /// Menghapus halaman secara permanen. Cloud dihapus lebih dulu; bila gagal,
-  /// error dilempar dan halaman tetap ada di Trash (tidak "hidup kembali" saat pull).
   Future<void> deletePagePermanently(String pageId) async {
     await _sync.deletePageRemote(pageId);
 
     await _db.transaction(() async {
-      // Anak dari halaman yang dihapus naik ke root (sama dengan ON DELETE SET NULL di server).
       await (_db.update(_db.pages)..where((t) => t.parentId.equals(pageId)))
           .write(
         const PagesCompanion(
@@ -241,7 +418,6 @@ class WorkspaceRepository {
     _pushInBackground();
   }
 
-  /// Sinkronisasi manual: kirim perubahan lokal, lalu tarik data cloud.
   Future<void> syncFromRemote(String ownerId) async {
     if (!_sync.isRemoteEnabled || ownerId == localGuestOwnerId) return;
     await _sync.pushPending();
@@ -257,6 +433,18 @@ class WorkspaceRepository {
       id: row.id,
       ownerId: row.ownerId,
       name: row.name,
+      createdAt: row.createdAt,
+      isSynced: row.isSynced,
+    );
+  }
+
+  WorkspaceMemberModel _mapMember(WorkspaceMember row) {
+    return WorkspaceMemberModel(
+      id: row.id,
+      workspaceId: row.workspaceId,
+      userId: row.userId,
+      email: row.email,
+      role: WorkspaceRole.fromValue(row.role),
       createdAt: row.createdAt,
       isSynced: row.isSynced,
     );
@@ -290,10 +478,71 @@ final currentOwnerIdProvider = Provider<String>((ref) {
   return user?.id ?? WorkspaceRepository.localGuestOwnerId;
 });
 
-final activeWorkspaceProvider = FutureProvider<WorkspaceModel>((ref) async {
+/// State ID workspace yang dipilih oleh user lewat Workspace Switcher.
+class _SelectedWorkspaceIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? workspaceId) => state = workspaceId;
+}
+
+final selectedWorkspaceIdProvider =
+    NotifierProvider<_SelectedWorkspaceIdNotifier, String?>(
+  _SelectedWorkspaceIdNotifier.new,
+);
+
+/// Daftar semua workspace milik user atau yang diikuti sebagai member.
+final userWorkspacesProvider = StreamProvider<List<WorkspaceModel>>((ref) {
   final repo = ref.watch(workspaceRepositoryProvider);
-  final ownerId = ref.watch(currentOwnerIdProvider);
-  return repo.prepareWorkspace(ownerId);
+  final user = ref.watch(currentUserProvider);
+  final ownerId = user?.id ?? WorkspaceRepository.localGuestOwnerId;
+  return repo.watchWorkspaces(ownerId, email: user?.email);
+});
+
+/// Menjalankan persiapan awal (pull cloud + adopsi data tamu + default workspace)
+/// sekali per sesi user, tanpa dijalankan ulang saat user berpindah workspace.
+final preparedWorkspaceProvider = FutureProvider<WorkspaceModel>((ref) async {
+  final repo = ref.watch(workspaceRepositoryProvider);
+  final user = ref.watch(currentUserProvider);
+  final ownerId = user?.id ?? WorkspaceRepository.localGuestOwnerId;
+  return repo.prepareWorkspace(ownerId, ownerEmail: user?.email);
+});
+
+final activeWorkspaceProvider = FutureProvider<WorkspaceModel>((ref) async {
+  final fallback = await ref.watch(preparedWorkspaceProvider.future);
+  final selectedId = ref.watch(selectedWorkspaceIdProvider);
+  if (selectedId == null) return fallback;
+
+  final list = ref.watch(userWorkspacesProvider).value ?? const [];
+  for (final ws in list) {
+    if (ws.id == selectedId) return ws;
+  }
+  return fallback;
+});
+
+final activeWorkspaceMembersProvider =
+    StreamProvider<List<WorkspaceMemberModel>>((ref) {
+  final workspaceAsync = ref.watch(activeWorkspaceProvider);
+  return workspaceAsync.when(
+    data: (workspace) =>
+        ref.watch(workspaceRepositoryProvider).watchMembers(workspace.id),
+    loading: () => const Stream.empty(),
+    error: (_, _) => const Stream.empty(),
+  );
+});
+
+final activeWorkspaceRoleProvider = Provider<WorkspaceRole>((ref) {
+  final workspace = ref.watch(activeWorkspaceProvider).value;
+  if (workspace == null) return WorkspaceRole.owner;
+  final user = ref.watch(currentUserProvider);
+  final ownerId = user?.id ?? WorkspaceRepository.localGuestOwnerId;
+  final members = ref.watch(activeWorkspaceMembersProvider).value ?? const [];
+  return ref.watch(workspaceRepositoryProvider).resolveUserRole(
+        workspace: workspace,
+        members: members,
+        userId: ownerId,
+        email: user?.email,
+      );
 });
 
 final activePagesProvider = StreamProvider<List<PageNode>>((ref) {

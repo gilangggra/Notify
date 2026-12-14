@@ -17,10 +17,16 @@ abstract class RemoteGateway {
   /// ID user yang sedang login, atau `null` jika belum login.
   String? get userId;
 
+  /// Email user yang sedang login, atau `null` jika belum login.
+  String? get userEmail;
+
   Future<void> upsertWorkspace(Map<String, dynamic> row);
+  Future<void> upsertWorkspaceMember(Map<String, dynamic> row);
+  Future<void> deleteWorkspaceMember(String id);
   Future<void> upsertPage(Map<String, dynamic> row);
   Future<void> deletePage(String id);
   Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId);
+  Future<List<Map<String, dynamic>>> fetchWorkspaceMembers(String workspaceId);
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId);
 
   Future<void> upsertDatabase(Map<String, dynamic> row);
@@ -43,8 +49,21 @@ class SupabaseRemoteGateway implements RemoteGateway {
   String? get userId => _client.auth.currentUser?.id;
 
   @override
+  String? get userEmail => _client.auth.currentUser?.email;
+
+  @override
   Future<void> upsertWorkspace(Map<String, dynamic> row) async {
     await _client.from('workspaces').upsert(row);
+  }
+
+  @override
+  Future<void> upsertWorkspaceMember(Map<String, dynamic> row) async {
+    await _client.from('workspace_members').upsert(row);
+  }
+
+  @override
+  Future<void> deleteWorkspaceMember(String id) async {
+    await _client.from('workspace_members').delete().eq('id', id);
   }
 
   @override
@@ -59,10 +78,19 @@ class SupabaseRemoteGateway implements RemoteGateway {
 
   @override
   Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId) async {
-    final rows = await _client.from('workspaces').select().eq(
-          'owner_id',
-          ownerId,
-        );
+    // RLS sudah memfilter workspace milik sendiri maupun yang diikuti sebagai member.
+    final rows = await _client.from('workspaces').select();
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWorkspaceMembers(
+    String workspaceId,
+  ) async {
+    final rows = await _client
+        .from('workspace_members')
+        .select()
+        .eq('workspace_id', workspaceId);
     return List<Map<String, dynamic>>.from(rows);
   }
 
@@ -194,11 +222,70 @@ class SyncService {
       }
     }
 
-    final ownedWorkspaceIds = (await (_db.select(_db.workspaces)
+    final normalizedEmail = gateway.userEmail?.trim().toLowerCase();
+    final allMembers = await _db.select(_db.workspaceMembers).get();
+    final memberWorkspaceIds = <String>{};
+    final viewerOnlyWorkspaceIds = <String>{};
+
+    for (final m in allMembers) {
+      final matchesUser = m.userId == userId ||
+          (normalizedEmail != null &&
+              normalizedEmail.isNotEmpty &&
+              m.email.toLowerCase() == normalizedEmail);
+      if (!matchesUser) continue;
+
+      if (m.role == 'viewer') {
+        viewerOnlyWorkspaceIds.add(m.workspaceId);
+      } else {
+        memberWorkspaceIds.add(m.workspaceId);
+      }
+    }
+
+    final ownedByMeIds = (await (_db.select(_db.workspaces)
               ..where((t) => t.ownerId.equals(userId)))
             .get())
         .map((w) => w.id)
-        .toList();
+        .toSet();
+
+    // Workspace yang boleh diedit oleh user (owner langsung atau role != viewer).
+    final ownedWorkspaceIds = <String>{
+      ...ownedByMeIds,
+      ...memberWorkspaceIds,
+    }.difference(viewerOnlyWorkspaceIds.difference(ownedByMeIds)).toList();
+
+    final pendingMembers = ownedWorkspaceIds.isEmpty
+        ? const <WorkspaceMember>[]
+        : await (_db.select(_db.workspaceMembers)
+              ..where(
+                (t) =>
+                    t.workspaceId.isIn(ownedWorkspaceIds) &
+                    t.isSynced.equals(false),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+
+    for (final member in pendingMembers) {
+      if (failedWorkspaceIds.contains(member.workspaceId)) {
+        allSynced = false;
+        continue;
+      }
+      try {
+        await gateway.upsertWorkspaceMember({
+          'id': member.id,
+          'workspace_id': member.workspaceId,
+          'user_id': member.userId,
+          'email': member.email,
+          'role': member.role,
+          'created_at': member.createdAt.toUtc().toIso8601String(),
+        });
+        await (_db.update(_db.workspaceMembers)
+              ..where((t) => t.id.equals(member.id)))
+            .write(const WorkspaceMembersCompanion(isSynced: Value(true)));
+      } catch (error) {
+        allSynced = false;
+        debugPrint('[SyncService] Gagal push member ${member.id}: $error');
+      }
+    }
 
     final pendingPages = await (_db.select(_db.pages)
           ..where(
@@ -382,6 +469,12 @@ class SyncService {
           .map((r) => r.id)
           .get(),
     );
+    final unsyncedMemberIds = await _unsyncedIds(
+      (_db.select(_db.workspaceMembers)
+            ..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
     final unsyncedPageIds = await _unsyncedIds(
       (_db.select(_db.pages)..where((t) => t.isSynced.equals(false)))
           .map((r) => r.id)
@@ -413,6 +506,24 @@ class SyncService {
                 ownerId: row['owner_id'] as String,
                 name: row['name'] as String,
                 createdAt: DateTime.parse(row['created_at'] as String),
+                isSynced: const Value(true),
+              ),
+            );
+      }
+
+      final remoteMembers = await gateway.fetchWorkspaceMembers(wsId);
+      for (final m in remoteMembers) {
+        final memberId = m['id'] as String;
+        if (unsyncedMemberIds.contains(memberId)) continue;
+
+        await _db.into(_db.workspaceMembers).insertOnConflictUpdate(
+              WorkspaceMembersCompanion.insert(
+                id: memberId,
+                workspaceId: m['workspace_id'] as String,
+                userId: Value(m['user_id'] as String?),
+                email: m['email'] as String,
+                role: Value((m['role'] as String?) ?? 'editor'),
+                createdAt: DateTime.parse(m['created_at'] as String),
                 isSynced: const Value(true),
               ),
             );
@@ -516,6 +627,12 @@ class SyncService {
     if (workspace == null || workspace.ownerId != userId) return;
 
     await gateway.deletePage(pageId);
+  }
+
+  Future<void> deleteWorkspaceMemberRemote(String memberId) async {
+    final gateway = _gateway;
+    if (gateway == null || gateway.userId == null) return;
+    await gateway.deleteWorkspaceMember(memberId);
   }
 
   Future<void> deleteDatabaseRemote(String databaseId) async {
