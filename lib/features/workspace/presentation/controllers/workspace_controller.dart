@@ -183,6 +183,22 @@ class WorkspaceController extends AsyncNotifier<void> {
     );
   }
 
+  Future<PageNode?> togglePageSharing({
+    required String pageId,
+    required bool isPublic,
+  }) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => ref.read(workspaceServiceProvider).setPagePublicSharing(
+            pageId: pageId,
+            isPublic: isPublic,
+          ),
+    );
+    if (!ref.mounted) return null;
+    state = result.whenData((_) {});
+    return result.value;
+  }
+
   Future<void> _runAction(Future<void> Function() action) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(action);

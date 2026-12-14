@@ -902,6 +902,32 @@ class $PagesTable extends Pages with TableInfo<$PagesTable, Page> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isPublicMeta = const VerificationMeta(
+    'isPublic',
+  );
+  @override
+  late final GeneratedColumn<bool> isPublic = GeneratedColumn<bool>(
+    'is_public',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_public" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _shareTokenMeta = const VerificationMeta(
+    'shareToken',
+  );
+  @override
+  late final GeneratedColumn<String> shareToken = GeneratedColumn<String>(
+    'share_token',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -948,6 +974,8 @@ class $PagesTable extends Pages with TableInfo<$PagesTable, Page> {
     icon,
     contentJson,
     isArchived,
+    isPublic,
+    shareToken,
     createdAt,
     updatedAt,
     isSynced,
@@ -1013,6 +1041,18 @@ class $PagesTable extends Pages with TableInfo<$PagesTable, Page> {
         isArchived.isAcceptableOrUnknown(data['is_archived']!, _isArchivedMeta),
       );
     }
+    if (data.containsKey('is_public')) {
+      context.handle(
+        _isPublicMeta,
+        isPublic.isAcceptableOrUnknown(data['is_public']!, _isPublicMeta),
+      );
+    }
+    if (data.containsKey('share_token')) {
+      context.handle(
+        _shareTokenMeta,
+        shareToken.isAcceptableOrUnknown(data['share_token']!, _shareTokenMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1072,6 +1112,14 @@ class $PagesTable extends Pages with TableInfo<$PagesTable, Page> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
       )!,
+      isPublic: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_public'],
+      )!,
+      shareToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_token'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1101,6 +1149,8 @@ class Page extends DataClass implements Insertable<Page> {
   final String? icon;
   final String contentJson;
   final bool isArchived;
+  final bool isPublic;
+  final String? shareToken;
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isSynced;
@@ -1112,6 +1162,8 @@ class Page extends DataClass implements Insertable<Page> {
     this.icon,
     required this.contentJson,
     required this.isArchived,
+    required this.isPublic,
+    this.shareToken,
     required this.createdAt,
     required this.updatedAt,
     required this.isSynced,
@@ -1130,6 +1182,10 @@ class Page extends DataClass implements Insertable<Page> {
     }
     map['content_json'] = Variable<String>(contentJson);
     map['is_archived'] = Variable<bool>(isArchived);
+    map['is_public'] = Variable<bool>(isPublic);
+    if (!nullToAbsent || shareToken != null) {
+      map['share_token'] = Variable<String>(shareToken);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['is_synced'] = Variable<bool>(isSynced);
@@ -1147,6 +1203,10 @@ class Page extends DataClass implements Insertable<Page> {
       icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
       contentJson: Value(contentJson),
       isArchived: Value(isArchived),
+      isPublic: Value(isPublic),
+      shareToken: shareToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareToken),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       isSynced: Value(isSynced),
@@ -1166,6 +1226,8 @@ class Page extends DataClass implements Insertable<Page> {
       icon: serializer.fromJson<String?>(json['icon']),
       contentJson: serializer.fromJson<String>(json['contentJson']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
+      isPublic: serializer.fromJson<bool>(json['isPublic']),
+      shareToken: serializer.fromJson<String?>(json['shareToken']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
@@ -1182,6 +1244,8 @@ class Page extends DataClass implements Insertable<Page> {
       'icon': serializer.toJson<String?>(icon),
       'contentJson': serializer.toJson<String>(contentJson),
       'isArchived': serializer.toJson<bool>(isArchived),
+      'isPublic': serializer.toJson<bool>(isPublic),
+      'shareToken': serializer.toJson<String?>(shareToken),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'isSynced': serializer.toJson<bool>(isSynced),
@@ -1196,6 +1260,8 @@ class Page extends DataClass implements Insertable<Page> {
     Value<String?> icon = const Value.absent(),
     String? contentJson,
     bool? isArchived,
+    bool? isPublic,
+    Value<String?> shareToken = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isSynced,
@@ -1207,6 +1273,8 @@ class Page extends DataClass implements Insertable<Page> {
     icon: icon.present ? icon.value : this.icon,
     contentJson: contentJson ?? this.contentJson,
     isArchived: isArchived ?? this.isArchived,
+    isPublic: isPublic ?? this.isPublic,
+    shareToken: shareToken.present ? shareToken.value : this.shareToken,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     isSynced: isSynced ?? this.isSynced,
@@ -1226,6 +1294,10 @@ class Page extends DataClass implements Insertable<Page> {
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
+      isPublic: data.isPublic.present ? data.isPublic.value : this.isPublic,
+      shareToken: data.shareToken.present
+          ? data.shareToken.value
+          : this.shareToken,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
@@ -1242,6 +1314,8 @@ class Page extends DataClass implements Insertable<Page> {
           ..write('icon: $icon, ')
           ..write('contentJson: $contentJson, ')
           ..write('isArchived: $isArchived, ')
+          ..write('isPublic: $isPublic, ')
+          ..write('shareToken: $shareToken, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('isSynced: $isSynced')
@@ -1258,6 +1332,8 @@ class Page extends DataClass implements Insertable<Page> {
     icon,
     contentJson,
     isArchived,
+    isPublic,
+    shareToken,
     createdAt,
     updatedAt,
     isSynced,
@@ -1273,6 +1349,8 @@ class Page extends DataClass implements Insertable<Page> {
           other.icon == this.icon &&
           other.contentJson == this.contentJson &&
           other.isArchived == this.isArchived &&
+          other.isPublic == this.isPublic &&
+          other.shareToken == this.shareToken &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.isSynced == this.isSynced);
@@ -1286,6 +1364,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
   final Value<String?> icon;
   final Value<String> contentJson;
   final Value<bool> isArchived;
+  final Value<bool> isPublic;
+  final Value<String?> shareToken;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<bool> isSynced;
@@ -1298,6 +1378,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
     this.icon = const Value.absent(),
     this.contentJson = const Value.absent(),
     this.isArchived = const Value.absent(),
+    this.isPublic = const Value.absent(),
+    this.shareToken = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.isSynced = const Value.absent(),
@@ -1311,6 +1393,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
     this.icon = const Value.absent(),
     this.contentJson = const Value.absent(),
     this.isArchived = const Value.absent(),
+    this.isPublic = const Value.absent(),
+    this.shareToken = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.isSynced = const Value.absent(),
@@ -1327,6 +1411,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
     Expression<String>? icon,
     Expression<String>? contentJson,
     Expression<bool>? isArchived,
+    Expression<bool>? isPublic,
+    Expression<String>? shareToken,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<bool>? isSynced,
@@ -1340,6 +1426,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
       if (icon != null) 'icon': icon,
       if (contentJson != null) 'content_json': contentJson,
       if (isArchived != null) 'is_archived': isArchived,
+      if (isPublic != null) 'is_public': isPublic,
+      if (shareToken != null) 'share_token': shareToken,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (isSynced != null) 'is_synced': isSynced,
@@ -1355,6 +1443,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
     Value<String?>? icon,
     Value<String>? contentJson,
     Value<bool>? isArchived,
+    Value<bool>? isPublic,
+    Value<String?>? shareToken,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<bool>? isSynced,
@@ -1368,6 +1458,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
       icon: icon ?? this.icon,
       contentJson: contentJson ?? this.contentJson,
       isArchived: isArchived ?? this.isArchived,
+      isPublic: isPublic ?? this.isPublic,
+      shareToken: shareToken ?? this.shareToken,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isSynced: isSynced ?? this.isSynced,
@@ -1399,6 +1491,12 @@ class PagesCompanion extends UpdateCompanion<Page> {
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
+    if (isPublic.present) {
+      map['is_public'] = Variable<bool>(isPublic.value);
+    }
+    if (shareToken.present) {
+      map['share_token'] = Variable<String>(shareToken.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1424,6 +1522,8 @@ class PagesCompanion extends UpdateCompanion<Page> {
           ..write('icon: $icon, ')
           ..write('contentJson: $contentJson, ')
           ..write('isArchived: $isArchived, ')
+          ..write('isPublic: $isPublic, ')
+          ..write('shareToken: $shareToken, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('isSynced: $isSynced, ')
@@ -4501,6 +4601,8 @@ typedef $$PagesTableCreateCompanionBuilder = PagesCompanion Function({
   Value<String?> icon,
   Value<String> contentJson,
   Value<bool> isArchived,
+  Value<bool> isPublic,
+  Value<String?> shareToken,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<bool> isSynced,
@@ -4514,6 +4616,8 @@ typedef $$PagesTableUpdateCompanionBuilder = PagesCompanion Function({
   Value<String?> icon,
   Value<String> contentJson,
   Value<bool> isArchived,
+  Value<bool> isPublic,
+  Value<String?> shareToken,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<bool> isSynced,
@@ -4560,6 +4664,16 @@ class $$PagesTableFilterComposer extends Composer<_$AppDatabase, $PagesTable> {
 
   ColumnFilters<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPublic => $composableBuilder(
+    column: $table.isPublic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareToken => $composableBuilder(
+    column: $table.shareToken,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4623,6 +4737,16 @@ class $$PagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isPublic => $composableBuilder(
+    column: $table.isPublic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareToken => $composableBuilder(
+    column: $table.shareToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4675,6 +4799,14 @@ class $$PagesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get isPublic =>
+      $composableBuilder(column: $table.isPublic, builder: (column) => column);
+
+  GeneratedColumn<String> get shareToken => $composableBuilder(
+    column: $table.shareToken,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -4720,6 +4852,8 @@ class $$PagesTableTableManager
                 Value<String?> icon = const Value.absent(),
                 Value<String> contentJson = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
+                Value<bool> isPublic = const Value.absent(),
+                Value<String?> shareToken = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
@@ -4732,6 +4866,8 @@ class $$PagesTableTableManager
                 icon: icon,
                 contentJson: contentJson,
                 isArchived: isArchived,
+                isPublic: isPublic,
+                shareToken: shareToken,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 isSynced: isSynced,
@@ -4746,6 +4882,8 @@ class $$PagesTableTableManager
                 Value<String?> icon = const Value.absent(),
                 Value<String> contentJson = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
+                Value<bool> isPublic = const Value.absent(),
+                Value<String?> shareToken = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<bool> isSynced = const Value.absent(),
@@ -4758,6 +4896,8 @@ class $$PagesTableTableManager
                 icon: icon,
                 contentJson: contentJson,
                 isArchived: isArchived,
+                isPublic: isPublic,
+                shareToken: shareToken,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 isSynced: isSynced,

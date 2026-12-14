@@ -26,6 +26,7 @@ abstract class RemoteGateway {
   Future<void> deleteWorkspaceMember(String id);
   Future<void> upsertPage(Map<String, dynamic> row);
   Future<void> deletePage(String id);
+  Future<Map<String, dynamic>?> fetchSharedPage(String token);
   Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId);
   Future<List<Map<String, dynamic>>> fetchWorkspaceMembers(String workspaceId);
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId);
@@ -82,6 +83,18 @@ class SupabaseRemoteGateway implements RemoteGateway {
   @override
   Future<void> deletePage(String id) async {
     await _client.from('pages').delete().eq('id', id);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchSharedPage(String token) async {
+    final rows = await _client.rpc(
+      'get_shared_page',
+      params: {'p_token': token},
+    );
+    if (rows is List && rows.isNotEmpty) {
+      return Map<String, dynamic>.from(rows.first as Map);
+    }
+    return null;
   }
 
   @override
@@ -353,6 +366,8 @@ class SyncService {
           'icon': page.icon,
           'content': _decodeJson(page.contentJson, const <String, dynamic>{}),
           'is_archived': page.isArchived,
+          'is_public': page.isPublic,
+          'share_token': page.shareToken,
           'created_at': page.createdAt.toUtc().toIso8601String(),
           'updated_at': page.updatedAt.toUtc().toIso8601String(),
         });
@@ -364,7 +379,8 @@ class SyncService {
                     t.updatedAt.equals(page.updatedAt) &
                     t.contentJson.equals(page.contentJson) &
                     t.title.equals(page.title) &
-                    t.isArchived.equals(page.isArchived),
+                    t.isArchived.equals(page.isArchived) &
+                    t.isPublic.equals(page.isPublic),
               ))
             .write(const PagesCompanion(isSynced: Value(true)));
       } catch (error) {
@@ -869,6 +885,8 @@ class SyncService {
             icon: Value(p['icon'] as String?),
             contentJson: Value(_encodeJson(p['content'], '{}')),
             isArchived: Value((p['is_archived'] as bool?) ?? false),
+            isPublic: Value((p['is_public'] as bool?) ?? false),
+            shareToken: Value(p['share_token'] as String?),
             createdAt: DateTime.parse(p['created_at'] as String),
             updatedAt: DateTime.parse(p['updated_at'] as String),
             isSynced: const Value(true),
@@ -949,6 +967,12 @@ class SyncService {
             isSynced: const Value(true),
           ),
         );
+  }
+
+  Future<Map<String, dynamic>?> fetchSharedPageRaw(String token) async {
+    final gateway = _gateway;
+    if (gateway == null) return null;
+    return gateway.fetchSharedPage(token);
   }
 
   /// Menghapus halaman di cloud. Melempar error jika gagal, sehingga pemanggil

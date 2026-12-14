@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -418,6 +419,84 @@ class WorkspaceRepository {
     _pushInBackground();
   }
 
+  Future<PageNode> setPagePublicSharing({
+    required String pageId,
+    required bool isPublic,
+  }) async {
+    final existing = await (_db.select(_db.pages)
+          ..where((t) => t.id.equals(pageId)))
+        .getSingleOrNull();
+    if (existing == null) {
+      throw StateError('Halaman tidak ditemukan.');
+    }
+
+    final token = (existing.shareToken != null &&
+            existing.shareToken!.trim().isNotEmpty)
+        ? existing.shareToken!
+        : (isPublic ? _uuid.v4() : null);
+    final now = DateTime.now().toUtc();
+
+    await (_db.update(_db.pages)..where((t) => t.id.equals(pageId))).write(
+      PagesCompanion(
+        isPublic: Value(isPublic),
+        shareToken: Value(token),
+        updatedAt: Value(now),
+        isSynced: const Value(false),
+      ),
+    );
+    _pushInBackground();
+
+    return _mapPage(existing).copyWith(
+      isPublic: isPublic,
+      shareToken: token,
+      clearShareToken: token == null,
+      updatedAt: now,
+      isSynced: false,
+    );
+  }
+
+  Future<PageNode?> fetchSharedPageByToken(String token) async {
+    final cleanToken = token.trim();
+    if (cleanToken.isEmpty) return null;
+
+    final local = await (_db.select(_db.pages)
+          ..where(
+            (t) =>
+                t.shareToken.equals(cleanToken) &
+                t.isPublic.equals(true) &
+                t.isArchived.equals(false),
+          ))
+        .getSingleOrNull();
+    if (local != null) {
+      return _mapPage(local);
+    }
+
+    final remote = await _sync.fetchSharedPageRaw(cleanToken);
+    if (remote == null) return null;
+
+    final rawContent = remote['content'];
+    final contentJson = rawContent == null
+        ? '{}'
+        : (rawContent is String ? rawContent : jsonEncode(rawContent));
+
+    return PageNode(
+      id: remote['id'] as String,
+      workspaceId: remote['workspace_id'] as String,
+      parentId: remote['parent_id'] as String?,
+      title: (remote['title'] as String?) ?? 'Untitled',
+      icon: remote['icon'] as String?,
+      contentJson: contentJson,
+      isArchived: false,
+      isPublic: (remote['is_public'] as bool?) ?? true,
+      shareToken: (remote['share_token'] as String?) ?? cleanToken,
+      createdAt: remote['created_at'] is String
+          ? DateTime.parse(remote['created_at'] as String)
+          : DateTime.now().toUtc(),
+      updatedAt: DateTime.parse(remote['updated_at'] as String),
+      isSynced: true,
+    );
+  }
+
   Future<void> syncFromRemote(String ownerId) async {
     if (!_sync.isRemoteEnabled || ownerId == localGuestOwnerId) return;
     await _sync.pushPending();
@@ -459,6 +538,8 @@ class WorkspaceRepository {
       icon: row.icon,
       contentJson: row.contentJson,
       isArchived: row.isArchived,
+      isPublic: row.isPublic,
+      shareToken: row.shareToken,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       isSynced: row.isSynced,
@@ -564,4 +645,10 @@ final archivedPagesProvider = StreamProvider<List<PageNode>>((ref) {
     loading: () => const Stream.empty(),
     error: (_, _) => const Stream.empty(),
   );
+});
+
+/// Mengambil satu halaman publik (read-only) berdasarkan share token.
+final sharedPageProvider =
+    FutureProvider.family<PageNode?, String>((ref, token) {
+  return ref.watch(workspaceRepositoryProvider).fetchSharedPageByToken(token);
 });
