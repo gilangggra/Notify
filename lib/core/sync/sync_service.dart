@@ -22,6 +22,16 @@ abstract class RemoteGateway {
   Future<void> deletePage(String id);
   Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId);
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId);
+
+  Future<void> upsertDatabase(Map<String, dynamic> row);
+  Future<void> upsertDatabaseField(Map<String, dynamic> row);
+  Future<void> upsertDatabaseRow(Map<String, dynamic> row);
+  Future<void> deleteDatabase(String id);
+  Future<void> deleteDatabaseField(String id);
+  Future<void> deleteDatabaseRow(String id);
+  Future<List<Map<String, dynamic>>> fetchDatabases(String workspaceId);
+  Future<List<Map<String, dynamic>>> fetchDatabaseFields(String databaseId);
+  Future<List<Map<String, dynamic>>> fetchDatabaseRows(String databaseId);
 }
 
 class SupabaseRemoteGateway implements RemoteGateway {
@@ -64,13 +74,74 @@ class SupabaseRemoteGateway implements RemoteGateway {
         );
     return List<Map<String, dynamic>>.from(rows);
   }
+
+  @override
+  Future<void> upsertDatabase(Map<String, dynamic> row) async {
+    await _client.from('databases').upsert(row);
+  }
+
+  @override
+  Future<void> upsertDatabaseField(Map<String, dynamic> row) async {
+    await _client.from('database_fields').upsert(row);
+  }
+
+  @override
+  Future<void> upsertDatabaseRow(Map<String, dynamic> row) async {
+    await _client.from('database_rows').upsert(row);
+  }
+
+  @override
+  Future<void> deleteDatabase(String id) async {
+    await _client.from('databases').delete().eq('id', id);
+  }
+
+  @override
+  Future<void> deleteDatabaseField(String id) async {
+    await _client.from('database_fields').delete().eq('id', id);
+  }
+
+  @override
+  Future<void> deleteDatabaseRow(String id) async {
+    await _client.from('database_rows').delete().eq('id', id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabases(String workspaceId) async {
+    final rows = await _client.from('databases').select().eq(
+          'workspace_id',
+          workspaceId,
+        );
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabaseFields(
+    String databaseId,
+  ) async {
+    final rows = await _client.from('database_fields').select().eq(
+          'database_id',
+          databaseId,
+        );
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabaseRows(
+    String databaseId,
+  ) async {
+    final rows = await _client.from('database_rows').select().eq(
+          'database_id',
+          databaseId,
+        );
+    return List<Map<String, dynamic>>.from(rows);
+  }
 }
 
 /// Satu-satunya pintu sinkronisasi Drift <-> cloud.
 ///
 /// - Semua push diserialkan (tidak ada dua push berjalan bersamaan).
-/// - Workspace selalu di-push sebelum halaman, dan induk sebelum anak,
-///   sehingga foreign key di server tidak melanggar.
+/// - Urutan push mengikuti relasi foreign key:
+///   `workspaces` -> `pages` -> `databases` -> `database_fields` -> `database_rows`.
 /// - Baris yang gagal tetap `isSynced = false` dan dicoba lagi pada push berikutnya.
 /// - Pull tidak menimpa perubahan lokal yang belum terkirim.
 class SyncService {
@@ -150,13 +221,12 @@ class SyncService {
           'parent_id': page.parentId,
           'title': page.title,
           'icon': page.icon,
-          'content': _decodeContent(page.contentJson),
+          'content': _decodeJson(page.contentJson, const <String, dynamic>{}),
           'is_archived': page.isArchived,
           'created_at': page.createdAt.toUtc().toIso8601String(),
           'updated_at': page.updatedAt.toUtc().toIso8601String(),
         });
 
-        // Tandai tersinkron hanya jika baris tidak berubah selama push berlangsung.
         await (_db.update(_db.pages)
               ..where(
                 (t) =>
@@ -173,6 +243,132 @@ class SyncService {
       }
     }
 
+    final failedDatabaseIds = <String>{};
+    final pendingDatabases = await (_db.select(_db.databases)
+          ..where(
+            (t) =>
+                t.workspaceId.isIn(ownedWorkspaceIds) &
+                t.isSynced.equals(false),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+
+    for (final database in pendingDatabases) {
+      if (failedWorkspaceIds.contains(database.workspaceId)) {
+        allSynced = false;
+        failedDatabaseIds.add(database.id);
+        continue;
+      }
+      try {
+        await gateway.upsertDatabase({
+          'id': database.id,
+          'workspace_id': database.workspaceId,
+          'page_id': database.pageId,
+          'title': database.title,
+          'icon': database.icon,
+          'created_at': database.createdAt.toUtc().toIso8601String(),
+          'updated_at': database.updatedAt.toUtc().toIso8601String(),
+        });
+        await (_db.update(_db.databases)
+              ..where(
+                (t) =>
+                    t.id.equals(database.id) &
+                    t.updatedAt.equals(database.updatedAt) &
+                    t.title.equals(database.title),
+              ))
+            .write(const DatabasesCompanion(isSynced: Value(true)));
+      } catch (error) {
+        allSynced = false;
+        failedDatabaseIds.add(database.id);
+        debugPrint('[SyncService] Gagal push database ${database.id}: $error');
+      }
+    }
+
+    final ownedDatabaseIds = (await (_db.select(_db.databases)
+              ..where((t) => t.workspaceId.isIn(ownedWorkspaceIds)))
+            .get())
+        .map((d) => d.id)
+        .toList();
+
+    if (ownedDatabaseIds.isNotEmpty) {
+      final pendingFields = await (_db.select(_db.databaseFields)
+            ..where(
+              (t) =>
+                  t.databaseId.isIn(ownedDatabaseIds) &
+                  t.isSynced.equals(false),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+          .get();
+
+      for (final field in pendingFields) {
+        if (failedDatabaseIds.contains(field.databaseId)) {
+          allSynced = false;
+          continue;
+        }
+        try {
+          await gateway.upsertDatabaseField({
+            'id': field.id,
+            'database_id': field.databaseId,
+            'name': field.name,
+            'field_type': field.fieldType,
+            'options': _decodeJson(field.optionsJson, const <Object>[]),
+            'position': field.position,
+            'created_at': field.createdAt.toUtc().toIso8601String(),
+            'updated_at': field.updatedAt.toUtc().toIso8601String(),
+          });
+          await (_db.update(_db.databaseFields)
+                ..where(
+                  (t) =>
+                      t.id.equals(field.id) &
+                      t.updatedAt.equals(field.updatedAt) &
+                      t.name.equals(field.name) &
+                      t.optionsJson.equals(field.optionsJson),
+                ))
+              .write(const DatabaseFieldsCompanion(isSynced: Value(true)));
+        } catch (error) {
+          allSynced = false;
+          debugPrint('[SyncService] Gagal push field ${field.id}: $error');
+        }
+      }
+
+      final pendingRows = await (_db.select(_db.databaseRows)
+            ..where(
+              (t) =>
+                  t.databaseId.isIn(ownedDatabaseIds) &
+                  t.isSynced.equals(false),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+          .get();
+
+      for (final row in pendingRows) {
+        if (failedDatabaseIds.contains(row.databaseId)) {
+          allSynced = false;
+          continue;
+        }
+        try {
+          await gateway.upsertDatabaseRow({
+            'id': row.id,
+            'database_id': row.databaseId,
+            'cells': _decodeJson(row.cellsJson, const <String, dynamic>{}),
+            'position': row.position,
+            'created_at': row.createdAt.toUtc().toIso8601String(),
+            'updated_at': row.updatedAt.toUtc().toIso8601String(),
+          });
+          await (_db.update(_db.databaseRows)
+                ..where(
+                  (t) =>
+                      t.id.equals(row.id) &
+                      t.updatedAt.equals(row.updatedAt) &
+                      t.cellsJson.equals(row.cellsJson),
+                ))
+              .write(const DatabaseRowsCompanion(isSynced: Value(true)));
+        } catch (error) {
+          allSynced = false;
+          debugPrint('[SyncService] Gagal push row ${row.id}: $error');
+        }
+      }
+    }
+
     return allSynced;
   }
 
@@ -181,16 +377,31 @@ class SyncService {
     final gateway = _gateway;
     if (gateway == null || gateway.userId != ownerId) return;
 
-    final unsyncedWorkspaceIds = (await (_db.select(_db.workspaces)
-              ..where((t) => t.isSynced.equals(false)))
-            .get())
-        .map((w) => w.id)
-        .toSet();
-    final unsyncedPageIds = (await (_db.select(_db.pages)
-              ..where((t) => t.isSynced.equals(false)))
-            .get())
-        .map((p) => p.id)
-        .toSet();
+    final unsyncedWorkspaceIds = await _unsyncedIds(
+      (_db.select(_db.workspaces)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
+    final unsyncedPageIds = await _unsyncedIds(
+      (_db.select(_db.pages)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
+    final unsyncedDatabaseIds = await _unsyncedIds(
+      (_db.select(_db.databases)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
+    final unsyncedFieldIds = await _unsyncedIds(
+      (_db.select(_db.databaseFields)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
+    final unsyncedRowIds = await _unsyncedIds(
+      (_db.select(_db.databaseRows)..where((t) => t.isSynced.equals(false)))
+          .map((r) => r.id)
+          .get(),
+    );
 
     final remoteWorkspaces = await gateway.fetchWorkspaces(ownerId);
     for (final row in remoteWorkspaces) {
@@ -212,9 +423,6 @@ class SyncService {
         final pageId = p['id'] as String;
         if (unsyncedPageIds.contains(pageId)) continue;
 
-        final content = p['content'];
-        final contentJson =
-            content is String ? content : jsonEncode(content ?? {});
         await _db.into(_db.pages).insertOnConflictUpdate(
               PagesCompanion.insert(
                 id: pageId,
@@ -222,13 +430,70 @@ class SyncService {
                 parentId: Value(p['parent_id'] as String?),
                 title: Value((p['title'] as String?) ?? 'Untitled'),
                 icon: Value(p['icon'] as String?),
-                contentJson: Value(contentJson),
+                contentJson: Value(_encodeJson(p['content'], '{}')),
                 isArchived: Value((p['is_archived'] as bool?) ?? false),
                 createdAt: DateTime.parse(p['created_at'] as String),
                 updatedAt: DateTime.parse(p['updated_at'] as String),
                 isSynced: const Value(true),
               ),
             );
+      }
+
+      final remoteDatabases = await gateway.fetchDatabases(wsId);
+      for (final d in remoteDatabases) {
+        final dbId = d['id'] as String;
+        if (!unsyncedDatabaseIds.contains(dbId)) {
+          await _db.into(_db.databases).insertOnConflictUpdate(
+                DatabasesCompanion.insert(
+                  id: dbId,
+                  workspaceId: d['workspace_id'] as String,
+                  pageId: Value(d['page_id'] as String?),
+                  title: Value((d['title'] as String?) ?? 'Untitled Database'),
+                  icon: Value(d['icon'] as String?),
+                  createdAt: DateTime.parse(d['created_at'] as String),
+                  updatedAt: DateTime.parse(d['updated_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
+
+        final remoteFields = await gateway.fetchDatabaseFields(dbId);
+        for (final f in remoteFields) {
+          final fieldId = f['id'] as String;
+          if (unsyncedFieldIds.contains(fieldId)) continue;
+
+          await _db.into(_db.databaseFields).insertOnConflictUpdate(
+                DatabaseFieldsCompanion.insert(
+                  id: fieldId,
+                  databaseId: f['database_id'] as String,
+                  name: f['name'] as String,
+                  fieldType: f['field_type'] as String,
+                  optionsJson: Value(_encodeJson(f['options'], '[]')),
+                  position: Value((f['position'] as int?) ?? 0),
+                  createdAt: DateTime.parse(f['created_at'] as String),
+                  updatedAt: DateTime.parse(f['updated_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
+
+        final remoteRows = await gateway.fetchDatabaseRows(dbId);
+        for (final r in remoteRows) {
+          final rowId = r['id'] as String;
+          if (unsyncedRowIds.contains(rowId)) continue;
+
+          await _db.into(_db.databaseRows).insertOnConflictUpdate(
+                DatabaseRowsCompanion.insert(
+                  id: rowId,
+                  databaseId: r['database_id'] as String,
+                  cellsJson: Value(_encodeJson(r['cells'], '{}')),
+                  position: Value((r['position'] as int?) ?? 0),
+                  createdAt: DateTime.parse(r['created_at'] as String),
+                  updatedAt: DateTime.parse(r['updated_at'] as String),
+                  isSynced: const Value(true),
+                ),
+              );
+        }
       }
     }
   }
@@ -253,6 +518,28 @@ class SyncService {
     await gateway.deletePage(pageId);
   }
 
+  Future<void> deleteDatabaseRemote(String databaseId) async {
+    final gateway = _gateway;
+    if (gateway == null || gateway.userId == null) return;
+    await gateway.deleteDatabase(databaseId);
+  }
+
+  Future<void> deleteDatabaseFieldRemote(String fieldId) async {
+    final gateway = _gateway;
+    if (gateway == null || gateway.userId == null) return;
+    await gateway.deleteDatabaseField(fieldId);
+  }
+
+  Future<void> deleteDatabaseRowRemote(String rowId) async {
+    final gateway = _gateway;
+    if (gateway == null || gateway.userId == null) return;
+    await gateway.deleteDatabaseRow(rowId);
+  }
+
+  Future<Set<String>> _unsyncedIds(Future<List<String>> future) async {
+    return (await future).toSet();
+  }
+
   /// Mengurutkan halaman agar induk selalu diproses sebelum anaknya.
   List<Page> _parentsFirst(List<Page> pages) {
     final byId = {for (final p in pages) p.id: p};
@@ -271,12 +558,17 @@ class SyncService {
     return result;
   }
 
-  Object _decodeContent(String contentJson) {
+  Object _decodeJson(String raw, Object fallback) {
     try {
-      return jsonDecode(contentJson) as Object;
+      return jsonDecode(raw) as Object;
     } catch (_) {
-      return <String, dynamic>{};
+      return fallback;
     }
+  }
+
+  String _encodeJson(Object? value, String fallback) {
+    if (value == null) return fallback;
+    return value is String ? value : jsonEncode(value);
   }
 }
 

@@ -1,0 +1,117 @@
+/// Tipe kolom/properti yang didukung pada database dinamis Notify.
+enum DatabaseFieldType {
+  text('text'),
+  number('number'),
+  checkbox('checkbox'),
+  date('date'),
+  url('url'),
+  select('select'),
+  multiSelect('multi_select');
+
+  const DatabaseFieldType(this.value);
+
+  final String value;
+
+  static DatabaseFieldType fromValue(String raw) {
+    for (final type in DatabaseFieldType.values) {
+      if (type.value == raw) return type;
+    }
+    return DatabaseFieldType.text;
+  }
+}
+
+/// Opsi pilihan untuk kolom bertipe [DatabaseFieldType.select] / [DatabaseFieldType.multiSelect].
+class SelectOption {
+  const SelectOption({
+    required this.id,
+    required this.name,
+    required this.colorHex,
+  });
+
+  final String id;
+  final String name;
+  final String colorHex;
+
+  factory SelectOption.fromJson(Map<String, dynamic> json) {
+    return SelectOption(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      colorHex: json['color'] as String? ?? '#64748B',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'color': colorHex,
+      };
+}
+
+/// Metadata sebuah database (kumpulan kolom + baris).
+class DatabaseModel {
+  const DatabaseModel({
+    required this.id,
+    required this.workspaceId,
+    this.pageId,
+    required this.title,
+    this.icon,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String workspaceId;
+  final String? pageId;
+  final String title;
+  final String? icon;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isSynced;
+}
+
+/// Definisi satu kolom/properti pada database.
+class DatabaseFieldModel {
+  const DatabaseFieldModel({
+    required this.id,
+    required this.databaseId,
+    required this.name,
+    required this.type,
+    this.options = const [],
+    this.position = 0,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String databaseId;
+  final String name;
+  final DatabaseFieldType type;
+  final List<SelectOption> options;
+  final int position;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isSynced;
+}
+
+/// Satu baris data pada database; [cells] memetakan `fieldId` -> nilai.
+class DatabaseRowModel {
+  const DatabaseRowModel({
+    required this.id,
+    required this.databaseId,
+    this.cells = const {},
+    this.position = 0,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final String databaseId;
+  final Map<String, Object?> cells;
+  final int position;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isSynced;
+}

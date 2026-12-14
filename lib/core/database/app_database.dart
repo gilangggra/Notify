@@ -33,12 +33,72 @@ class Pages extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Workspaces, Pages])
+/// Tabel lokal mirror dari `public.databases` di Supabase.
+class Databases extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get pageId => text().nullable()();
+  TextColumn get title =>
+      text().withDefault(const Constant('Untitled Database'))();
+  TextColumn get icon => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tabel lokal mirror dari `public.database_fields` di Supabase.
+class DatabaseFields extends Table {
+  TextColumn get id => text()();
+  TextColumn get databaseId => text()();
+  TextColumn get name => text()();
+  TextColumn get fieldType => text()();
+  TextColumn get optionsJson => text().withDefault(const Constant('[]'))();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tabel lokal mirror dari `public.database_rows` di Supabase.
+class DatabaseRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get databaseId => text()();
+  TextColumn get cellsJson => text().withDefault(const Constant('{}'))();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [Workspaces, Pages, Databases, DatabaseFields, DatabaseRows],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator m) => m.createAll(),
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.createTable(databases);
+            await m.createTable(databaseFields);
+            await m.createTable(databaseRows);
+          }
+        },
+      );
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'notify_local');
