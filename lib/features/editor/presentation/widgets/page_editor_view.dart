@@ -11,6 +11,8 @@ import 'package:notify/features/editor/application/editor_service.dart';
 import 'package:notify/features/editor/domain/editor_models.dart';
 import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
 import 'package:notify/features/editor/presentation/widgets/database_embed_block.dart';
+import 'package:notify/features/editor/presentation/widgets/page_comments_sheet.dart';
+import 'package:notify/features/editor/presentation/widgets/page_versions_sheet.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
@@ -29,40 +31,84 @@ class PageEditorView extends ConsumerStatefulWidget {
 
 class _PageEditorViewState extends ConsumerState<PageEditorView>
     with WidgetsBindingObserver {
-  late final EditorState _editorState;
-  late final EditorScrollController _scrollController;
+  late EditorState _editorState;
+  late EditorScrollController _scrollController;
   late final EditorController _editorController;
   StreamSubscription<EditorTransactionValue>? _transactionSub;
+  int _editorRevision = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _editorController = ref.read(editorControllerProvider.notifier);
+    _initEditorFromJson(widget.page.contentJson);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _editorController.setInitialStatus(
+        isSynced: widget.page.isSynced,
+      );
+    });
+  }
+
+  void _initEditorFromJson(String contentJson) {
     final editorService = ref.read(editorServiceProvider);
-    _editorState = editorService.createEditorState(widget.page.contentJson);
+    _editorState = editorService.createEditorState(contentJson);
     _scrollController = EditorScrollController(
       editorState: _editorState,
       shrinkWrap: false,
     );
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(editorControllerProvider.notifier).setInitialStatus(
-            isSynced: widget.page.isSynced,
-          );
-    });
-
     _transactionSub = _editorState.transactionStream.listen((event) {
       if (!ref.read(activeWorkspaceRoleProvider).canEdit) return;
       if (event.$1 == TransactionTime.after &&
           event.$2.operations.isNotEmpty) {
-        ref.read(editorControllerProvider.notifier).scheduleAutoSave(
-              pageId: widget.page.id,
-              editorState: _editorState,
-            );
+        _editorController.scheduleAutoSave(
+          pageId: widget.page.id,
+          editorState: _editorState,
+        );
       }
     });
+  }
+
+  void _reloadFromRestoredVersion(PageVersionModel version) {
+    _transactionSub?.cancel();
+    final oldScroll = _scrollController;
+    final oldState = _editorState;
+    setState(() {
+      _editorRevision++;
+      _initEditorFromJson(version.contentJson);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldScroll.dispose();
+      oldState.dispose();
+    });
+  }
+
+  void _showCommentsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => PageCommentsSheet(
+        pageId: widget.page.id,
+        pageTitle: widget.page.title,
+      ),
+    );
+  }
+
+  void _showVersionsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => PageVersionsSheet(
+        pageId: widget.page.id,
+        pageTitle: widget.page.title,
+        editorState: _editorState,
+        onRestored: _reloadFromRestoredVersion,
+      ),
+    );
   }
 
   @override
@@ -210,6 +256,16 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                tooltip: 'Komentar',
+                onPressed: _showCommentsSheet,
+                icon: const Icon(Icons.comment_outlined, size: 20),
+              ),
+              IconButton(
+                tooltip: 'Riwayat versi',
+                onPressed: _showVersionsSheet,
+                icon: const Icon(Icons.history, size: 20),
+              ),
               if (canEdit) ...[
                 IconButton(
                   tooltip: 'Sisipkan database',
@@ -229,6 +285,7 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
         const Divider(height: 1),
         Expanded(
           child: AppFlowyEditor(
+            key: ValueKey('editor_${widget.page.id}_$_editorRevision'),
             editorState: _editorState,
             editorScrollController: _scrollController,
             editorStyle: editorStyle,

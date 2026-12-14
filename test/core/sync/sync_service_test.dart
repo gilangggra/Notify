@@ -33,6 +33,8 @@ class FakeGateway implements RemoteGateway {
   final workspaces = <String, Map<String, dynamic>>{};
   final workspaceMembers = <String, Map<String, dynamic>>{};
   final pages = <String, Map<String, dynamic>>{};
+  final pageComments = <String, Map<String, dynamic>>{};
+  final pageVersions = <String, Map<String, dynamic>>{};
   final databases = <String, Map<String, dynamic>>{};
   final databaseFields = <String, Map<String, dynamic>>{};
   final databaseRows = <String, Map<String, dynamic>>{};
@@ -96,6 +98,37 @@ class FakeGateway implements RemoteGateway {
   @override
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId) async =>
       pages.values.where((p) => p['workspace_id'] == workspaceId).toList();
+
+  @override
+  Future<void> upsertPageComment(Map<String, dynamic> row) async {
+    if (!pages.containsKey(row['page_id'])) {
+      throw Exception('FK violation: page belum ada');
+    }
+    calls.add('comment:${row['id']}');
+    pageComments[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> deletePageComment(String id) async {
+    pageComments.remove(id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPageComments(String pageId) async =>
+      pageComments.values.where((c) => c['page_id'] == pageId).toList();
+
+  @override
+  Future<void> upsertPageVersion(Map<String, dynamic> row) async {
+    if (!pages.containsKey(row['page_id'])) {
+      throw Exception('FK violation: page belum ada');
+    }
+    calls.add('version:${row['id']}');
+    pageVersions[row['id'] as String] = row;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPageVersions(String pageId) async =>
+      pageVersions.values.where((v) => v['page_id'] == pageId).toList();
 
   @override
   Future<void> upsertDatabase(Map<String, dynamic> row) async {
@@ -524,6 +557,41 @@ void main() {
 
       expect(gateway.fetchWorkspacesCalls, callsAfterInit);
       expect(first.id, isNot(second.id));
+    });
+
+    test('push mengirim page_comments dan page_versions setelah pages',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        title: 'Dokumen',
+      );
+      final comment = await editorRepo.addComment(
+        pageId: page.id,
+        authorId: 'user-1',
+        authorEmail: 'user1@example.com',
+        content: 'Cek paragraf 1',
+      );
+      final version = await editorRepo.createVersionSnapshot(
+        pageId: page.id,
+        title: page.title,
+        contentJson: page.contentJson,
+        createdByEmail: 'user1@example.com',
+      );
+
+      final allSynced = await sync.pushPending();
+
+      expect(allSynced, isTrue);
+      expect(gateway.pageComments.containsKey(comment.id), isTrue);
+      expect(gateway.pageVersions.containsKey(version.id), isTrue);
+      expect(
+        gateway.calls.indexOf('page:${page.id}'),
+        lessThan(gateway.calls.indexOf('comment:${comment.id}')),
+      );
+      expect(
+        gateway.calls.indexOf('page:${page.id}'),
+        lessThan(gateway.calls.indexOf('version:${version.id}')),
+      );
     });
   });
 }
