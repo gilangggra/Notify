@@ -125,6 +125,113 @@ class DatabaseService {
       ),
     ];
   }
+
+  /// Mencari kolom [DatabaseFieldType.date] pertama untuk tampilan Calendar.
+  DatabaseFieldModel? findDateField(List<DatabaseFieldModel> fields) {
+    for (final field in fields) {
+      if (field.type == DatabaseFieldType.date) return field;
+    }
+    return null;
+  }
+
+  /// Mengelompokkan baris berdasarkan tanggal (`YYYY-MM-DD`) pada [dateField].
+  Map<String, List<DatabaseRowModel>> groupRowsByDate({
+    required DatabaseFieldModel dateField,
+    required List<DatabaseRowModel> rows,
+  }) {
+    final grouped = <String, List<DatabaseRowModel>>{};
+    for (final row in rows) {
+      final raw = row.cells[dateField.id];
+      if (raw is! String || raw.trim().length < 10) continue;
+      final key = raw.trim().substring(0, 10);
+      if (DateTime.tryParse(key) == null) continue;
+      grouped.putIfAbsent(key, () => []).add(row);
+    }
+    return grouped;
+  }
+
+  /// Menerapkan [filter] dan [sort] secara seragam untuk Table, Board, dan Calendar.
+  List<DatabaseRowModel> applyFilterAndSort({
+    required List<DatabaseFieldModel> fields,
+    required List<DatabaseRowModel> rows,
+    DatabaseFilter? filter,
+    DatabaseSort? sort,
+  }) {
+    final fieldById = {for (final f in fields) f.id: f};
+    var result = List<DatabaseRowModel>.from(rows);
+
+    if (filter != null) {
+      final field = fieldById[filter.fieldId];
+      if (field != null) {
+        result = result
+            .where((row) => _matchesFilter(field, row.cells[field.id], filter.value))
+            .toList();
+      }
+    }
+
+    if (sort != null) {
+      final field = fieldById[sort.fieldId];
+      if (field != null) {
+        result.sort((a, b) {
+          final cmp = _compareCellValues(
+            field.type,
+            a.cells[field.id],
+            b.cells[field.id],
+          );
+          return sort.ascending ? cmp : -cmp;
+        });
+      }
+    }
+
+    return result;
+  }
+
+  bool _matchesFilter(
+    DatabaseFieldModel field,
+    Object? cellValue,
+    Object filterValue,
+  ) {
+    switch (field.type) {
+      case DatabaseFieldType.checkbox:
+        return (cellValue == true) == (filterValue == true);
+      case DatabaseFieldType.select:
+        return cellValue == filterValue;
+      case DatabaseFieldType.multiSelect:
+        return cellValue is List && cellValue.contains(filterValue);
+      case DatabaseFieldType.text:
+      case DatabaseFieldType.number:
+      case DatabaseFieldType.url:
+      case DatabaseFieldType.date:
+        final query = filterValue.toString().trim().toLowerCase();
+        if (query.isEmpty) return true;
+        final text = (cellValue?.toString() ?? '').toLowerCase();
+        return text.contains(query);
+    }
+  }
+
+  int _compareCellValues(DatabaseFieldType type, Object? a, Object? b) {
+    if (a == null && b == null) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+
+    switch (type) {
+      case DatabaseFieldType.number:
+        final numA = a is num ? a : num.tryParse(a.toString());
+        final numB = b is num ? b : num.tryParse(b.toString());
+        if (numA != null && numB != null) return numA.compareTo(numB);
+        return a.toString().compareTo(b.toString());
+      case DatabaseFieldType.checkbox:
+        final boolA = a == true ? 1 : 0;
+        final boolB = b == true ? 1 : 0;
+        return boolA.compareTo(boolB);
+      case DatabaseFieldType.text:
+      case DatabaseFieldType.url:
+      case DatabaseFieldType.date:
+      case DatabaseFieldType.select:
+      case DatabaseFieldType.multiSelect:
+        return a.toString().toLowerCase().compareTo(b.toString().toLowerCase());
+    }
+  }
 }
 
 final databaseServiceProvider = Provider<DatabaseService>((ref) {

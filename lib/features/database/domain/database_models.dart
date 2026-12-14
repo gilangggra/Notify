@@ -2,6 +2,31 @@
 enum DatabaseViewType {
   table,
   board,
+  calendar,
+}
+
+/// Kriteria filter aktif pada tampilan database.
+class DatabaseFilter {
+  const DatabaseFilter({
+    required this.fieldId,
+    required this.value,
+  });
+
+  final String fieldId;
+
+  /// Nilai filter (String kata kunci/opsi ID atau bool untuk checkbox).
+  final Object value;
+}
+
+/// Kriteria pengurutan aktif pada tampilan database.
+class DatabaseSort {
+  const DatabaseSort({
+    required this.fieldId,
+    this.ascending = true,
+  });
+
+  final String fieldId;
+  final bool ascending;
 }
 
 /// Kelompok kartu pada Kanban Board berdasarkan satu opsi [SelectOption].

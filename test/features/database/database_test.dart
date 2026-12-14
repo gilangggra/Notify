@@ -130,5 +130,64 @@ void main() {
       expect(groups[3].option?.name, 'Done');
       expect(groups[3].rows.length, 1);
     });
+
+    test('filters, sorts, and groups rows by date', () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final database = await databaseService.createDatabase(
+        workspaceId: ws.id,
+        title: 'Release',
+      );
+      final dateField = await databaseService.addField(
+        databaseId: database.id,
+        name: 'Tanggal',
+        type: DatabaseFieldType.date,
+      );
+      final fields = await databaseRepo.watchFields(database.id).first;
+      final nameField = databaseService.findPrimaryTextField(fields)!;
+      final statusField = databaseService.findBoardGroupField(fields)!;
+
+      await databaseService.addRow(
+        databaseId: database.id,
+        cells: {
+          nameField.id: 'Beta',
+          statusField.id: 'todo',
+          dateField.id: '2026-12-14',
+        },
+      );
+      await databaseService.addRow(
+        databaseId: database.id,
+        cells: {
+          nameField.id: 'Alpha',
+          statusField.id: 'done',
+          dateField.id: '2026-12-14',
+        },
+      );
+
+      final rows = await databaseRepo.watchRows(database.id).first;
+
+      final sorted = databaseService.applyFilterAndSort(
+        fields: fields,
+        rows: rows,
+        sort: DatabaseSort(fieldId: nameField.id, ascending: true),
+      );
+      expect(
+        sorted.map((r) => r.cells[nameField.id]),
+        ['Alpha', 'Beta'],
+      );
+
+      final filtered = databaseService.applyFilterAndSort(
+        fields: fields,
+        rows: rows,
+        filter: DatabaseFilter(fieldId: statusField.id, value: 'done'),
+      );
+      expect(filtered.length, 1);
+      expect(filtered.first.cells[nameField.id], 'Alpha');
+
+      final byDate = databaseService.groupRowsByDate(
+        dateField: dateField,
+        rows: rows,
+      );
+      expect(byDate['2026-12-14']?.length, 2);
+    });
   });
 }
