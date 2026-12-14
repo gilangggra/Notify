@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
+import 'package:notify/features/database/data/database_repository.dart';
+import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/editor/data/editor_repository.dart';
 import 'package:notify/features/editor/domain/editor_models.dart';
 import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
@@ -23,6 +25,9 @@ class FakeGateway implements RemoteGateway {
 
   final workspaces = <String, Map<String, dynamic>>{};
   final pages = <String, Map<String, dynamic>>{};
+  final databases = <String, Map<String, dynamic>>{};
+  final databaseFields = <String, Map<String, dynamic>>{};
+  final databaseRows = <String, Map<String, dynamic>>{};
   final calls = <String>[];
 
   @override
@@ -59,6 +64,68 @@ class FakeGateway implements RemoteGateway {
   @override
   Future<List<Map<String, dynamic>>> fetchPages(String workspaceId) async =>
       pages.values.where((p) => p['workspace_id'] == workspaceId).toList();
+
+  @override
+  Future<void> upsertDatabase(Map<String, dynamic> row) async {
+    if (!workspaces.containsKey(row['workspace_id'])) {
+      throw Exception('FK violation: workspace belum ada');
+    }
+    calls.add('db:${row['id']}');
+    databases[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> upsertDatabaseField(Map<String, dynamic> row) async {
+    if (!databases.containsKey(row['database_id'])) {
+      throw Exception('FK violation: database belum ada');
+    }
+    calls.add('field:${row['id']}');
+    databaseFields[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> upsertDatabaseRow(Map<String, dynamic> row) async {
+    if (!databases.containsKey(row['database_id'])) {
+      throw Exception('FK violation: database belum ada');
+    }
+    calls.add('row:${row['id']}');
+    databaseRows[row['id'] as String] = row;
+  }
+
+  @override
+  Future<void> deleteDatabase(String id) async {
+    databases.remove(id);
+  }
+
+  @override
+  Future<void> deleteDatabaseField(String id) async {
+    databaseFields.remove(id);
+  }
+
+  @override
+  Future<void> deleteDatabaseRow(String id) async {
+    databaseRows.remove(id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabases(String workspaceId) async =>
+      databases.values.where((d) => d['workspace_id'] == workspaceId).toList();
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabaseFields(
+    String databaseId,
+  ) async =>
+      databaseFields.values
+          .where((f) => f['database_id'] == databaseId)
+          .toList();
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDatabaseRows(
+    String databaseId,
+  ) async =>
+      databaseRows.values
+          .where((r) => r['database_id'] == databaseId)
+          .toList();
 }
 
 void main() {
@@ -298,6 +365,42 @@ void main() {
       await container.read(editorControllerProvider.notifier).flush();
 
       expect(container.read(editorControllerProvider), EditorSyncStatus.saved);
+    });
+  });
+
+  group('Database sync', () {
+    test('push mengirim workspace -> database -> field -> row sesuai urutan FK',
+        () async {
+      final dbRepo = DatabaseRepository(db: db, sync: sync);
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final database = await dbRepo.createDatabase(
+        workspaceId: ws.id,
+        title: 'Project DB',
+      );
+      final field = await dbRepo.addField(
+        databaseId: database.id,
+        name: 'Catatan',
+        type: DatabaseFieldType.text,
+      );
+      final row = await dbRepo.addRow(
+        databaseId: database.id,
+        cells: {field.id: 'Halo'},
+      );
+
+      final allSynced = await sync.pushPending();
+
+      expect(allSynced, isTrue);
+      expect(gateway.databases.containsKey(database.id), isTrue);
+      expect(gateway.databaseFields.containsKey(field.id), isTrue);
+      expect(gateway.databaseRows.containsKey(row.id), isTrue);
+      expect(
+        gateway.calls.indexOf('db:${database.id}'),
+        lessThan(gateway.calls.indexOf('field:${field.id}')),
+      );
+      expect(
+        gateway.calls.indexOf('db:${database.id}'),
+        lessThan(gateway.calls.indexOf('row:${row.id}')),
+      );
     });
   });
 }
