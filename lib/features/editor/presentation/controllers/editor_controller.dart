@@ -116,8 +116,15 @@ class EditorController extends Notifier<EditorSyncStatus> {
     );
   }
 
-  Future<void> restoreVersion(PageVersionModel version) {
-    return _service.restoreVersion(version);
+  Future<void> restoreVersion(PageVersionModel version) async {
+    if (_pendingPageId == version.pageId) {
+      _debounceTimer?.cancel();
+      _pendingPageId = null;
+      _pendingEditorState = null;
+    }
+    await _service.restoreVersion(version);
+    if (!ref.mounted) return;
+    state = EditorSyncStatus.saved;
   }
 }
 

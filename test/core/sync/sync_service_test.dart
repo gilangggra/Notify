@@ -96,7 +96,22 @@ class FakeGateway implements RemoteGateway {
   @override
   Future<List<Map<String, dynamic>>> fetchWorkspaces(String ownerId) async {
     fetchWorkspacesCalls++;
-    return workspaces.values.where((w) => w['owner_id'] == ownerId).toList();
+    final normalizedEmail = userEmail?.trim().toLowerCase();
+    final joinedWsIds = workspaceMembers.values
+        .where(
+          (m) =>
+              m['user_id'] == ownerId ||
+              (normalizedEmail != null &&
+                  normalizedEmail.isNotEmpty &&
+                  (m['email'] as String).toLowerCase() == normalizedEmail),
+        )
+        .map((m) => m['workspace_id'] as String)
+        .toSet();
+    return workspaces.values
+        .where(
+          (w) => w['owner_id'] == ownerId || joinedWsIds.contains(w['id']),
+        )
+        .toList();
   }
 
   @override
@@ -604,6 +619,104 @@ void main() {
         gateway.calls.indexOf('page:${page.id}'),
         lessThan(gateway.calls.indexOf('version:${version.id}')),
       );
+    });
+
+    test('editor dapat menghapus halaman permanen dari cloud dan komentar/versi lokal ikut bersih',
+        () async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      gateway.workspaces['ws-team'] = {
+        'id': 'ws-team',
+        'owner_id': 'owner-1',
+        'name': 'Team WS',
+        'created_at': now,
+      };
+      gateway.workspaceMembers['mem-editor'] = {
+        'id': 'mem-editor',
+        'workspace_id': 'ws-team',
+        'user_id': 'user-2',
+        'email': 'editor@example.com',
+        'role': 'editor',
+        'created_at': now,
+      };
+
+      gateway.userId = 'user-2';
+      gateway.userEmail = 'editor@example.com';
+      await sync.pullFromRemote('user-2');
+
+      final page = await workspaceRepo.createPage(
+        workspaceId: 'ws-team',
+        title: 'Halaman Tim',
+      );
+      await editorRepo.addComment(
+        pageId: page.id,
+        authorId: 'user-2',
+        authorEmail: 'editor@example.com',
+        content: 'Komentar sementara',
+      );
+      await editorRepo.createVersionSnapshot(
+        pageId: page.id,
+        title: page.title,
+        contentJson: page.contentJson,
+        createdByEmail: 'editor@example.com',
+      );
+      await sync.pushPending();
+      expect(gateway.pages.containsKey(page.id), isTrue);
+
+      await workspaceRepo.deletePagePermanently(page.id);
+
+      expect(gateway.pages.containsKey(page.id), isFalse);
+      expect(await db.select(db.pageComments).get(), isEmpty);
+      expect(await db.select(db.pageVersions).get(), isEmpty);
+    });
+
+    test('pullFromRemote menghapus data synced yang sudah dihapus di cloud sambil menjaga data unsynced',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final syncedPage = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        title: 'Akan Dihapus Cloud',
+      );
+      await sync.pushPending();
+
+      // Buat halaman lokal yang gagal terkirim (isSynced = false)
+      gateway.failPageUpsert = true;
+      final unsyncedPage = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        title: 'Belum Terkirim',
+      );
+      await sync.pushPending();
+      gateway.failPageUpsert = false;
+
+      // Hapus syncedPage langsung di server saat device offline
+      gateway.pages.remove(syncedPage.id);
+
+      await sync.pullFromRemote('user-1');
+
+      final remaining = await workspaceRepo.watchPages(ws.id).first;
+      expect(remaining.map((p) => p.id), [unsyncedPage.id]);
+    });
+
+    test('adoptGuestData ikut memindahkan database tamu ke workspace akun yang sudah ada',
+        () async {
+      final guestWs = await workspaceRepo.ensureDefaultWorkspace(guestOwnerId);
+      final dbRepo = DatabaseRepository(db: db, sync: sync);
+      final guestDb = await dbRepo.createDatabase(
+        workspaceId: guestWs.id,
+        title: 'Tracker Offline',
+      );
+
+      final accountWs = await workspaceRepo.ensureDefaultWorkspace(
+        'user-1',
+        ownerEmail: 'user1@example.com',
+      );
+
+      await workspaceRepo.adoptGuestData(
+        'user-1',
+        ownerEmail: 'user1@example.com',
+      );
+
+      final dbs = await dbRepo.watchDatabases(accountWs.id).first;
+      expect(dbs.map((d) => d.id), contains(guestDb.id));
     });
   });
 }

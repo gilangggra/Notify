@@ -287,23 +287,27 @@ class WorkspaceHomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Buat halaman pertama untuk mulai mencatat dengan '
-                        'struktur nested pages.',
+                        role.canEdit
+                            ? 'Buat halaman pertama untuk mulai mencatat dengan '
+                                'struktur nested pages.'
+                            : 'Belum ada halaman yang tersedia di workspace ini.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      FilledButton.icon(
-                        onPressed: () {
-                          ref
-                              .read(workspaceControllerProvider.notifier)
-                              .createPage();
-                        },
-                        icon: const Icon(Icons.add),
-                        label: const Text('Buat Halaman Pertama'),
-                      ),
+                      if (role.canEdit) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        FilledButton.icon(
+                          onPressed: () {
+                            ref
+                                .read(workspaceControllerProvider.notifier)
+                                .createPage();
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Buat Halaman Pertama'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

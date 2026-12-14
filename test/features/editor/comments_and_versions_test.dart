@@ -8,6 +8,7 @@ import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
 import 'package:notify/features/editor/data/editor_repository.dart';
+import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/main.dart';
 
@@ -89,6 +90,50 @@ void main() {
       pages = await workspaceRepo.watchPages(ws.id).first;
       expect(pages.first.contentJson, isNot(contains('+ V2')));
       expect(pages.first.contentJson, contains('Konten V1'));
+
+      stateV1.dispose();
+    });
+
+    test('restoreVersion membatalkan pending auto-save agar versi tidak tertimpa',
+        () async {
+      final container = ProviderContainer(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final page = await workspaceRepo.createPage(
+        workspaceId: ws.id,
+        title: 'Draft',
+      );
+
+      final stateV1 = editorService.createEditorState(page.contentJson);
+      final tx1 = stateV1.transaction
+        ..insertText(stateV1.document.root.children.first, 0, 'Versi Aman');
+      await stateV1.apply(tx1);
+      final snapshot = await editorService.createVersionSnapshot(
+        pageId: page.id,
+        title: 'Draft',
+        editorState: stateV1,
+        createdByEmail: 'gilang@example.com',
+      );
+
+      final tx2 = stateV1.transaction
+        ..insertText(stateV1.document.root.children.first, 10, ' Corrupted');
+      await stateV1.apply(tx2);
+
+      final controller = container.read(editorControllerProvider.notifier);
+      controller.scheduleAutoSave(pageId: page.id, editorState: stateV1);
+      expect(controller.hasPendingSaveFor(page.id), isTrue);
+
+      await controller.restoreVersion(snapshot);
+      expect(controller.hasPendingSaveFor(page.id), isFalse);
+
+      // Tunggu melebihi debounce 600ms
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      final pages = await workspaceRepo.watchPages(ws.id).first;
+      expect(pages.first.contentJson, contains('Versi Aman'));
+      expect(pages.first.contentJson, isNot(contains('Corrupted')));
 
       stateV1.dispose();
     });

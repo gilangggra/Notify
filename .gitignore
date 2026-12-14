@@ -50,3 +50,4 @@ app.*.map.json
 # Environment config (jangan commit key asli)
 env.json
 .env
+devtools_options.yaml

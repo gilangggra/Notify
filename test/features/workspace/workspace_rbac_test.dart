@@ -235,5 +235,32 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
       await tester.runAsync(db.close);
     });
+
+    testWidgets('viewer role hides Buat Halaman Pertama on empty workspace',
+        (WidgetTester tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            activeWorkspaceRoleProvider.overrideWithValue(WorkspaceRole.viewer),
+          ],
+          child: const NotifyApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.text('Belum ada halaman yang tersedia di workspace ini.'),
+        findsOneWidget,
+      );
+      expect(find.text('Buat Halaman Pertama'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(db.close);
+    });
   });
 }
