@@ -20,6 +20,19 @@ final selectedDatabaseIdProvider =
   _SelectedDatabaseIdNotifier.new,
 );
 
+/// State tipe view aktif (Table / Board) untuk layar database.
+class _DatabaseViewTypeNotifier extends Notifier<DatabaseViewType> {
+  @override
+  DatabaseViewType build() => DatabaseViewType.table;
+
+  void setView(DatabaseViewType viewType) => state = viewType;
+}
+
+final databaseViewTypeProvider =
+    NotifierProvider<_DatabaseViewTypeNotifier, DatabaseViewType>(
+  _DatabaseViewTypeNotifier.new,
+);
+
 /// Database yang sedang aktif berdasarkan [selectedDatabaseIdProvider].
 final selectedDatabaseProvider = Provider<DatabaseModel?>((ref) {
   final selectedId = ref.watch(selectedDatabaseIdProvider);

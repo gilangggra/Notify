@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 
 /// Sel interaktif untuk menampilkan dan mengedit nilai satu properti pada baris database.
@@ -166,7 +167,6 @@ class DatabaseCellEditor extends StatelessWidget {
   }
 
   Future<void> _showTextDialog(BuildContext context) async {
-    final controller = TextEditingController(text: value?.toString() ?? '');
     final keyboardType = switch (field.type) {
       DatabaseFieldType.number =>
         const TextInputType.numberWithOptions(decimal: true),
@@ -174,32 +174,14 @@ class DatabaseCellEditor extends StatelessWidget {
       _ => TextInputType.text,
     };
 
-    final result = await showDialog<String>(
+    final result = await showTextPromptDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(field.name),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: keyboardType,
-          decoration: InputDecoration(
-            hintText: 'Isi ${field.name}...',
-          ),
-          onSubmitted: (val) => Navigator.of(context).pop(val),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      title: field.name,
+      labelText: field.name,
+      hintText: 'Isi ${field.name}...',
+      initialValue: value?.toString() ?? '',
+      keyboardType: keyboardType,
     );
-    controller.dispose();
 
     if (result == null) return;
     final trimmed = result.trim();
@@ -340,7 +322,7 @@ class _OptionTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = _parseHex(option.colorHex);
+    final baseColor = Color(parseHexColorValue(option.colorHex));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -356,14 +338,5 @@ class _OptionTag extends StatelessWidget {
             ),
       ),
     );
-  }
-
-  Color _parseHex(String hex) {
-    final cleaned = hex.replaceFirst('#', '');
-    if (cleaned.length == 6) {
-      final parsed = int.tryParse('FF$cleaned', radix: 16);
-      if (parsed != null) return Color(parsed);
-    }
-    return const Color(0xFF64748B);
   }
 }
