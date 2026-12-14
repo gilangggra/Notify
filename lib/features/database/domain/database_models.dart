@@ -1,3 +1,31 @@
+/// Jenis tampilan untuk sebuah database.
+enum DatabaseViewType {
+  table,
+  board,
+}
+
+/// Kelompok kartu pada Kanban Board berdasarkan satu opsi [SelectOption].
+class BoardGroup {
+  const BoardGroup({
+    required this.option,
+    required this.rows,
+  });
+
+  /// `null` menandakan baris yang belum memiliki status/kategori.
+  final SelectOption? option;
+  final List<DatabaseRowModel> rows;
+}
+
+/// Mengonversi kode warna hex `#RRGGBB` menjadi ARGB int untuk UI.
+int parseHexColorValue(String hex) {
+  final cleaned = hex.replaceFirst('#', '');
+  if (cleaned.length == 6) {
+    final parsed = int.tryParse('FF$cleaned', radix: 16);
+    if (parsed != null) return parsed;
+  }
+  return 0xFF64748B;
+}
+
 /// Tipe kolom/properti yang didukung pada database dinamis Notify.
 enum DatabaseFieldType {
   text('text'),

@@ -76,5 +76,59 @@ void main() {
       rows = await databaseRepo.watchRows(database.id).first;
       expect(rows, isEmpty);
     });
+
+    test('groups rows by select field options and resolves row titles',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final database = await databaseService.createDatabase(
+        workspaceId: ws.id,
+        title: 'Kanban Test',
+      );
+      final fields = await databaseRepo.watchFields(database.id).first;
+      final nameField = databaseService.findPrimaryTextField(fields)!;
+      final statusField = databaseService.findBoardGroupField(fields)!;
+
+      await databaseService.addRow(
+        databaseId: database.id,
+        cells: {nameField.id: 'Task A', statusField.id: 'todo'},
+      );
+      await databaseService.addRow(
+        databaseId: database.id,
+        cells: {nameField.id: 'Task B', statusField.id: 'done'},
+      );
+      await databaseService.addRow(
+        databaseId: database.id,
+        cells: const {},
+      );
+
+      final rows = await databaseRepo.watchRows(database.id).first;
+      final groups = databaseService.groupRowsBySelect(
+        groupField: statusField,
+        rows: rows,
+      );
+
+      expect(groups.length, 4); // Tanpa Status + To Do + In Progress + Done
+      expect(groups[0].option, isNull);
+      expect(
+        databaseService.resolveRowTitle(
+          fields: fields,
+          row: groups[0].rows.first,
+        ),
+        'Untitled',
+      );
+      expect(groups[1].option?.name, 'To Do');
+      expect(groups[1].rows.length, 1);
+      expect(
+        databaseService.resolveRowTitle(
+          fields: fields,
+          row: groups[1].rows.first,
+        ),
+        'Task A',
+      );
+      expect(groups[2].option?.name, 'In Progress');
+      expect(groups[2].rows, isEmpty);
+      expect(groups[3].option?.name, 'Done');
+      expect(groups[3].rows.length, 1);
+    });
   });
 }
