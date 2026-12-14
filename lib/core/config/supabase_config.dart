@@ -1,19 +1,32 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Konfigurasi dan inisialisasi Supabase menggunakan `--dart-define`.
-///
-/// Jalankan aplikasi dengan:
-/// `flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
+/// Konfigurasi dan inisialisasi Supabase dari `.env` (via `flutter_dotenv`)
+/// atau `--dart-define`.
 class SupabaseConfig {
   const SupabaseConfig._();
 
-  static const String url = String.fromEnvironment('SUPABASE_URL');
-  static const String anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String _defineUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String _defineAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  static String get url => _defineUrl.isNotEmpty
+      ? _defineUrl
+      : (dotenv.isInitialized ? (dotenv.env['SUPABASE_URL'] ?? '') : '');
+
+  static String get anonKey => _defineAnonKey.isNotEmpty
+      ? _defineAnonKey
+      : (dotenv.isInitialized ? (dotenv.env['SUPABASE_ANON_KEY'] ?? '') : '');
 
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
 
   static Future<void> initialize() async {
+    try {
+      await dotenv.load(fileName: '.env');
+    } catch (_) {
+      // Aman jika `.env` tidak ada (misalnya saat unit test atau pakai --dart-define).
+    }
+
     if (!isConfigured) {
       debugPrint(
         '[SupabaseConfig] SUPABASE_URL / SUPABASE_ANON_KEY belum diisi. '

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/database/presentation/controllers/database_controller.dart';
+import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
 import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -137,15 +139,18 @@ class WorkspaceHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final selectedDatabase = ref.watch(selectedDatabaseProvider);
     final selectedPage = ref.watch(selectedPageProvider);
     final pagesAsync = ref.watch(activePagesProvider);
     final controllerState = ref.watch(workspaceControllerProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(selectedPage?.title ?? 'Notify Workspace'),
+        title: Text(
+          selectedDatabase?.title ?? selectedPage?.title ?? 'Notify Workspace',
+        ),
         actions: [
-          if (selectedPage != null)
+          if (selectedDatabase == null && selectedPage != null)
             IconButton(
               tooltip: 'Ganti nama',
               onPressed: () => _showRenameDialog(context, ref, selectedPage),
@@ -172,7 +177,12 @@ class WorkspaceHomeScreen extends ConsumerWidget {
         onOpenTrash: () => _showTrashSheet(context, ref),
       ),
       body: SafeArea(
-        child: pagesAsync.when(
+        child: selectedDatabase != null
+            ? DatabaseViewScreen(
+                key: ValueKey(selectedDatabase.id),
+                database: selectedDatabase,
+              )
+            : pagesAsync.when(
           data: (pages) {
             if (pages.isEmpty || selectedPage == null) {
               return Center(
@@ -228,13 +238,15 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          ref.read(workspaceControllerProvider.notifier).createPage();
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Halaman Baru'),
-      ),
+      floatingActionButton: selectedDatabase != null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () {
+                ref.read(workspaceControllerProvider.notifier).createPage();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Halaman Baru'),
+            ),
     );
   }
 }

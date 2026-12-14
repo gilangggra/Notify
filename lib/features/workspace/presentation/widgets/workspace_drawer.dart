@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:notify/features/database/data/database_repository.dart';
+import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -32,6 +34,8 @@ class WorkspaceDrawer extends ConsumerWidget {
     final searchQuery = ref.watch(workspaceSearchQueryProvider);
     final workspaceService = ref.watch(workspaceServiceProvider);
     final currentUser = ref.watch(currentUserProvider);
+    final databasesAsync = ref.watch(workspaceDatabasesProvider);
+    final selectedDatabaseId = ref.watch(selectedDatabaseIdProvider);
 
     return Drawer(
       child: SafeArea(
@@ -128,8 +132,12 @@ class WorkspaceDrawer extends ConsumerWidget {
                     itemBuilder: (context, index) {
                       return PageTreeTile(
                         entry: tree[index],
-                        selectedPageId: selectedPage?.id,
+                        selectedPageId:
+                            selectedDatabaseId == null ? selectedPage?.id : null,
                         onSelectPage: (page) {
+                          ref
+                              .read(selectedDatabaseIdProvider.notifier)
+                              .select(null);
                           ref
                               .read(selectedPageIdProvider.notifier)
                               .select(page.id);
@@ -155,6 +163,95 @@ class WorkspaceDrawer extends ConsumerWidget {
                   child: Text('Gagal memuat halaman: $error'),
                 ),
               ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.xs,
+                AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Databases',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Database baru',
+                    onPressed: () async {
+                      await ref
+                          .read(databaseControllerProvider.notifier)
+                          .createDatabase();
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.add, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            databasesAsync.when(
+              data: (databases) {
+                if (databases.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Text(
+                      'Belum ada database.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: databases.length,
+                    itemBuilder: (context, index) {
+                      final db = databases[index];
+                      final isSelected = selectedDatabaseId == db.id;
+                      return ListTile(
+                        dense: true,
+                        selected: isSelected,
+                        leading: const Icon(Icons.table_chart_outlined, size: 18),
+                        title: Text(
+                          db.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Hapus database',
+                          onPressed: () {
+                            ref
+                                .read(databaseControllerProvider.notifier)
+                                .deleteDatabase(db.id);
+                          },
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                        ),
+                        onTap: () {
+                          ref
+                              .read(selectedDatabaseIdProvider.notifier)
+                              .select(db.id);
+                          Navigator.of(context).pop();
+                        },
+                      );
+                    },
+                  ),
+                );
+              },
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
             ),
             const Divider(height: 1),
             ListTile(
