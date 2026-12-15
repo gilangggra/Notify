@@ -4105,6 +4105,3511 @@ class DatabaseRowsCompanion extends UpdateCompanion<DatabaseRow> {
   }
 }
 
+class $SynchroProjectsTable extends SynchroProjects
+    with TableInfo<$SynchroProjectsTable, SynchroProject> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroProjectsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('in_progress'),
+  );
+  static const VerificationMeta _priorityMeta = const VerificationMeta(
+    'priority',
+  );
+  @override
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('medium'),
+  );
+  static const VerificationMeta _progressMeta = const VerificationMeta(
+    'progress',
+  );
+  @override
+  late final GeneratedColumn<int> progress = GeneratedColumn<int>(
+    'progress',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _tagsJsonMeta = const VerificationMeta(
+    'tagsJson',
+  );
+  @override
+  late final GeneratedColumn<String> tagsJson = GeneratedColumn<String>(
+    'tags_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _assigneesJsonMeta = const VerificationMeta(
+    'assigneesJson',
+  );
+  @override
+  late final GeneratedColumn<String> assigneesJson = GeneratedColumn<String>(
+    'assignees_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _dueDateMeta = const VerificationMeta(
+    'dueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dueDate = GeneratedColumn<DateTime>(
+    'due_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    title,
+    description,
+    status,
+    priority,
+    progress,
+    tagsJson,
+    assigneesJson,
+    dueDate,
+    isFavorite,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_projects';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroProject> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('priority')) {
+      context.handle(
+        _priorityMeta,
+        priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta),
+      );
+    }
+    if (data.containsKey('progress')) {
+      context.handle(
+        _progressMeta,
+        progress.isAcceptableOrUnknown(data['progress']!, _progressMeta),
+      );
+    }
+    if (data.containsKey('tags_json')) {
+      context.handle(
+        _tagsJsonMeta,
+        tagsJson.isAcceptableOrUnknown(data['tags_json']!, _tagsJsonMeta),
+      );
+    }
+    if (data.containsKey('assignees_json')) {
+      context.handle(
+        _assigneesJsonMeta,
+        assigneesJson.isAcceptableOrUnknown(
+          data['assignees_json']!,
+          _assigneesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_date')) {
+      context.handle(
+        _dueDateMeta,
+        dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueDateMeta);
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroProject map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroProject(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      )!,
+      progress: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}progress'],
+      )!,
+      tagsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tags_json'],
+      )!,
+      assigneesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assignees_json'],
+      )!,
+      dueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_date'],
+      )!,
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroProjectsTable createAlias(String alias) {
+    return $SynchroProjectsTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroProject extends DataClass implements Insertable<SynchroProject> {
+  final String id;
+  final String workspaceId;
+  final String title;
+  final String description;
+  final String status;
+  final String priority;
+  final int progress;
+  final String tagsJson;
+  final String assigneesJson;
+  final DateTime dueDate;
+  final bool isFavorite;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SynchroProject({
+    required this.id,
+    required this.workspaceId,
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.priority,
+    required this.progress,
+    required this.tagsJson,
+    required this.assigneesJson,
+    required this.dueDate,
+    required this.isFavorite,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['title'] = Variable<String>(title);
+    map['description'] = Variable<String>(description);
+    map['status'] = Variable<String>(status);
+    map['priority'] = Variable<String>(priority);
+    map['progress'] = Variable<int>(progress);
+    map['tags_json'] = Variable<String>(tagsJson);
+    map['assignees_json'] = Variable<String>(assigneesJson);
+    map['due_date'] = Variable<DateTime>(dueDate);
+    map['is_favorite'] = Variable<bool>(isFavorite);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SynchroProjectsCompanion toCompanion(bool nullToAbsent) {
+    return SynchroProjectsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      title: Value(title),
+      description: Value(description),
+      status: Value(status),
+      priority: Value(priority),
+      progress: Value(progress),
+      tagsJson: Value(tagsJson),
+      assigneesJson: Value(assigneesJson),
+      dueDate: Value(dueDate),
+      isFavorite: Value(isFavorite),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SynchroProject.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroProject(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String>(json['description']),
+      status: serializer.fromJson<String>(json['status']),
+      priority: serializer.fromJson<String>(json['priority']),
+      progress: serializer.fromJson<int>(json['progress']),
+      tagsJson: serializer.fromJson<String>(json['tagsJson']),
+      assigneesJson: serializer.fromJson<String>(json['assigneesJson']),
+      dueDate: serializer.fromJson<DateTime>(json['dueDate']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String>(description),
+      'status': serializer.toJson<String>(status),
+      'priority': serializer.toJson<String>(priority),
+      'progress': serializer.toJson<int>(progress),
+      'tagsJson': serializer.toJson<String>(tagsJson),
+      'assigneesJson': serializer.toJson<String>(assigneesJson),
+      'dueDate': serializer.toJson<DateTime>(dueDate),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SynchroProject copyWith({
+    String? id,
+    String? workspaceId,
+    String? title,
+    String? description,
+    String? status,
+    String? priority,
+    int? progress,
+    String? tagsJson,
+    String? assigneesJson,
+    DateTime? dueDate,
+    bool? isFavorite,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SynchroProject(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    status: status ?? this.status,
+    priority: priority ?? this.priority,
+    progress: progress ?? this.progress,
+    tagsJson: tagsJson ?? this.tagsJson,
+    assigneesJson: assigneesJson ?? this.assigneesJson,
+    dueDate: dueDate ?? this.dueDate,
+    isFavorite: isFavorite ?? this.isFavorite,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SynchroProject copyWithCompanion(SynchroProjectsCompanion data) {
+    return SynchroProject(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      status: data.status.present ? data.status.value : this.status,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      progress: data.progress.present ? data.progress.value : this.progress,
+      tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
+      assigneesJson: data.assigneesJson.present
+          ? data.assigneesJson.value
+          : this.assigneesJson,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroProject(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('progress: $progress, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('assigneesJson: $assigneesJson, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    title,
+    description,
+    status,
+    priority,
+    progress,
+    tagsJson,
+    assigneesJson,
+    dueDate,
+    isFavorite,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroProject &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.status == this.status &&
+          other.priority == this.priority &&
+          other.progress == this.progress &&
+          other.tagsJson == this.tagsJson &&
+          other.assigneesJson == this.assigneesJson &&
+          other.dueDate == this.dueDate &&
+          other.isFavorite == this.isFavorite &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SynchroProjectsCompanion extends UpdateCompanion<SynchroProject> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String> title;
+  final Value<String> description;
+  final Value<String> status;
+  final Value<String> priority;
+  final Value<int> progress;
+  final Value<String> tagsJson;
+  final Value<String> assigneesJson;
+  final Value<DateTime> dueDate;
+  final Value<bool> isFavorite;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const SynchroProjectsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.assigneesJson = const Value.absent(),
+    this.dueDate = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroProjectsCompanion.insert({
+    required String id,
+    required String workspaceId,
+    required String title,
+    this.description = const Value.absent(),
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.assigneesJson = const Value.absent(),
+    required DateTime dueDate,
+    this.isFavorite = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       workspaceId = Value(workspaceId),
+       title = Value(title),
+       dueDate = Value(dueDate),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<SynchroProject> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? status,
+    Expression<String>? priority,
+    Expression<int>? progress,
+    Expression<String>? tagsJson,
+    Expression<String>? assigneesJson,
+    Expression<DateTime>? dueDate,
+    Expression<bool>? isFavorite,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (status != null) 'status': status,
+      if (priority != null) 'priority': priority,
+      if (progress != null) 'progress': progress,
+      if (tagsJson != null) 'tags_json': tagsJson,
+      if (assigneesJson != null) 'assignees_json': assigneesJson,
+      if (dueDate != null) 'due_date': dueDate,
+      if (isFavorite != null) 'is_favorite': isFavorite,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroProjectsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String>? title,
+    Value<String>? description,
+    Value<String>? status,
+    Value<String>? priority,
+    Value<int>? progress,
+    Value<String>? tagsJson,
+    Value<String>? assigneesJson,
+    Value<DateTime>? dueDate,
+    Value<bool>? isFavorite,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroProjectsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      status: status ?? this.status,
+      priority: priority ?? this.priority,
+      progress: progress ?? this.progress,
+      tagsJson: tagsJson ?? this.tagsJson,
+      assigneesJson: assigneesJson ?? this.assigneesJson,
+      dueDate: dueDate ?? this.dueDate,
+      isFavorite: isFavorite ?? this.isFavorite,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
+    }
+    if (progress.present) {
+      map['progress'] = Variable<int>(progress.value);
+    }
+    if (tagsJson.present) {
+      map['tags_json'] = Variable<String>(tagsJson.value);
+    }
+    if (assigneesJson.present) {
+      map['assignees_json'] = Variable<String>(assigneesJson.value);
+    }
+    if (dueDate.present) {
+      map['due_date'] = Variable<DateTime>(dueDate.value);
+    }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroProjectsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('progress: $progress, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('assigneesJson: $assigneesJson, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SynchroTasksTable extends SynchroTasks
+    with TableInfo<$SynchroTasksTable, SynchroTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('todo'),
+  );
+  static const VerificationMeta _priorityMeta = const VerificationMeta(
+    'priority',
+  );
+  @override
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('medium'),
+  );
+  static const VerificationMeta _progressMeta = const VerificationMeta(
+    'progress',
+  );
+  @override
+  late final GeneratedColumn<int> progress = GeneratedColumn<int>(
+    'progress',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _tagsJsonMeta = const VerificationMeta(
+    'tagsJson',
+  );
+  @override
+  late final GeneratedColumn<String> tagsJson = GeneratedColumn<String>(
+    'tags_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _assigneesJsonMeta = const VerificationMeta(
+    'assigneesJson',
+  );
+  @override
+  late final GeneratedColumn<String> assigneesJson = GeneratedColumn<String>(
+    'assignees_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _dueDateMeta = const VerificationMeta(
+    'dueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dueDate = GeneratedColumn<DateTime>(
+    'due_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timeSlotMeta = const VerificationMeta(
+    'timeSlot',
+  );
+  @override
+  late final GeneratedColumn<String> timeSlot = GeneratedColumn<String>(
+    'time_slot',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attachmentNameMeta = const VerificationMeta(
+    'attachmentName',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentName = GeneratedColumn<String>(
+    'attachment_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attachmentSizeMeta = const VerificationMeta(
+    'attachmentSize',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentSize = GeneratedColumn<String>(
+    'attachment_size',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    projectId,
+    title,
+    description,
+    status,
+    priority,
+    progress,
+    tagsJson,
+    assigneesJson,
+    dueDate,
+    timeSlot,
+    attachmentName,
+    attachmentSize,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroTask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('priority')) {
+      context.handle(
+        _priorityMeta,
+        priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta),
+      );
+    }
+    if (data.containsKey('progress')) {
+      context.handle(
+        _progressMeta,
+        progress.isAcceptableOrUnknown(data['progress']!, _progressMeta),
+      );
+    }
+    if (data.containsKey('tags_json')) {
+      context.handle(
+        _tagsJsonMeta,
+        tagsJson.isAcceptableOrUnknown(data['tags_json']!, _tagsJsonMeta),
+      );
+    }
+    if (data.containsKey('assignees_json')) {
+      context.handle(
+        _assigneesJsonMeta,
+        assigneesJson.isAcceptableOrUnknown(
+          data['assignees_json']!,
+          _assigneesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_date')) {
+      context.handle(
+        _dueDateMeta,
+        dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueDateMeta);
+    }
+    if (data.containsKey('time_slot')) {
+      context.handle(
+        _timeSlotMeta,
+        timeSlot.isAcceptableOrUnknown(data['time_slot']!, _timeSlotMeta),
+      );
+    }
+    if (data.containsKey('attachment_name')) {
+      context.handle(
+        _attachmentNameMeta,
+        attachmentName.isAcceptableOrUnknown(
+          data['attachment_name']!,
+          _attachmentNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attachment_size')) {
+      context.handle(
+        _attachmentSizeMeta,
+        attachmentSize.isAcceptableOrUnknown(
+          data['attachment_size']!,
+          _attachmentSizeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroTask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      )!,
+      progress: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}progress'],
+      )!,
+      tagsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tags_json'],
+      )!,
+      assigneesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assignees_json'],
+      )!,
+      dueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_date'],
+      )!,
+      timeSlot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_slot'],
+      ),
+      attachmentName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_name'],
+      ),
+      attachmentSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_size'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroTasksTable createAlias(String alias) {
+    return $SynchroTasksTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroTask extends DataClass implements Insertable<SynchroTask> {
+  final String id;
+  final String workspaceId;
+  final String? projectId;
+  final String title;
+  final String description;
+  final String status;
+  final String priority;
+  final int progress;
+  final String tagsJson;
+  final String assigneesJson;
+  final DateTime dueDate;
+  final String? timeSlot;
+  final String? attachmentName;
+  final String? attachmentSize;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SynchroTask({
+    required this.id,
+    required this.workspaceId,
+    this.projectId,
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.priority,
+    required this.progress,
+    required this.tagsJson,
+    required this.assigneesJson,
+    required this.dueDate,
+    this.timeSlot,
+    this.attachmentName,
+    this.attachmentSize,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<String>(projectId);
+    }
+    map['title'] = Variable<String>(title);
+    map['description'] = Variable<String>(description);
+    map['status'] = Variable<String>(status);
+    map['priority'] = Variable<String>(priority);
+    map['progress'] = Variable<int>(progress);
+    map['tags_json'] = Variable<String>(tagsJson);
+    map['assignees_json'] = Variable<String>(assigneesJson);
+    map['due_date'] = Variable<DateTime>(dueDate);
+    if (!nullToAbsent || timeSlot != null) {
+      map['time_slot'] = Variable<String>(timeSlot);
+    }
+    if (!nullToAbsent || attachmentName != null) {
+      map['attachment_name'] = Variable<String>(attachmentName);
+    }
+    if (!nullToAbsent || attachmentSize != null) {
+      map['attachment_size'] = Variable<String>(attachmentSize);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SynchroTasksCompanion toCompanion(bool nullToAbsent) {
+    return SynchroTasksCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+      title: Value(title),
+      description: Value(description),
+      status: Value(status),
+      priority: Value(priority),
+      progress: Value(progress),
+      tagsJson: Value(tagsJson),
+      assigneesJson: Value(assigneesJson),
+      dueDate: Value(dueDate),
+      timeSlot: timeSlot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeSlot),
+      attachmentName: attachmentName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentName),
+      attachmentSize: attachmentSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentSize),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SynchroTask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroTask(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      projectId: serializer.fromJson<String?>(json['projectId']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String>(json['description']),
+      status: serializer.fromJson<String>(json['status']),
+      priority: serializer.fromJson<String>(json['priority']),
+      progress: serializer.fromJson<int>(json['progress']),
+      tagsJson: serializer.fromJson<String>(json['tagsJson']),
+      assigneesJson: serializer.fromJson<String>(json['assigneesJson']),
+      dueDate: serializer.fromJson<DateTime>(json['dueDate']),
+      timeSlot: serializer.fromJson<String?>(json['timeSlot']),
+      attachmentName: serializer.fromJson<String?>(json['attachmentName']),
+      attachmentSize: serializer.fromJson<String?>(json['attachmentSize']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'projectId': serializer.toJson<String?>(projectId),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String>(description),
+      'status': serializer.toJson<String>(status),
+      'priority': serializer.toJson<String>(priority),
+      'progress': serializer.toJson<int>(progress),
+      'tagsJson': serializer.toJson<String>(tagsJson),
+      'assigneesJson': serializer.toJson<String>(assigneesJson),
+      'dueDate': serializer.toJson<DateTime>(dueDate),
+      'timeSlot': serializer.toJson<String?>(timeSlot),
+      'attachmentName': serializer.toJson<String?>(attachmentName),
+      'attachmentSize': serializer.toJson<String?>(attachmentSize),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SynchroTask copyWith({
+    String? id,
+    String? workspaceId,
+    Value<String?> projectId = const Value.absent(),
+    String? title,
+    String? description,
+    String? status,
+    String? priority,
+    int? progress,
+    String? tagsJson,
+    String? assigneesJson,
+    DateTime? dueDate,
+    Value<String?> timeSlot = const Value.absent(),
+    Value<String?> attachmentName = const Value.absent(),
+    Value<String?> attachmentSize = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SynchroTask(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    projectId: projectId.present ? projectId.value : this.projectId,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    status: status ?? this.status,
+    priority: priority ?? this.priority,
+    progress: progress ?? this.progress,
+    tagsJson: tagsJson ?? this.tagsJson,
+    assigneesJson: assigneesJson ?? this.assigneesJson,
+    dueDate: dueDate ?? this.dueDate,
+    timeSlot: timeSlot.present ? timeSlot.value : this.timeSlot,
+    attachmentName: attachmentName.present
+        ? attachmentName.value
+        : this.attachmentName,
+    attachmentSize: attachmentSize.present
+        ? attachmentSize.value
+        : this.attachmentSize,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SynchroTask copyWithCompanion(SynchroTasksCompanion data) {
+    return SynchroTask(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      status: data.status.present ? data.status.value : this.status,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      progress: data.progress.present ? data.progress.value : this.progress,
+      tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
+      assigneesJson: data.assigneesJson.present
+          ? data.assigneesJson.value
+          : this.assigneesJson,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      timeSlot: data.timeSlot.present ? data.timeSlot.value : this.timeSlot,
+      attachmentName: data.attachmentName.present
+          ? data.attachmentName.value
+          : this.attachmentName,
+      attachmentSize: data.attachmentSize.present
+          ? data.attachmentSize.value
+          : this.attachmentSize,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroTask(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('progress: $progress, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('assigneesJson: $assigneesJson, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('timeSlot: $timeSlot, ')
+          ..write('attachmentName: $attachmentName, ')
+          ..write('attachmentSize: $attachmentSize, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    projectId,
+    title,
+    description,
+    status,
+    priority,
+    progress,
+    tagsJson,
+    assigneesJson,
+    dueDate,
+    timeSlot,
+    attachmentName,
+    attachmentSize,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroTask &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.projectId == this.projectId &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.status == this.status &&
+          other.priority == this.priority &&
+          other.progress == this.progress &&
+          other.tagsJson == this.tagsJson &&
+          other.assigneesJson == this.assigneesJson &&
+          other.dueDate == this.dueDate &&
+          other.timeSlot == this.timeSlot &&
+          other.attachmentName == this.attachmentName &&
+          other.attachmentSize == this.attachmentSize &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SynchroTasksCompanion extends UpdateCompanion<SynchroTask> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String?> projectId;
+  final Value<String> title;
+  final Value<String> description;
+  final Value<String> status;
+  final Value<String> priority;
+  final Value<int> progress;
+  final Value<String> tagsJson;
+  final Value<String> assigneesJson;
+  final Value<DateTime> dueDate;
+  final Value<String?> timeSlot;
+  final Value<String?> attachmentName;
+  final Value<String?> attachmentSize;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const SynchroTasksCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.assigneesJson = const Value.absent(),
+    this.dueDate = const Value.absent(),
+    this.timeSlot = const Value.absent(),
+    this.attachmentName = const Value.absent(),
+    this.attachmentSize = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroTasksCompanion.insert({
+    required String id,
+    required String workspaceId,
+    this.projectId = const Value.absent(),
+    required String title,
+    this.description = const Value.absent(),
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.assigneesJson = const Value.absent(),
+    required DateTime dueDate,
+    this.timeSlot = const Value.absent(),
+    this.attachmentName = const Value.absent(),
+    this.attachmentSize = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       workspaceId = Value(workspaceId),
+       title = Value(title),
+       dueDate = Value(dueDate),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<SynchroTask> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? projectId,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? status,
+    Expression<String>? priority,
+    Expression<int>? progress,
+    Expression<String>? tagsJson,
+    Expression<String>? assigneesJson,
+    Expression<DateTime>? dueDate,
+    Expression<String>? timeSlot,
+    Expression<String>? attachmentName,
+    Expression<String>? attachmentSize,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (projectId != null) 'project_id': projectId,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (status != null) 'status': status,
+      if (priority != null) 'priority': priority,
+      if (progress != null) 'progress': progress,
+      if (tagsJson != null) 'tags_json': tagsJson,
+      if (assigneesJson != null) 'assignees_json': assigneesJson,
+      if (dueDate != null) 'due_date': dueDate,
+      if (timeSlot != null) 'time_slot': timeSlot,
+      if (attachmentName != null) 'attachment_name': attachmentName,
+      if (attachmentSize != null) 'attachment_size': attachmentSize,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroTasksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String?>? projectId,
+    Value<String>? title,
+    Value<String>? description,
+    Value<String>? status,
+    Value<String>? priority,
+    Value<int>? progress,
+    Value<String>? tagsJson,
+    Value<String>? assigneesJson,
+    Value<DateTime>? dueDate,
+    Value<String?>? timeSlot,
+    Value<String?>? attachmentName,
+    Value<String?>? attachmentSize,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroTasksCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      projectId: projectId ?? this.projectId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      status: status ?? this.status,
+      priority: priority ?? this.priority,
+      progress: progress ?? this.progress,
+      tagsJson: tagsJson ?? this.tagsJson,
+      assigneesJson: assigneesJson ?? this.assigneesJson,
+      dueDate: dueDate ?? this.dueDate,
+      timeSlot: timeSlot ?? this.timeSlot,
+      attachmentName: attachmentName ?? this.attachmentName,
+      attachmentSize: attachmentSize ?? this.attachmentSize,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
+    }
+    if (progress.present) {
+      map['progress'] = Variable<int>(progress.value);
+    }
+    if (tagsJson.present) {
+      map['tags_json'] = Variable<String>(tagsJson.value);
+    }
+    if (assigneesJson.present) {
+      map['assignees_json'] = Variable<String>(assigneesJson.value);
+    }
+    if (dueDate.present) {
+      map['due_date'] = Variable<DateTime>(dueDate.value);
+    }
+    if (timeSlot.present) {
+      map['time_slot'] = Variable<String>(timeSlot.value);
+    }
+    if (attachmentName.present) {
+      map['attachment_name'] = Variable<String>(attachmentName.value);
+    }
+    if (attachmentSize.present) {
+      map['attachment_size'] = Variable<String>(attachmentSize.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('progress: $progress, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('assigneesJson: $assigneesJson, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('timeSlot: $timeSlot, ')
+          ..write('attachmentName: $attachmentName, ')
+          ..write('attachmentSize: $attachmentSize, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SynchroMeetingsTable extends SynchroMeetings
+    with TableInfo<$SynchroMeetingsTable, SynchroMeeting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroMeetingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _meetingDateMeta = const VerificationMeta(
+    'meetingDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> meetingDate = GeneratedColumn<DateTime>(
+    'meeting_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timeRangeMeta = const VerificationMeta(
+    'timeRange',
+  );
+  @override
+  late final GeneratedColumn<String> timeRange = GeneratedColumn<String>(
+    'time_range',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _participantsJsonMeta = const VerificationMeta(
+    'participantsJson',
+  );
+  @override
+  late final GeneratedColumn<String> participantsJson = GeneratedColumn<String>(
+    'participants_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _attachmentCountMeta = const VerificationMeta(
+    'attachmentCount',
+  );
+  @override
+  late final GeneratedColumn<int> attachmentCount = GeneratedColumn<int>(
+    'attachment_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    title,
+    meetingDate,
+    timeRange,
+    participantsJson,
+    attachmentCount,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_meetings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroMeeting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('meeting_date')) {
+      context.handle(
+        _meetingDateMeta,
+        meetingDate.isAcceptableOrUnknown(
+          data['meeting_date']!,
+          _meetingDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_meetingDateMeta);
+    }
+    if (data.containsKey('time_range')) {
+      context.handle(
+        _timeRangeMeta,
+        timeRange.isAcceptableOrUnknown(data['time_range']!, _timeRangeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timeRangeMeta);
+    }
+    if (data.containsKey('participants_json')) {
+      context.handle(
+        _participantsJsonMeta,
+        participantsJson.isAcceptableOrUnknown(
+          data['participants_json']!,
+          _participantsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attachment_count')) {
+      context.handle(
+        _attachmentCountMeta,
+        attachmentCount.isAcceptableOrUnknown(
+          data['attachment_count']!,
+          _attachmentCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroMeeting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroMeeting(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      meetingDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}meeting_date'],
+      )!,
+      timeRange: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_range'],
+      )!,
+      participantsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}participants_json'],
+      )!,
+      attachmentCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attachment_count'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroMeetingsTable createAlias(String alias) {
+    return $SynchroMeetingsTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroMeeting extends DataClass implements Insertable<SynchroMeeting> {
+  final String id;
+  final String workspaceId;
+  final String title;
+  final DateTime meetingDate;
+  final String timeRange;
+  final String participantsJson;
+  final int attachmentCount;
+  final DateTime createdAt;
+  const SynchroMeeting({
+    required this.id,
+    required this.workspaceId,
+    required this.title,
+    required this.meetingDate,
+    required this.timeRange,
+    required this.participantsJson,
+    required this.attachmentCount,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['title'] = Variable<String>(title);
+    map['meeting_date'] = Variable<DateTime>(meetingDate);
+    map['time_range'] = Variable<String>(timeRange);
+    map['participants_json'] = Variable<String>(participantsJson);
+    map['attachment_count'] = Variable<int>(attachmentCount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SynchroMeetingsCompanion toCompanion(bool nullToAbsent) {
+    return SynchroMeetingsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      title: Value(title),
+      meetingDate: Value(meetingDate),
+      timeRange: Value(timeRange),
+      participantsJson: Value(participantsJson),
+      attachmentCount: Value(attachmentCount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SynchroMeeting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroMeeting(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      title: serializer.fromJson<String>(json['title']),
+      meetingDate: serializer.fromJson<DateTime>(json['meetingDate']),
+      timeRange: serializer.fromJson<String>(json['timeRange']),
+      participantsJson: serializer.fromJson<String>(json['participantsJson']),
+      attachmentCount: serializer.fromJson<int>(json['attachmentCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'title': serializer.toJson<String>(title),
+      'meetingDate': serializer.toJson<DateTime>(meetingDate),
+      'timeRange': serializer.toJson<String>(timeRange),
+      'participantsJson': serializer.toJson<String>(participantsJson),
+      'attachmentCount': serializer.toJson<int>(attachmentCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SynchroMeeting copyWith({
+    String? id,
+    String? workspaceId,
+    String? title,
+    DateTime? meetingDate,
+    String? timeRange,
+    String? participantsJson,
+    int? attachmentCount,
+    DateTime? createdAt,
+  }) => SynchroMeeting(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    title: title ?? this.title,
+    meetingDate: meetingDate ?? this.meetingDate,
+    timeRange: timeRange ?? this.timeRange,
+    participantsJson: participantsJson ?? this.participantsJson,
+    attachmentCount: attachmentCount ?? this.attachmentCount,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SynchroMeeting copyWithCompanion(SynchroMeetingsCompanion data) {
+    return SynchroMeeting(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      title: data.title.present ? data.title.value : this.title,
+      meetingDate: data.meetingDate.present
+          ? data.meetingDate.value
+          : this.meetingDate,
+      timeRange: data.timeRange.present ? data.timeRange.value : this.timeRange,
+      participantsJson: data.participantsJson.present
+          ? data.participantsJson.value
+          : this.participantsJson,
+      attachmentCount: data.attachmentCount.present
+          ? data.attachmentCount.value
+          : this.attachmentCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroMeeting(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('title: $title, ')
+          ..write('meetingDate: $meetingDate, ')
+          ..write('timeRange: $timeRange, ')
+          ..write('participantsJson: $participantsJson, ')
+          ..write('attachmentCount: $attachmentCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    title,
+    meetingDate,
+    timeRange,
+    participantsJson,
+    attachmentCount,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroMeeting &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.title == this.title &&
+          other.meetingDate == this.meetingDate &&
+          other.timeRange == this.timeRange &&
+          other.participantsJson == this.participantsJson &&
+          other.attachmentCount == this.attachmentCount &&
+          other.createdAt == this.createdAt);
+}
+
+class SynchroMeetingsCompanion extends UpdateCompanion<SynchroMeeting> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String> title;
+  final Value<DateTime> meetingDate;
+  final Value<String> timeRange;
+  final Value<String> participantsJson;
+  final Value<int> attachmentCount;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SynchroMeetingsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.meetingDate = const Value.absent(),
+    this.timeRange = const Value.absent(),
+    this.participantsJson = const Value.absent(),
+    this.attachmentCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroMeetingsCompanion.insert({
+    required String id,
+    required String workspaceId,
+    required String title,
+    required DateTime meetingDate,
+    required String timeRange,
+    this.participantsJson = const Value.absent(),
+    this.attachmentCount = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       workspaceId = Value(workspaceId),
+       title = Value(title),
+       meetingDate = Value(meetingDate),
+       timeRange = Value(timeRange),
+       createdAt = Value(createdAt);
+  static Insertable<SynchroMeeting> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? title,
+    Expression<DateTime>? meetingDate,
+    Expression<String>? timeRange,
+    Expression<String>? participantsJson,
+    Expression<int>? attachmentCount,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (title != null) 'title': title,
+      if (meetingDate != null) 'meeting_date': meetingDate,
+      if (timeRange != null) 'time_range': timeRange,
+      if (participantsJson != null) 'participants_json': participantsJson,
+      if (attachmentCount != null) 'attachment_count': attachmentCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroMeetingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String>? title,
+    Value<DateTime>? meetingDate,
+    Value<String>? timeRange,
+    Value<String>? participantsJson,
+    Value<int>? attachmentCount,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroMeetingsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      title: title ?? this.title,
+      meetingDate: meetingDate ?? this.meetingDate,
+      timeRange: timeRange ?? this.timeRange,
+      participantsJson: participantsJson ?? this.participantsJson,
+      attachmentCount: attachmentCount ?? this.attachmentCount,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (meetingDate.present) {
+      map['meeting_date'] = Variable<DateTime>(meetingDate.value);
+    }
+    if (timeRange.present) {
+      map['time_range'] = Variable<String>(timeRange.value);
+    }
+    if (participantsJson.present) {
+      map['participants_json'] = Variable<String>(participantsJson.value);
+    }
+    if (attachmentCount.present) {
+      map['attachment_count'] = Variable<int>(attachmentCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroMeetingsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('title: $title, ')
+          ..write('meetingDate: $meetingDate, ')
+          ..write('timeRange: $timeRange, ')
+          ..write('participantsJson: $participantsJson, ')
+          ..write('attachmentCount: $attachmentCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SynchroTaskCommentsTable extends SynchroTaskComments
+    with TableInfo<$SynchroTaskCommentsTable, SynchroTaskComment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroTaskCommentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetTypeMeta = const VerificationMeta(
+    'targetType',
+  );
+  @override
+  late final GeneratedColumn<String> targetType = GeneratedColumn<String>(
+    'target_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorNameMeta = const VerificationMeta(
+    'authorName',
+  );
+  @override
+  late final GeneratedColumn<String> authorName = GeneratedColumn<String>(
+    'author_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorEmailMeta = const VerificationMeta(
+    'authorEmail',
+  );
+  @override
+  late final GeneratedColumn<String> authorEmail = GeneratedColumn<String>(
+    'author_email',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _attachmentNameMeta = const VerificationMeta(
+    'attachmentName',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentName = GeneratedColumn<String>(
+    'attachment_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attachmentSizeMeta = const VerificationMeta(
+    'attachmentSize',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentSize = GeneratedColumn<String>(
+    'attachment_size',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _likesCountMeta = const VerificationMeta(
+    'likesCount',
+  );
+  @override
+  late final GeneratedColumn<int> likesCount = GeneratedColumn<int>(
+    'likes_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isLikedMeta = const VerificationMeta(
+    'isLiked',
+  );
+  @override
+  late final GeneratedColumn<bool> isLiked = GeneratedColumn<bool>(
+    'is_liked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_liked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    targetType,
+    targetId,
+    authorName,
+    authorEmail,
+    content,
+    attachmentName,
+    attachmentSize,
+    likesCount,
+    isLiked,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_task_comments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroTaskComment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('target_type')) {
+      context.handle(
+        _targetTypeMeta,
+        targetType.isAcceptableOrUnknown(data['target_type']!, _targetTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetTypeMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('author_name')) {
+      context.handle(
+        _authorNameMeta,
+        authorName.isAcceptableOrUnknown(data['author_name']!, _authorNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorNameMeta);
+    }
+    if (data.containsKey('author_email')) {
+      context.handle(
+        _authorEmailMeta,
+        authorEmail.isAcceptableOrUnknown(
+          data['author_email']!,
+          _authorEmailMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_authorEmailMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('attachment_name')) {
+      context.handle(
+        _attachmentNameMeta,
+        attachmentName.isAcceptableOrUnknown(
+          data['attachment_name']!,
+          _attachmentNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attachment_size')) {
+      context.handle(
+        _attachmentSizeMeta,
+        attachmentSize.isAcceptableOrUnknown(
+          data['attachment_size']!,
+          _attachmentSizeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('likes_count')) {
+      context.handle(
+        _likesCountMeta,
+        likesCount.isAcceptableOrUnknown(data['likes_count']!, _likesCountMeta),
+      );
+    }
+    if (data.containsKey('is_liked')) {
+      context.handle(
+        _isLikedMeta,
+        isLiked.isAcceptableOrUnknown(data['is_liked']!, _isLikedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroTaskComment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroTaskComment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      targetType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_type'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      authorName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_name'],
+      )!,
+      authorEmail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_email'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      attachmentName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_name'],
+      ),
+      attachmentSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_size'],
+      ),
+      likesCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}likes_count'],
+      )!,
+      isLiked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_liked'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroTaskCommentsTable createAlias(String alias) {
+    return $SynchroTaskCommentsTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroTaskComment extends DataClass
+    implements Insertable<SynchroTaskComment> {
+  final String id;
+  final String workspaceId;
+  final String targetType;
+  final String targetId;
+  final String authorName;
+  final String authorEmail;
+  final String content;
+  final String? attachmentName;
+  final String? attachmentSize;
+  final int likesCount;
+  final bool isLiked;
+  final DateTime createdAt;
+  const SynchroTaskComment({
+    required this.id,
+    required this.workspaceId,
+    required this.targetType,
+    required this.targetId,
+    required this.authorName,
+    required this.authorEmail,
+    required this.content,
+    this.attachmentName,
+    this.attachmentSize,
+    required this.likesCount,
+    required this.isLiked,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['target_type'] = Variable<String>(targetType);
+    map['target_id'] = Variable<String>(targetId);
+    map['author_name'] = Variable<String>(authorName);
+    map['author_email'] = Variable<String>(authorEmail);
+    map['content'] = Variable<String>(content);
+    if (!nullToAbsent || attachmentName != null) {
+      map['attachment_name'] = Variable<String>(attachmentName);
+    }
+    if (!nullToAbsent || attachmentSize != null) {
+      map['attachment_size'] = Variable<String>(attachmentSize);
+    }
+    map['likes_count'] = Variable<int>(likesCount);
+    map['is_liked'] = Variable<bool>(isLiked);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SynchroTaskCommentsCompanion toCompanion(bool nullToAbsent) {
+    return SynchroTaskCommentsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      targetType: Value(targetType),
+      targetId: Value(targetId),
+      authorName: Value(authorName),
+      authorEmail: Value(authorEmail),
+      content: Value(content),
+      attachmentName: attachmentName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentName),
+      attachmentSize: attachmentSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentSize),
+      likesCount: Value(likesCount),
+      isLiked: Value(isLiked),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SynchroTaskComment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroTaskComment(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      targetType: serializer.fromJson<String>(json['targetType']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      authorName: serializer.fromJson<String>(json['authorName']),
+      authorEmail: serializer.fromJson<String>(json['authorEmail']),
+      content: serializer.fromJson<String>(json['content']),
+      attachmentName: serializer.fromJson<String?>(json['attachmentName']),
+      attachmentSize: serializer.fromJson<String?>(json['attachmentSize']),
+      likesCount: serializer.fromJson<int>(json['likesCount']),
+      isLiked: serializer.fromJson<bool>(json['isLiked']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'targetType': serializer.toJson<String>(targetType),
+      'targetId': serializer.toJson<String>(targetId),
+      'authorName': serializer.toJson<String>(authorName),
+      'authorEmail': serializer.toJson<String>(authorEmail),
+      'content': serializer.toJson<String>(content),
+      'attachmentName': serializer.toJson<String?>(attachmentName),
+      'attachmentSize': serializer.toJson<String?>(attachmentSize),
+      'likesCount': serializer.toJson<int>(likesCount),
+      'isLiked': serializer.toJson<bool>(isLiked),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SynchroTaskComment copyWith({
+    String? id,
+    String? workspaceId,
+    String? targetType,
+    String? targetId,
+    String? authorName,
+    String? authorEmail,
+    String? content,
+    Value<String?> attachmentName = const Value.absent(),
+    Value<String?> attachmentSize = const Value.absent(),
+    int? likesCount,
+    bool? isLiked,
+    DateTime? createdAt,
+  }) => SynchroTaskComment(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    targetType: targetType ?? this.targetType,
+    targetId: targetId ?? this.targetId,
+    authorName: authorName ?? this.authorName,
+    authorEmail: authorEmail ?? this.authorEmail,
+    content: content ?? this.content,
+    attachmentName: attachmentName.present
+        ? attachmentName.value
+        : this.attachmentName,
+    attachmentSize: attachmentSize.present
+        ? attachmentSize.value
+        : this.attachmentSize,
+    likesCount: likesCount ?? this.likesCount,
+    isLiked: isLiked ?? this.isLiked,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SynchroTaskComment copyWithCompanion(SynchroTaskCommentsCompanion data) {
+    return SynchroTaskComment(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      targetType: data.targetType.present
+          ? data.targetType.value
+          : this.targetType,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      authorName: data.authorName.present
+          ? data.authorName.value
+          : this.authorName,
+      authorEmail: data.authorEmail.present
+          ? data.authorEmail.value
+          : this.authorEmail,
+      content: data.content.present ? data.content.value : this.content,
+      attachmentName: data.attachmentName.present
+          ? data.attachmentName.value
+          : this.attachmentName,
+      attachmentSize: data.attachmentSize.present
+          ? data.attachmentSize.value
+          : this.attachmentSize,
+      likesCount: data.likesCount.present
+          ? data.likesCount.value
+          : this.likesCount,
+      isLiked: data.isLiked.present ? data.isLiked.value : this.isLiked,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroTaskComment(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('authorName: $authorName, ')
+          ..write('authorEmail: $authorEmail, ')
+          ..write('content: $content, ')
+          ..write('attachmentName: $attachmentName, ')
+          ..write('attachmentSize: $attachmentSize, ')
+          ..write('likesCount: $likesCount, ')
+          ..write('isLiked: $isLiked, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    targetType,
+    targetId,
+    authorName,
+    authorEmail,
+    content,
+    attachmentName,
+    attachmentSize,
+    likesCount,
+    isLiked,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroTaskComment &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.targetType == this.targetType &&
+          other.targetId == this.targetId &&
+          other.authorName == this.authorName &&
+          other.authorEmail == this.authorEmail &&
+          other.content == this.content &&
+          other.attachmentName == this.attachmentName &&
+          other.attachmentSize == this.attachmentSize &&
+          other.likesCount == this.likesCount &&
+          other.isLiked == this.isLiked &&
+          other.createdAt == this.createdAt);
+}
+
+class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String> targetType;
+  final Value<String> targetId;
+  final Value<String> authorName;
+  final Value<String> authorEmail;
+  final Value<String> content;
+  final Value<String?> attachmentName;
+  final Value<String?> attachmentSize;
+  final Value<int> likesCount;
+  final Value<bool> isLiked;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SynchroTaskCommentsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.targetType = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.authorName = const Value.absent(),
+    this.authorEmail = const Value.absent(),
+    this.content = const Value.absent(),
+    this.attachmentName = const Value.absent(),
+    this.attachmentSize = const Value.absent(),
+    this.likesCount = const Value.absent(),
+    this.isLiked = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroTaskCommentsCompanion.insert({
+    required String id,
+    required String workspaceId,
+    required String targetType,
+    required String targetId,
+    required String authorName,
+    required String authorEmail,
+    required String content,
+    this.attachmentName = const Value.absent(),
+    this.attachmentSize = const Value.absent(),
+    this.likesCount = const Value.absent(),
+    this.isLiked = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       workspaceId = Value(workspaceId),
+       targetType = Value(targetType),
+       targetId = Value(targetId),
+       authorName = Value(authorName),
+       authorEmail = Value(authorEmail),
+       content = Value(content),
+       createdAt = Value(createdAt);
+  static Insertable<SynchroTaskComment> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? targetType,
+    Expression<String>? targetId,
+    Expression<String>? authorName,
+    Expression<String>? authorEmail,
+    Expression<String>? content,
+    Expression<String>? attachmentName,
+    Expression<String>? attachmentSize,
+    Expression<int>? likesCount,
+    Expression<bool>? isLiked,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (targetType != null) 'target_type': targetType,
+      if (targetId != null) 'target_id': targetId,
+      if (authorName != null) 'author_name': authorName,
+      if (authorEmail != null) 'author_email': authorEmail,
+      if (content != null) 'content': content,
+      if (attachmentName != null) 'attachment_name': attachmentName,
+      if (attachmentSize != null) 'attachment_size': attachmentSize,
+      if (likesCount != null) 'likes_count': likesCount,
+      if (isLiked != null) 'is_liked': isLiked,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroTaskCommentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String>? targetType,
+    Value<String>? targetId,
+    Value<String>? authorName,
+    Value<String>? authorEmail,
+    Value<String>? content,
+    Value<String?>? attachmentName,
+    Value<String?>? attachmentSize,
+    Value<int>? likesCount,
+    Value<bool>? isLiked,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroTaskCommentsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      targetType: targetType ?? this.targetType,
+      targetId: targetId ?? this.targetId,
+      authorName: authorName ?? this.authorName,
+      authorEmail: authorEmail ?? this.authorEmail,
+      content: content ?? this.content,
+      attachmentName: attachmentName ?? this.attachmentName,
+      attachmentSize: attachmentSize ?? this.attachmentSize,
+      likesCount: likesCount ?? this.likesCount,
+      isLiked: isLiked ?? this.isLiked,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (targetType.present) {
+      map['target_type'] = Variable<String>(targetType.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (authorName.present) {
+      map['author_name'] = Variable<String>(authorName.value);
+    }
+    if (authorEmail.present) {
+      map['author_email'] = Variable<String>(authorEmail.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (attachmentName.present) {
+      map['attachment_name'] = Variable<String>(attachmentName.value);
+    }
+    if (attachmentSize.present) {
+      map['attachment_size'] = Variable<String>(attachmentSize.value);
+    }
+    if (likesCount.present) {
+      map['likes_count'] = Variable<int>(likesCount.value);
+    }
+    if (isLiked.present) {
+      map['is_liked'] = Variable<bool>(isLiked.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroTaskCommentsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('authorName: $authorName, ')
+          ..write('authorEmail: $authorEmail, ')
+          ..write('content: $content, ')
+          ..write('attachmentName: $attachmentName, ')
+          ..write('attachmentSize: $attachmentSize, ')
+          ..write('likesCount: $likesCount, ')
+          ..write('isLiked: $isLiked, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SynchroActivityLogsTable extends SynchroActivityLogs
+    with TableInfo<$SynchroActivityLogsTable, SynchroActivityLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroActivityLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actorNameMeta = const VerificationMeta(
+    'actorName',
+  );
+  @override
+  late final GeneratedColumn<String> actorName = GeneratedColumn<String>(
+    'actor_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionTextMeta = const VerificationMeta(
+    'actionText',
+  );
+  @override
+  late final GeneratedColumn<String> actionText = GeneratedColumn<String>(
+    'action_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetTitleMeta = const VerificationMeta(
+    'targetTitle',
+  );
+  @override
+  late final GeneratedColumn<String> targetTitle = GeneratedColumn<String>(
+    'target_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetTypeMeta = const VerificationMeta(
+    'targetType',
+  );
+  @override
+  late final GeneratedColumn<String> targetType = GeneratedColumn<String>(
+    'target_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isMentionMeta = const VerificationMeta(
+    'isMention',
+  );
+  @override
+  late final GeneratedColumn<bool> isMention = GeneratedColumn<bool>(
+    'is_mention',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_mention" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    actorName,
+    actionText,
+    targetTitle,
+    targetType,
+    targetId,
+    isMention,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_activity_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroActivityLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('actor_name')) {
+      context.handle(
+        _actorNameMeta,
+        actorName.isAcceptableOrUnknown(data['actor_name']!, _actorNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actorNameMeta);
+    }
+    if (data.containsKey('action_text')) {
+      context.handle(
+        _actionTextMeta,
+        actionText.isAcceptableOrUnknown(data['action_text']!, _actionTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionTextMeta);
+    }
+    if (data.containsKey('target_title')) {
+      context.handle(
+        _targetTitleMeta,
+        targetTitle.isAcceptableOrUnknown(
+          data['target_title']!,
+          _targetTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetTitleMeta);
+    }
+    if (data.containsKey('target_type')) {
+      context.handle(
+        _targetTypeMeta,
+        targetType.isAcceptableOrUnknown(data['target_type']!, _targetTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetTypeMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('is_mention')) {
+      context.handle(
+        _isMentionMeta,
+        isMention.isAcceptableOrUnknown(data['is_mention']!, _isMentionMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroActivityLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroActivityLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      actorName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_name'],
+      )!,
+      actionText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action_text'],
+      )!,
+      targetTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_title'],
+      )!,
+      targetType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_type'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      isMention: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_mention'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroActivityLogsTable createAlias(String alias) {
+    return $SynchroActivityLogsTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroActivityLog extends DataClass
+    implements Insertable<SynchroActivityLog> {
+  final String id;
+  final String workspaceId;
+  final String actorName;
+  final String actionText;
+  final String targetTitle;
+  final String targetType;
+  final String targetId;
+  final bool isMention;
+  final DateTime createdAt;
+  const SynchroActivityLog({
+    required this.id,
+    required this.workspaceId,
+    required this.actorName,
+    required this.actionText,
+    required this.targetTitle,
+    required this.targetType,
+    required this.targetId,
+    required this.isMention,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['actor_name'] = Variable<String>(actorName);
+    map['action_text'] = Variable<String>(actionText);
+    map['target_title'] = Variable<String>(targetTitle);
+    map['target_type'] = Variable<String>(targetType);
+    map['target_id'] = Variable<String>(targetId);
+    map['is_mention'] = Variable<bool>(isMention);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SynchroActivityLogsCompanion toCompanion(bool nullToAbsent) {
+    return SynchroActivityLogsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      actorName: Value(actorName),
+      actionText: Value(actionText),
+      targetTitle: Value(targetTitle),
+      targetType: Value(targetType),
+      targetId: Value(targetId),
+      isMention: Value(isMention),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SynchroActivityLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroActivityLog(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      actorName: serializer.fromJson<String>(json['actorName']),
+      actionText: serializer.fromJson<String>(json['actionText']),
+      targetTitle: serializer.fromJson<String>(json['targetTitle']),
+      targetType: serializer.fromJson<String>(json['targetType']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      isMention: serializer.fromJson<bool>(json['isMention']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'actorName': serializer.toJson<String>(actorName),
+      'actionText': serializer.toJson<String>(actionText),
+      'targetTitle': serializer.toJson<String>(targetTitle),
+      'targetType': serializer.toJson<String>(targetType),
+      'targetId': serializer.toJson<String>(targetId),
+      'isMention': serializer.toJson<bool>(isMention),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SynchroActivityLog copyWith({
+    String? id,
+    String? workspaceId,
+    String? actorName,
+    String? actionText,
+    String? targetTitle,
+    String? targetType,
+    String? targetId,
+    bool? isMention,
+    DateTime? createdAt,
+  }) => SynchroActivityLog(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    actorName: actorName ?? this.actorName,
+    actionText: actionText ?? this.actionText,
+    targetTitle: targetTitle ?? this.targetTitle,
+    targetType: targetType ?? this.targetType,
+    targetId: targetId ?? this.targetId,
+    isMention: isMention ?? this.isMention,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SynchroActivityLog copyWithCompanion(SynchroActivityLogsCompanion data) {
+    return SynchroActivityLog(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      actorName: data.actorName.present ? data.actorName.value : this.actorName,
+      actionText: data.actionText.present
+          ? data.actionText.value
+          : this.actionText,
+      targetTitle: data.targetTitle.present
+          ? data.targetTitle.value
+          : this.targetTitle,
+      targetType: data.targetType.present
+          ? data.targetType.value
+          : this.targetType,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      isMention: data.isMention.present ? data.isMention.value : this.isMention,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroActivityLog(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('actorName: $actorName, ')
+          ..write('actionText: $actionText, ')
+          ..write('targetTitle: $targetTitle, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('isMention: $isMention, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    actorName,
+    actionText,
+    targetTitle,
+    targetType,
+    targetId,
+    isMention,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroActivityLog &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.actorName == this.actorName &&
+          other.actionText == this.actionText &&
+          other.targetTitle == this.targetTitle &&
+          other.targetType == this.targetType &&
+          other.targetId == this.targetId &&
+          other.isMention == this.isMention &&
+          other.createdAt == this.createdAt);
+}
+
+class SynchroActivityLogsCompanion extends UpdateCompanion<SynchroActivityLog> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String> actorName;
+  final Value<String> actionText;
+  final Value<String> targetTitle;
+  final Value<String> targetType;
+  final Value<String> targetId;
+  final Value<bool> isMention;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SynchroActivityLogsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.actorName = const Value.absent(),
+    this.actionText = const Value.absent(),
+    this.targetTitle = const Value.absent(),
+    this.targetType = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.isMention = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroActivityLogsCompanion.insert({
+    required String id,
+    required String workspaceId,
+    required String actorName,
+    required String actionText,
+    required String targetTitle,
+    required String targetType,
+    required String targetId,
+    this.isMention = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       workspaceId = Value(workspaceId),
+       actorName = Value(actorName),
+       actionText = Value(actionText),
+       targetTitle = Value(targetTitle),
+       targetType = Value(targetType),
+       targetId = Value(targetId),
+       createdAt = Value(createdAt);
+  static Insertable<SynchroActivityLog> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? actorName,
+    Expression<String>? actionText,
+    Expression<String>? targetTitle,
+    Expression<String>? targetType,
+    Expression<String>? targetId,
+    Expression<bool>? isMention,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (actorName != null) 'actor_name': actorName,
+      if (actionText != null) 'action_text': actionText,
+      if (targetTitle != null) 'target_title': targetTitle,
+      if (targetType != null) 'target_type': targetType,
+      if (targetId != null) 'target_id': targetId,
+      if (isMention != null) 'is_mention': isMention,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroActivityLogsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String>? actorName,
+    Value<String>? actionText,
+    Value<String>? targetTitle,
+    Value<String>? targetType,
+    Value<String>? targetId,
+    Value<bool>? isMention,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroActivityLogsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      actorName: actorName ?? this.actorName,
+      actionText: actionText ?? this.actionText,
+      targetTitle: targetTitle ?? this.targetTitle,
+      targetType: targetType ?? this.targetType,
+      targetId: targetId ?? this.targetId,
+      isMention: isMention ?? this.isMention,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (actorName.present) {
+      map['actor_name'] = Variable<String>(actorName.value);
+    }
+    if (actionText.present) {
+      map['action_text'] = Variable<String>(actionText.value);
+    }
+    if (targetTitle.present) {
+      map['target_title'] = Variable<String>(targetTitle.value);
+    }
+    if (targetType.present) {
+      map['target_type'] = Variable<String>(targetType.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (isMention.present) {
+      map['is_mention'] = Variable<bool>(isMention.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroActivityLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('actorName: $actorName, ')
+          ..write('actionText: $actionText, ')
+          ..write('targetTitle: $targetTitle, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('isMention: $isMention, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4118,6 +7623,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DatabasesTable databases = $DatabasesTable(this);
   late final $DatabaseFieldsTable databaseFields = $DatabaseFieldsTable(this);
   late final $DatabaseRowsTable databaseRows = $DatabaseRowsTable(this);
+  late final $SynchroProjectsTable synchroProjects = $SynchroProjectsTable(
+    this,
+  );
+  late final $SynchroTasksTable synchroTasks = $SynchroTasksTable(this);
+  late final $SynchroMeetingsTable synchroMeetings = $SynchroMeetingsTable(
+    this,
+  );
+  late final $SynchroTaskCommentsTable synchroTaskComments =
+      $SynchroTaskCommentsTable(this);
+  late final $SynchroActivityLogsTable synchroActivityLogs =
+      $SynchroActivityLogsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4131,6 +7647,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     databases,
     databaseFields,
     databaseRows,
+    synchroProjects,
+    synchroTasks,
+    synchroMeetings,
+    synchroTaskComments,
+    synchroActivityLogs,
   ];
 }
 
@@ -6274,6 +9795,1774 @@ typedef $$DatabaseRowsTableProcessedTableManager =
       DatabaseRow,
       PrefetchHooks Function()
     >;
+typedef $$SynchroProjectsTableCreateCompanionBuilder =
+    SynchroProjectsCompanion Function({
+      required String id,
+      required String workspaceId,
+      required String title,
+      Value<String> description,
+      Value<String> status,
+      Value<String> priority,
+      Value<int> progress,
+      Value<String> tagsJson,
+      Value<String> assigneesJson,
+      required DateTime dueDate,
+      Value<bool> isFavorite,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroProjectsTableUpdateCompanionBuilder =
+    SynchroProjectsCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String> title,
+      Value<String> description,
+      Value<String> status,
+      Value<String> priority,
+      Value<int> progress,
+      Value<String> tagsJson,
+      Value<String> assigneesJson,
+      Value<DateTime> dueDate,
+      Value<bool> isFavorite,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroProjectsTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroProjectsTable> {
+  $$SynchroProjectsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroProjectsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroProjectsTable> {
+  $$SynchroProjectsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroProjectsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroProjectsTable> {
+  $$SynchroProjectsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get priority =>
+      $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumn<int> get progress =>
+      $composableBuilder(column: $table.progress, builder: (column) => column);
+
+  GeneratedColumn<String> get tagsJson =>
+      $composableBuilder(column: $table.tagsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SynchroProjectsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroProjectsTable,
+          SynchroProject,
+          $$SynchroProjectsTableFilterComposer,
+          $$SynchroProjectsTableOrderingComposer,
+          $$SynchroProjectsTableAnnotationComposer,
+          $$SynchroProjectsTableCreateCompanionBuilder,
+          $$SynchroProjectsTableUpdateCompanionBuilder,
+          (
+            SynchroProject,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroProjectsTable,
+              SynchroProject
+            >,
+          ),
+          SynchroProject,
+          PrefetchHooks Function()
+        > {
+  $$SynchroProjectsTableTableManager(
+    _$AppDatabase db,
+    $SynchroProjectsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroProjectsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroProjectsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SynchroProjectsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> priority = const Value.absent(),
+                Value<int> progress = const Value.absent(),
+                Value<String> tagsJson = const Value.absent(),
+                Value<String> assigneesJson = const Value.absent(),
+                Value<DateTime> dueDate = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroProjectsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                title: title,
+                description: description,
+                status: status,
+                priority: priority,
+                progress: progress,
+                tagsJson: tagsJson,
+                assigneesJson: assigneesJson,
+                dueDate: dueDate,
+                isFavorite: isFavorite,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String workspaceId,
+                required String title,
+                Value<String> description = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> priority = const Value.absent(),
+                Value<int> progress = const Value.absent(),
+                Value<String> tagsJson = const Value.absent(),
+                Value<String> assigneesJson = const Value.absent(),
+                required DateTime dueDate,
+                Value<bool> isFavorite = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroProjectsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                title: title,
+                description: description,
+                status: status,
+                priority: priority,
+                progress: progress,
+                tagsJson: tagsJson,
+                assigneesJson: assigneesJson,
+                dueDate: dueDate,
+                isFavorite: isFavorite,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroProjectsTable, SynchroProject>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroProjectsTable,
+                    SynchroProject
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroProjectsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroProjectsTable,
+      SynchroProject,
+      $$SynchroProjectsTableFilterComposer,
+      $$SynchroProjectsTableOrderingComposer,
+      $$SynchroProjectsTableAnnotationComposer,
+      $$SynchroProjectsTableCreateCompanionBuilder,
+      $$SynchroProjectsTableUpdateCompanionBuilder,
+      (
+        SynchroProject,
+        BaseReferences<_$AppDatabase, $SynchroProjectsTable, SynchroProject>,
+      ),
+      SynchroProject,
+      PrefetchHooks Function()
+    >;
+typedef $$SynchroTasksTableCreateCompanionBuilder =
+    SynchroTasksCompanion Function({
+      required String id,
+      required String workspaceId,
+      Value<String?> projectId,
+      required String title,
+      Value<String> description,
+      Value<String> status,
+      Value<String> priority,
+      Value<int> progress,
+      Value<String> tagsJson,
+      Value<String> assigneesJson,
+      required DateTime dueDate,
+      Value<String?> timeSlot,
+      Value<String?> attachmentName,
+      Value<String?> attachmentSize,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroTasksTableUpdateCompanionBuilder =
+    SynchroTasksCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String?> projectId,
+      Value<String> title,
+      Value<String> description,
+      Value<String> status,
+      Value<String> priority,
+      Value<int> progress,
+      Value<String> tagsJson,
+      Value<String> assigneesJson,
+      Value<DateTime> dueDate,
+      Value<String?> timeSlot,
+      Value<String?> attachmentName,
+      Value<String?> attachmentSize,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroTasksTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroTasksTable> {
+  $$SynchroTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeSlot => $composableBuilder(
+    column: $table.timeSlot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroTasksTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroTasksTable> {
+  $$SynchroTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeSlot => $composableBuilder(
+    column: $table.timeSlot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroTasksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroTasksTable> {
+  $$SynchroTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get priority =>
+      $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumn<int> get progress =>
+      $composableBuilder(column: $table.progress, builder: (column) => column);
+
+  GeneratedColumn<String> get tagsJson =>
+      $composableBuilder(column: $table.tagsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get assigneesJson => $composableBuilder(
+    column: $table.assigneesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<String> get timeSlot =>
+      $composableBuilder(column: $table.timeSlot, builder: (column) => column);
+
+  GeneratedColumn<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SynchroTasksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroTasksTable,
+          SynchroTask,
+          $$SynchroTasksTableFilterComposer,
+          $$SynchroTasksTableOrderingComposer,
+          $$SynchroTasksTableAnnotationComposer,
+          $$SynchroTasksTableCreateCompanionBuilder,
+          $$SynchroTasksTableUpdateCompanionBuilder,
+          (
+            SynchroTask,
+            BaseReferences<_$AppDatabase, $SynchroTasksTable, SynchroTask>,
+          ),
+          SynchroTask,
+          PrefetchHooks Function()
+        > {
+  $$SynchroTasksTableTableManager(_$AppDatabase db, $SynchroTasksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SynchroTasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String?> projectId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> priority = const Value.absent(),
+                Value<int> progress = const Value.absent(),
+                Value<String> tagsJson = const Value.absent(),
+                Value<String> assigneesJson = const Value.absent(),
+                Value<DateTime> dueDate = const Value.absent(),
+                Value<String?> timeSlot = const Value.absent(),
+                Value<String?> attachmentName = const Value.absent(),
+                Value<String?> attachmentSize = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroTasksCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                projectId: projectId,
+                title: title,
+                description: description,
+                status: status,
+                priority: priority,
+                progress: progress,
+                tagsJson: tagsJson,
+                assigneesJson: assigneesJson,
+                dueDate: dueDate,
+                timeSlot: timeSlot,
+                attachmentName: attachmentName,
+                attachmentSize: attachmentSize,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String workspaceId,
+                Value<String?> projectId = const Value.absent(),
+                required String title,
+                Value<String> description = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> priority = const Value.absent(),
+                Value<int> progress = const Value.absent(),
+                Value<String> tagsJson = const Value.absent(),
+                Value<String> assigneesJson = const Value.absent(),
+                required DateTime dueDate,
+                Value<String?> timeSlot = const Value.absent(),
+                Value<String?> attachmentName = const Value.absent(),
+                Value<String?> attachmentSize = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroTasksCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                projectId: projectId,
+                title: title,
+                description: description,
+                status: status,
+                priority: priority,
+                progress: progress,
+                tagsJson: tagsJson,
+                assigneesJson: assigneesJson,
+                dueDate: dueDate,
+                timeSlot: timeSlot,
+                attachmentName: attachmentName,
+                attachmentSize: attachmentSize,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroTasksTable, SynchroTask>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroTasksTable,
+                    SynchroTask
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroTasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroTasksTable,
+      SynchroTask,
+      $$SynchroTasksTableFilterComposer,
+      $$SynchroTasksTableOrderingComposer,
+      $$SynchroTasksTableAnnotationComposer,
+      $$SynchroTasksTableCreateCompanionBuilder,
+      $$SynchroTasksTableUpdateCompanionBuilder,
+      (
+        SynchroTask,
+        BaseReferences<_$AppDatabase, $SynchroTasksTable, SynchroTask>,
+      ),
+      SynchroTask,
+      PrefetchHooks Function()
+    >;
+typedef $$SynchroMeetingsTableCreateCompanionBuilder =
+    SynchroMeetingsCompanion Function({
+      required String id,
+      required String workspaceId,
+      required String title,
+      required DateTime meetingDate,
+      required String timeRange,
+      Value<String> participantsJson,
+      Value<int> attachmentCount,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroMeetingsTableUpdateCompanionBuilder =
+    SynchroMeetingsCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String> title,
+      Value<DateTime> meetingDate,
+      Value<String> timeRange,
+      Value<String> participantsJson,
+      Value<int> attachmentCount,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroMeetingsTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroMeetingsTable> {
+  $$SynchroMeetingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get meetingDate => $composableBuilder(
+    column: $table.meetingDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeRange => $composableBuilder(
+    column: $table.timeRange,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get participantsJson => $composableBuilder(
+    column: $table.participantsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attachmentCount => $composableBuilder(
+    column: $table.attachmentCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroMeetingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroMeetingsTable> {
+  $$SynchroMeetingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get meetingDate => $composableBuilder(
+    column: $table.meetingDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeRange => $composableBuilder(
+    column: $table.timeRange,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get participantsJson => $composableBuilder(
+    column: $table.participantsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attachmentCount => $composableBuilder(
+    column: $table.attachmentCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroMeetingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroMeetingsTable> {
+  $$SynchroMeetingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get meetingDate => $composableBuilder(
+    column: $table.meetingDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timeRange =>
+      $composableBuilder(column: $table.timeRange, builder: (column) => column);
+
+  GeneratedColumn<String> get participantsJson => $composableBuilder(
+    column: $table.participantsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attachmentCount => $composableBuilder(
+    column: $table.attachmentCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SynchroMeetingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroMeetingsTable,
+          SynchroMeeting,
+          $$SynchroMeetingsTableFilterComposer,
+          $$SynchroMeetingsTableOrderingComposer,
+          $$SynchroMeetingsTableAnnotationComposer,
+          $$SynchroMeetingsTableCreateCompanionBuilder,
+          $$SynchroMeetingsTableUpdateCompanionBuilder,
+          (
+            SynchroMeeting,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroMeetingsTable,
+              SynchroMeeting
+            >,
+          ),
+          SynchroMeeting,
+          PrefetchHooks Function()
+        > {
+  $$SynchroMeetingsTableTableManager(
+    _$AppDatabase db,
+    $SynchroMeetingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroMeetingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroMeetingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SynchroMeetingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<DateTime> meetingDate = const Value.absent(),
+                Value<String> timeRange = const Value.absent(),
+                Value<String> participantsJson = const Value.absent(),
+                Value<int> attachmentCount = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroMeetingsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                title: title,
+                meetingDate: meetingDate,
+                timeRange: timeRange,
+                participantsJson: participantsJson,
+                attachmentCount: attachmentCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String workspaceId,
+                required String title,
+                required DateTime meetingDate,
+                required String timeRange,
+                Value<String> participantsJson = const Value.absent(),
+                Value<int> attachmentCount = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroMeetingsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                title: title,
+                meetingDate: meetingDate,
+                timeRange: timeRange,
+                participantsJson: participantsJson,
+                attachmentCount: attachmentCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroMeetingsTable, SynchroMeeting>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroMeetingsTable,
+                    SynchroMeeting
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroMeetingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroMeetingsTable,
+      SynchroMeeting,
+      $$SynchroMeetingsTableFilterComposer,
+      $$SynchroMeetingsTableOrderingComposer,
+      $$SynchroMeetingsTableAnnotationComposer,
+      $$SynchroMeetingsTableCreateCompanionBuilder,
+      $$SynchroMeetingsTableUpdateCompanionBuilder,
+      (
+        SynchroMeeting,
+        BaseReferences<_$AppDatabase, $SynchroMeetingsTable, SynchroMeeting>,
+      ),
+      SynchroMeeting,
+      PrefetchHooks Function()
+    >;
+typedef $$SynchroTaskCommentsTableCreateCompanionBuilder =
+    SynchroTaskCommentsCompanion Function({
+      required String id,
+      required String workspaceId,
+      required String targetType,
+      required String targetId,
+      required String authorName,
+      required String authorEmail,
+      required String content,
+      Value<String?> attachmentName,
+      Value<String?> attachmentSize,
+      Value<int> likesCount,
+      Value<bool> isLiked,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroTaskCommentsTableUpdateCompanionBuilder =
+    SynchroTaskCommentsCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String> targetType,
+      Value<String> targetId,
+      Value<String> authorName,
+      Value<String> authorEmail,
+      Value<String> content,
+      Value<String?> attachmentName,
+      Value<String?> attachmentSize,
+      Value<int> likesCount,
+      Value<bool> isLiked,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroTaskCommentsTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroTaskCommentsTable> {
+  $$SynchroTaskCommentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get likesCount => $composableBuilder(
+    column: $table.likesCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isLiked => $composableBuilder(
+    column: $table.isLiked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroTaskCommentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroTaskCommentsTable> {
+  $$SynchroTaskCommentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get likesCount => $composableBuilder(
+    column: $table.likesCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isLiked => $composableBuilder(
+    column: $table.isLiked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroTaskCommentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroTaskCommentsTable> {
+  $$SynchroTaskCommentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get authorEmail => $composableBuilder(
+    column: $table.authorEmail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get attachmentName => $composableBuilder(
+    column: $table.attachmentName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get attachmentSize => $composableBuilder(
+    column: $table.attachmentSize,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get likesCount => $composableBuilder(
+    column: $table.likesCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isLiked =>
+      $composableBuilder(column: $table.isLiked, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SynchroTaskCommentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroTaskCommentsTable,
+          SynchroTaskComment,
+          $$SynchroTaskCommentsTableFilterComposer,
+          $$SynchroTaskCommentsTableOrderingComposer,
+          $$SynchroTaskCommentsTableAnnotationComposer,
+          $$SynchroTaskCommentsTableCreateCompanionBuilder,
+          $$SynchroTaskCommentsTableUpdateCompanionBuilder,
+          (
+            SynchroTaskComment,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroTaskCommentsTable,
+              SynchroTaskComment
+            >,
+          ),
+          SynchroTaskComment,
+          PrefetchHooks Function()
+        > {
+  $$SynchroTaskCommentsTableTableManager(
+    _$AppDatabase db,
+    $SynchroTaskCommentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroTaskCommentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroTaskCommentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SynchroTaskCommentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> targetType = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> authorName = const Value.absent(),
+                Value<String> authorEmail = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String?> attachmentName = const Value.absent(),
+                Value<String?> attachmentSize = const Value.absent(),
+                Value<int> likesCount = const Value.absent(),
+                Value<bool> isLiked = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroTaskCommentsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                targetType: targetType,
+                targetId: targetId,
+                authorName: authorName,
+                authorEmail: authorEmail,
+                content: content,
+                attachmentName: attachmentName,
+                attachmentSize: attachmentSize,
+                likesCount: likesCount,
+                isLiked: isLiked,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String workspaceId,
+                required String targetType,
+                required String targetId,
+                required String authorName,
+                required String authorEmail,
+                required String content,
+                Value<String?> attachmentName = const Value.absent(),
+                Value<String?> attachmentSize = const Value.absent(),
+                Value<int> likesCount = const Value.absent(),
+                Value<bool> isLiked = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroTaskCommentsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                targetType: targetType,
+                targetId: targetId,
+                authorName: authorName,
+                authorEmail: authorEmail,
+                content: content,
+                attachmentName: attachmentName,
+                attachmentSize: attachmentSize,
+                likesCount: likesCount,
+                isLiked: isLiked,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroTaskCommentsTable, SynchroTaskComment>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroTaskCommentsTable,
+                    SynchroTaskComment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroTaskCommentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroTaskCommentsTable,
+      SynchroTaskComment,
+      $$SynchroTaskCommentsTableFilterComposer,
+      $$SynchroTaskCommentsTableOrderingComposer,
+      $$SynchroTaskCommentsTableAnnotationComposer,
+      $$SynchroTaskCommentsTableCreateCompanionBuilder,
+      $$SynchroTaskCommentsTableUpdateCompanionBuilder,
+      (
+        SynchroTaskComment,
+        BaseReferences<
+          _$AppDatabase,
+          $SynchroTaskCommentsTable,
+          SynchroTaskComment
+        >,
+      ),
+      SynchroTaskComment,
+      PrefetchHooks Function()
+    >;
+typedef $$SynchroActivityLogsTableCreateCompanionBuilder =
+    SynchroActivityLogsCompanion Function({
+      required String id,
+      required String workspaceId,
+      required String actorName,
+      required String actionText,
+      required String targetTitle,
+      required String targetType,
+      required String targetId,
+      Value<bool> isMention,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroActivityLogsTableUpdateCompanionBuilder =
+    SynchroActivityLogsCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String> actorName,
+      Value<String> actionText,
+      Value<String> targetTitle,
+      Value<String> targetType,
+      Value<String> targetId,
+      Value<bool> isMention,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroActivityLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroActivityLogsTable> {
+  $$SynchroActivityLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorName => $composableBuilder(
+    column: $table.actorName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actionText => $composableBuilder(
+    column: $table.actionText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetTitle => $composableBuilder(
+    column: $table.targetTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isMention => $composableBuilder(
+    column: $table.isMention,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroActivityLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroActivityLogsTable> {
+  $$SynchroActivityLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorName => $composableBuilder(
+    column: $table.actorName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actionText => $composableBuilder(
+    column: $table.actionText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetTitle => $composableBuilder(
+    column: $table.targetTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isMention => $composableBuilder(
+    column: $table.isMention,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroActivityLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroActivityLogsTable> {
+  $$SynchroActivityLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get actorName =>
+      $composableBuilder(column: $table.actorName, builder: (column) => column);
+
+  GeneratedColumn<String> get actionText => $composableBuilder(
+    column: $table.actionText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetTitle => $composableBuilder(
+    column: $table.targetTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isMention =>
+      $composableBuilder(column: $table.isMention, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SynchroActivityLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroActivityLogsTable,
+          SynchroActivityLog,
+          $$SynchroActivityLogsTableFilterComposer,
+          $$SynchroActivityLogsTableOrderingComposer,
+          $$SynchroActivityLogsTableAnnotationComposer,
+          $$SynchroActivityLogsTableCreateCompanionBuilder,
+          $$SynchroActivityLogsTableUpdateCompanionBuilder,
+          (
+            SynchroActivityLog,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroActivityLogsTable,
+              SynchroActivityLog
+            >,
+          ),
+          SynchroActivityLog,
+          PrefetchHooks Function()
+        > {
+  $$SynchroActivityLogsTableTableManager(
+    _$AppDatabase db,
+    $SynchroActivityLogsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroActivityLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroActivityLogsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SynchroActivityLogsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> actorName = const Value.absent(),
+                Value<String> actionText = const Value.absent(),
+                Value<String> targetTitle = const Value.absent(),
+                Value<String> targetType = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<bool> isMention = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroActivityLogsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                actorName: actorName,
+                actionText: actionText,
+                targetTitle: targetTitle,
+                targetType: targetType,
+                targetId: targetId,
+                isMention: isMention,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String workspaceId,
+                required String actorName,
+                required String actionText,
+                required String targetTitle,
+                required String targetType,
+                required String targetId,
+                Value<bool> isMention = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroActivityLogsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                actorName: actorName,
+                actionText: actionText,
+                targetTitle: targetTitle,
+                targetType: targetType,
+                targetId: targetId,
+                isMention: isMention,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroActivityLogsTable, SynchroActivityLog>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroActivityLogsTable,
+                    SynchroActivityLog
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroActivityLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroActivityLogsTable,
+      SynchroActivityLog,
+      $$SynchroActivityLogsTableFilterComposer,
+      $$SynchroActivityLogsTableOrderingComposer,
+      $$SynchroActivityLogsTableAnnotationComposer,
+      $$SynchroActivityLogsTableCreateCompanionBuilder,
+      $$SynchroActivityLogsTableUpdateCompanionBuilder,
+      (
+        SynchroActivityLog,
+        BaseReferences<
+          _$AppDatabase,
+          $SynchroActivityLogsTable,
+          SynchroActivityLog
+        >,
+      ),
+      SynchroActivityLog,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6294,4 +11583,14 @@ class $AppDatabaseManager {
       $$DatabaseFieldsTableTableManager(_db, _db.databaseFields);
   $$DatabaseRowsTableTableManager get databaseRows =>
       $$DatabaseRowsTableTableManager(_db, _db.databaseRows);
+  $$SynchroProjectsTableTableManager get synchroProjects =>
+      $$SynchroProjectsTableTableManager(_db, _db.synchroProjects);
+  $$SynchroTasksTableTableManager get synchroTasks =>
+      $$SynchroTasksTableTableManager(_db, _db.synchroTasks);
+  $$SynchroMeetingsTableTableManager get synchroMeetings =>
+      $$SynchroMeetingsTableTableManager(_db, _db.synchroMeetings);
+  $$SynchroTaskCommentsTableTableManager get synchroTaskComments =>
+      $$SynchroTaskCommentsTableTableManager(_db, _db.synchroTaskComments);
+  $$SynchroActivityLogsTableTableManager get synchroActivityLogs =>
+      $$SynchroActivityLogsTableTableManager(_db, _db.synchroActivityLogs);
 }

@@ -125,6 +125,99 @@ class PageVersions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Proyek Synchro di workspace (progress, prioritas, status, assignee, tags, deadline).
+class SynchroProjects extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get title => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant('in_progress'))();
+  TextColumn get priority => text().withDefault(const Constant('medium'))();
+  IntColumn get progress => integer().withDefault(const Constant(0))();
+  TextColumn get tagsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get assigneesJson => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get dueDate => dateTime()();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tugas Synchro yang berdiri sendiri (tanpa AppFlowy) dengan jadwal waktu & lampiran.
+class SynchroTasks extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get projectId => text().nullable()();
+  TextColumn get title => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant('todo'))();
+  TextColumn get priority => text().withDefault(const Constant('medium'))();
+  IntColumn get progress => integer().withDefault(const Constant(0))();
+  TextColumn get tagsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get assigneesJson => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get dueDate => dateTime()();
+  TextColumn get timeSlot => text().nullable()();
+  TextColumn get attachmentName => text().nullable()();
+  TextColumn get attachmentSize => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Jadwal rapat / agenda mendatang di Synchro Dashboard & Activity Map.
+class SynchroMeetings extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get title => text()();
+  DateTimeColumn get meetingDate => dateTime()();
+  TextColumn get timeRange => text()();
+  TextColumn get participantsJson => text().withDefault(const Constant('[]'))();
+  IntColumn get attachmentCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Komentar diskusi Synchro dengan dukungan @mention, like, reply, dan file lampiran.
+class SynchroTaskComments extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get targetType => text()(); // 'project' | 'task' | 'page'
+  TextColumn get targetId => text()();
+  TextColumn get authorName => text()();
+  TextColumn get authorEmail => text()();
+  TextColumn get content => text()();
+  TextColumn get attachmentName => text().nullable()();
+  TextColumn get attachmentSize => text().nullable()();
+  IntColumn get likesCount => integer().withDefault(const Constant(0))();
+  BoolColumn get isLiked => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Feed aktivitas & notifikasi @mention di workspace Synchro.
+class SynchroActivityLogs extends Table {
+  TextColumn get id => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get actorName => text()();
+  TextColumn get actionText => text()();
+  TextColumn get targetTitle => text()();
+  TextColumn get targetType => text()(); // 'project' | 'task' | 'meeting'
+  TextColumn get targetId => text()();
+  BoolColumn get isMention => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Workspaces,
@@ -135,13 +228,18 @@ class PageVersions extends Table {
     Databases,
     DatabaseFields,
     DatabaseRows,
+    SynchroProjects,
+    SynchroTasks,
+    SynchroMeetings,
+    SynchroTaskComments,
+    SynchroActivityLogs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -162,6 +260,13 @@ class AppDatabase extends _$AppDatabase {
           if (from < 5) {
             await m.addColumn(pages, pages.isPublic);
             await m.addColumn(pages, pages.shareToken);
+          }
+          if (from < 6) {
+            await m.createTable(synchroProjects);
+            await m.createTable(synchroTasks);
+            await m.createTable(synchroMeetings);
+            await m.createTable(synchroTaskComments);
+            await m.createTable(synchroActivityLogs);
           }
         },
       );

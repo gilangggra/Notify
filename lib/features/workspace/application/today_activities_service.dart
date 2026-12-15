@@ -16,6 +16,8 @@ class TodayActivityItem {
     required this.isDone,
     this.pageId,
     this.databaseId,
+    this.synchroTaskId,
+    this.synchroMeetingId,
   });
 
   final String title;
@@ -23,6 +25,8 @@ class TodayActivityItem {
   final bool isDone;
   final String? pageId;
   final String? databaseId;
+  final String? synchroTaskId;
+  final String? synchroMeetingId;
 }
 
 /// Ringkasan daftar kegiatan pada hari ini untuk Hero Card di Home Dashboard.
@@ -201,6 +205,40 @@ Future<TodayActivitiesSummary> buildTodayActivitiesSummary({
     items.addAll(extractChecklistItemsFromPage(page));
   }
 
+  final tasks = await (db.select(db.synchroTasks)
+        ..where((t) => t.workspaceId.equals(workspaceId)))
+      .get();
+  for (final task in tasks) {
+    final d = task.dueDate.toLocal();
+    if (d.year == today.year && d.month == today.month && d.day == today.day) {
+      items.add(
+        TodayActivityItem(
+          title: task.title,
+          sourceLabel: task.timeSlot ?? 'Task Synchro',
+          isDone: task.status == 'done',
+          synchroTaskId: task.id,
+        ),
+      );
+    }
+  }
+
+  final meetings = await (db.select(db.synchroMeetings)
+        ..where((t) => t.workspaceId.equals(workspaceId)))
+      .get();
+  for (final meeting in meetings) {
+    final d = meeting.meetingDate.toLocal();
+    if (d.year == today.year && d.month == today.month && d.day == today.day) {
+      items.add(
+        TodayActivityItem(
+          title: meeting.title,
+          sourceLabel: 'Meeting • ${meeting.timeRange}',
+          isDone: false,
+          synchroMeetingId: meeting.id,
+        ),
+      );
+    }
+  }
+
   // Tampilkan kegiatan yang belum selesai lebih dulu.
   items.sort((a, b) {
     if (a.isDone == b.isDone) return 0;
@@ -217,8 +255,10 @@ final todayActivitiesProvider = FutureProvider<TodayActivitiesSummary>((ref) asy
   final workspace = await ref.watch(activeWorkspaceProvider.future);
   final pages = ref.watch(activePagesProvider).value ?? const <PageNode>[];
   final db = ref.watch(appDatabaseProvider);
-  // Dengarkan perubahan rows/fields agar Hero Card reaktif terhadap perubahan database.
+  // Dengarkan perubahan rows, tugas & meeting Synchro agar Hero/Summary reaktif.
   ref.watch(_databaseRowsTickProvider);
+  ref.watch(_synchroTasksTickProvider);
+  ref.watch(_synchroMeetingsTickProvider);
   return buildTodayActivitiesSummary(
     db: db,
     workspaceId: workspace.id,
@@ -232,5 +272,21 @@ final _databaseRowsTickProvider = StreamProvider<String>((ref) {
         (rows) => rows
             .map((r) => '${r.id}:${r.updatedAt.microsecondsSinceEpoch}')
             .join('|'),
+      );
+});
+
+final _synchroTasksTickProvider = StreamProvider<String>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.synchroTasks).watch().map(
+        (rows) => rows
+            .map((r) => '${r.id}:${r.status}:${r.updatedAt.microsecondsSinceEpoch}')
+            .join('|'),
+      );
+});
+
+final _synchroMeetingsTickProvider = StreamProvider<String>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.synchroMeetings).watch().map(
+        (rows) => rows.map((r) => r.id).join('|'),
       );
 });
