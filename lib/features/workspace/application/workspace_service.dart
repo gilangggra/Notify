@@ -14,12 +14,14 @@ class WorkspaceService {
     String? parentId,
     String title = 'Untitled',
     String? icon,
+    String contentJson = '{}',
   }) {
     return _repository.createPage(
       workspaceId: workspaceId,
       parentId: parentId,
       title: title,
       icon: icon,
+      contentJson: contentJson,
     );
   }
 

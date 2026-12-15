@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/core/widgets/portability_sheet.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
@@ -239,6 +240,28 @@ class WorkspaceHomeScreen extends ConsumerWidget {
               onPressed: () => _showRenameDialog(context, ref, selectedPage),
               icon: const Icon(Icons.edit_outlined),
             ),
+          if (selectedDatabase != null || selectedPage != null || role.canEdit)
+            IconButton(
+              tooltip: 'Import / Export',
+              onPressed: () {
+                if (selectedDatabase != null) {
+                  showDatabasePortabilitySheet(
+                    context: context,
+                    ref: ref,
+                    database: selectedDatabase,
+                    canEdit: role.canEdit,
+                  );
+                } else {
+                  showPagePortabilitySheet(
+                    context: context,
+                    ref: ref,
+                    page: selectedPage,
+                    canEdit: role.canEdit,
+                  );
+                }
+              },
+              icon: const Icon(Icons.import_export),
+            ),
           if (SupabaseConfig.isConfigured)
             IconButton(
               tooltip: 'Sinkronkan',
@@ -258,6 +281,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
       drawer: WorkspaceDrawer(
         onRenamePage: (page) => _showRenameDialog(context, ref, page),
         onOpenTrash: () => _showTrashSheet(context, ref),
+        onOpenImport: () => showWorkspaceImportSheet(context: context, ref: ref),
       ),
       body: SafeArea(
         child: selectedDatabase != null

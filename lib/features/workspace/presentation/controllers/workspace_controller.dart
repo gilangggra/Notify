@@ -54,6 +54,7 @@ class WorkspaceController extends AsyncNotifier<void> {
   Future<PageNode?> createPage({
     String? parentId,
     String title = 'Untitled',
+    String contentJson = '{}',
   }) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
@@ -62,12 +63,14 @@ class WorkspaceController extends AsyncNotifier<void> {
             workspaceId: workspace.id,
             parentId: parentId,
             title: title,
+            contentJson: contentJson,
           );
     });
     if (!ref.mounted) return null;
     state = result.whenData((_) {});
     final created = result.value;
     if (created != null) {
+      ref.read(selectedDatabaseIdProvider.notifier).select(null);
       ref.read(selectedPageIdProvider.notifier).select(created.id);
     }
     return created;

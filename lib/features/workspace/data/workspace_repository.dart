@@ -355,6 +355,7 @@ class WorkspaceRepository {
     String? parentId,
     String title = 'Untitled',
     String? icon,
+    String contentJson = '{}',
   }) async {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -367,6 +368,7 @@ class WorkspaceRepository {
             parentId: Value(parentId),
             title: Value(cleanTitle),
             icon: Value(icon),
+            contentJson: Value(contentJson),
             createdAt: now,
             updatedAt: now,
           ),
@@ -379,6 +381,7 @@ class WorkspaceRepository {
       parentId: parentId,
       title: cleanTitle,
       icon: icon,
+      contentJson: contentJson,
       createdAt: now,
       updatedAt: now,
     );

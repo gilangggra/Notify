@@ -20,10 +20,12 @@ class WorkspaceDrawer extends ConsumerWidget {
     super.key,
     required this.onRenamePage,
     required this.onOpenTrash,
+    this.onOpenImport,
   });
 
   final ValueChanged<PageNode> onRenamePage;
   final VoidCallback onOpenTrash;
+  final VoidCallback? onOpenImport;
 
   Future<void> _showCreateWorkspaceDialog(
     BuildContext context,
@@ -387,6 +389,15 @@ class WorkspaceDrawer extends ConsumerWidget {
               error: (_, _) => const SizedBox.shrink(),
             ),
             const Divider(height: 1),
+            if (role.canEdit && onOpenImport != null)
+              ListTile(
+                leading: const Icon(Icons.upload_file_outlined),
+                title: const Text('Import (.md / .csv)'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenImport!();
+                },
+              ),
             if (role.canEdit)
               ListTile(
                 leading: const Icon(Icons.delete_outline),

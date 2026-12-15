@@ -15,12 +15,14 @@ class DatabaseService {
     String? pageId,
     String title = 'Untitled Database',
     String? icon,
+    bool createDefaultFields = true,
   }) {
     return _repository.createDatabase(
       workspaceId: workspaceId,
       pageId: pageId,
       title: title,
       icon: icon,
+      createDefaultFields: createDefaultFields,
     );
   }
 
