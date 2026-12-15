@@ -1,0 +1,146 @@
+// Supabase Edge Function: ai-assistant (Gemini API Proxy untuk Notify)
+// Deploy:
+//   supabase secrets set GEMINI_API_KEY=your_key_here
+//   supabase functions deploy ai-assistant
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type',
+};
+
+type AiAction =
+  | 'summarize'
+  | 'rewrite'
+  | 'continue_writing'
+  | 'checklist'
+  | 'translate'
+  | 'custom';
+
+function buildPrompt(params: {
+  action: AiAction;
+  contextText: string;
+  customPrompt?: string;
+  targetLanguage?: string;
+}): string {
+  const { action, contextText, customPrompt, targetLanguage } = params;
+  const body = contextText.trim();
+
+  switch (action) {
+    case 'summarize':
+      return `Ringkas catatan berikut dalam poin-poin Markdown yang jelas dan padat (gunakan bahasa yang sama dengan catatan):\n\n${body}`;
+    case 'rewrite':
+      return `Perbaiki tata bahasa, struktur, dan kejelasan tulisan berikut tanpa mengubah maksud aslinya. Kembalikan dalam Markdown:\n\n${body}`;
+    case 'continue_writing':
+      return `Lanjutkan tulisan berikut secara alami dan relevan (2-4 paragraf atau poin yang cocok). Kembalikan hanya kelanjutannya dalam Markdown:\n\n${body}`;
+    case 'checklist':
+      return `Ekstrak action items dari catatan berikut menjadi daftar checklist Markdown (- [ ] ...):\n\n${body}`;
+    case 'translate': {
+      const lang = (targetLanguage ?? 'Inggris').trim() || 'Inggris';
+      return `Terjemahkan catatan berikut ke bahasa ${lang} secara alami dengan tetap mempertahankan struktur Markdown:\n\n${body}`;
+    }
+    case 'custom': {
+      const prompt = (customPrompt ?? '').trim();
+      return body.length > 0
+        ? `Instruksi pengguna: ${prompt}\n\nKonteks catatan:\n${body}`
+        : prompt;
+    }
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: 'Invalid session' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const geminiKey = Deno.env.get('GEMINI_API_KEY');
+    if (!geminiKey) {
+      return new Response(
+        JSON.stringify({ error: 'GEMINI_API_KEY belum diset di Supabase Secrets' }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
+    const payload = await req.json();
+    const prompt = buildPrompt({
+      action: payload.action ?? 'custom',
+      contextText: payload.context_text ?? '',
+      customPrompt: payload.custom_prompt,
+      targetLanguage: payload.target_language,
+    });
+
+    if (!prompt.trim()) {
+      return new Response(JSON.stringify({ error: 'Prompt tidak boleh kosong' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        }),
+      },
+    );
+
+    const geminiJson = await geminiRes.json();
+    if (!geminiRes.ok) {
+      const msg = geminiJson?.error?.message ?? 'Gemini API error';
+      return new Response(JSON.stringify({ error: msg }), {
+        status: geminiRes.status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const parts = geminiJson?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts
+      .map((p: { text?: string }) => p.text ?? '')
+      .join('')
+      .trim();
+
+    return new Response(JSON.stringify({ text }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
