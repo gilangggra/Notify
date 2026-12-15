@@ -1,0 +1,476 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
+
+/// Warna badge status bergaya Synchro: pill pastel dengan titik warna di kiri.
+({Color bg, Color fg, String label}) synchroStatusStyle(
+  SynchroTaskStatus status,
+  bool isDark,
+) {
+  return switch (status) {
+    SynchroTaskStatus.todo => (
+        bg: isDark ? AppPalette.synchroSoftFillDark : const Color(0xFFF3F4F6),
+        fg: isDark ? const Color(0xFFD4D4D8) : const Color(0xFF52525B),
+        label: 'To-do',
+      ),
+    SynchroTaskStatus.inProgress => (
+        bg: isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg,
+        fg: isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
+        label: 'In Progress',
+      ),
+    SynchroTaskStatus.review => (
+        bg: isDark ? AppPalette.synchroPeachBgDark : const Color(0xFFFFF7ED),
+        fg: isDark ? AppPalette.synchroPeachFgDark : const Color(0xFFD97706),
+        label: 'In Review',
+      ),
+    SynchroTaskStatus.done => (
+        bg: isDark ? AppPalette.synchroGreenBgDark : AppPalette.synchroGreenBg,
+        fg: isDark ? AppPalette.synchroGreenFgDark : AppPalette.synchroGreenFg,
+        label: 'Completed',
+      ),
+  };
+}
+
+/// Warna badge prioritas (Urgent = coral-red pastel, Medium = amber pastel, Normal = neutral).
+({Color bg, Color fg, String label}) synchroPriorityStyle(
+  SynchroPriority priority,
+  bool isDark,
+) {
+  return switch (priority) {
+    SynchroPriority.urgent => (
+        bg: isDark ? AppPalette.synchroRedBgDark : AppPalette.synchroRedBg,
+        fg: isDark ? AppPalette.synchroRedFgDark : AppPalette.synchroRedFg,
+        label: priority.label,
+      ),
+    SynchroPriority.medium => (
+        bg: isDark ? AppPalette.synchroPeachBgDark : AppPalette.synchroAmberBg,
+        fg: isDark ? AppPalette.synchroPeachFgDark : AppPalette.synchroAmberFg,
+        label: priority.label,
+      ),
+    SynchroPriority.normal => (
+        bg: isDark ? AppPalette.synchroSoftFillDark : const Color(0xFFF3F4F6),
+        fg: isDark ? AppPalette.synchroMutedDark : const Color(0xFF52525B),
+        label: priority.label,
+      ),
+  };
+}
+
+/// Warna bar progress mengikuti referensi Synchro (coral <= 35%, amber < 100%, hijau 100%).
+Color synchroProgressColor(int progress, SynchroTaskStatus status) {
+  if (status == SynchroTaskStatus.done || progress >= 100) {
+    return const Color(0xFF22C55E);
+  }
+  if (progress <= 35) {
+    return const Color(0xFFF87171);
+  }
+  return const Color(0xFFF59E0B);
+}
+
+/// Pasangan warna chip Assignee (indigo pastel, hijau mint pastel, amber pastel, peach).
+({Color bg, Color fg}) synchroAssigneeChipColors(String name, bool isDark) {
+  if (isDark) {
+    const darkPairs = [
+      (bg: Color(0xFF2B2145), fg: Color(0xFFC4B5FD)),
+      (bg: Color(0xFF143326), fg: Color(0xFF86EFAC)),
+      (bg: Color(0xFF3A2A14), fg: Color(0xFFFCD34D)),
+      (bg: Color(0xFF1E293B), fg: Color(0xFF93C5FD)),
+    ];
+    return darkPairs[name.hashCode.abs() % darkPairs.length];
+  }
+  const lightPairs = [
+    (bg: Color(0xFFEDE9FE), fg: Color(0xFF6D28D9)),
+    (bg: Color(0xFFDCFCE7), fg: Color(0xFF15803D)),
+    (bg: Color(0xFFFEF3C7), fg: Color(0xFFB45309)),
+    (bg: Color(0xFFE0F2FE), fg: Color(0xFF0369A1)),
+  ];
+  return lightPairs[name.hashCode.abs() % lightPairs.length];
+}
+
+const List<String> _shortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String formatSynchroDueDate(DateTime date) {
+  final local = date.toLocal();
+  final month = _shortMonths[(local.month - 1).clamp(0, 11)];
+  final day = local.day.toString().padLeft(2, '0');
+  return '$month $day, ${local.year}';
+}
+
+String formatSynchroDayMonth(DateTime date) {
+  final local = date.toLocal();
+  final month = _shortMonths[(local.month - 1).clamp(0, 11)];
+  return '${local.day} $month';
+}
+
+/// Pill status Synchro dengan dot indikator di sisi kiri (To-do, In Progress, In Review, Completed).
+class SynchroStatusPill extends StatelessWidget {
+  const SynchroStatusPill({
+    super.key,
+    required this.status,
+    this.count,
+    this.compact = false,
+  });
+
+  final SynchroTaskStatus status;
+  final int? count;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final style = synchroStatusStyle(status, isDark);
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3 : 5,
+      ),
+      decoration: BoxDecoration(
+        color: style.bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: style.fg,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            style.label,
+            style: TextStyle(
+              color: style.fg,
+              fontSize: compact ? 11.5 : 12.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+            ),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.25)
+                    : Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  color: style.fg,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pill prioritas Synchro (Urgent, Medium, Normal).
+class SynchroPriorityPill extends StatelessWidget {
+  const SynchroPriorityPill({
+    super.key,
+    required this.priority,
+    this.compact = false,
+  });
+
+  final SynchroPriority priority;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final style = synchroPriorityStyle(priority, isDark);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 2 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: style.bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        style.label,
+        style: TextStyle(
+          color: style.fg,
+          fontSize: compact ? 11 : 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+/// Tumpukan avatar kolaborator melingkar (overlap -6px) bergaya Synchro.
+class SynchroAvatarStack extends StatelessWidget {
+  const SynchroAvatarStack({
+    super.key,
+    required this.names,
+    this.size = 24,
+    this.maxVisible = 3,
+    this.showOverflowCount = true,
+  });
+
+  final List<String> names;
+  final double size;
+  final int maxVisible;
+  final bool showOverflowCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effective = names.isEmpty ? const ['G'] : names;
+    final visible = effective.take(maxVisible).toList();
+    final extra = effective.length - visible.length;
+    final step = size * 0.68;
+    final totalItems = visible.length + (showOverflowCount && extra > 0 ? 1 : 0);
+
+    return SizedBox(
+      height: size,
+      width: size + (totalItems - 1) * step,
+      child: Stack(
+        children: [
+          for (var i = 0; i < visible.length; i++)
+            Positioned(
+              left: i * step,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: synchroAssigneeChipColors(visible[i], isDark).bg,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isDark ? AppPalette.synchroCardDark : Colors.white,
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  visible[i].trim().isEmpty
+                      ? 'U'
+                      : visible[i].trim().substring(0, 1).toUpperCase(),
+                  style: TextStyle(
+                    color: synchroAssigneeChipColors(visible[i], isDark).fg,
+                    fontSize: size * 0.42,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          if (showOverflowCount && extra > 0)
+            Positioned(
+              left: visible.length * step,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppPalette.synchroSoftFillDark
+                      : const Color(0xFFF3F4F6),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isDark ? AppPalette.synchroCardDark : Colors.white,
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '+$extra',
+                  style: TextStyle(
+                    color: isDark
+                        ? AppPalette.synchroWhite
+                        : AppPalette.synchroBlack,
+                    fontSize: size * 0.36,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Standar ukuran tombol & kontrol Synchro agar konsisten di Home, My Task, dan Card.
+class SynchroControlSizes {
+  const SynchroControlSizes._();
+
+  static const double headerHeight = 36.0;
+  static const double headerAvatarRadius = 18.0;
+  static const double headerIconSize = 18.0;
+  static const double compactHeight = 34.0;
+}
+
+/// Avatar profil pengguna seragam di header Home maupun My Task (36x36).
+class SynchroHeaderAvatar extends StatelessWidget {
+  const SynchroHeaderAvatar({
+    super.key,
+    required this.initials,
+    required this.onTap,
+  });
+
+  final String initials;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: CircleAvatar(
+        radius: SynchroControlSizes.headerAvatarRadius,
+        backgroundColor: primaryInk,
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: isDark ? AppPalette.synchroBlack : Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol ikon kotak hairline seragam (36x36) di seluruh bar header.
+class SynchroHeaderIconButton extends StatelessWidget {
+  const SynchroHeaderIconButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+    this.badgeColor,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final Color? badgeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final iconColor =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: SynchroControlSizes.headerHeight,
+          height: SynchroControlSizes.headerHeight,
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: IconButton(
+            tooltip: tooltip,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+              minWidth: SynchroControlSizes.headerHeight,
+              minHeight: SynchroControlSizes.headerHeight,
+            ),
+            onPressed: onPressed,
+            icon: Icon(
+              icon,
+              size: SynchroControlSizes.headerIconSize,
+              color: iconColor,
+            ),
+          ),
+        ),
+        if (badgeColor != null)
+          Positioned(
+            right: -2,
+            top: -2,
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: badgeColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: theme.scaffoldBackgroundColor,
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Tombol CTA `+ Invite` seragam (tinggi 36px, padding 10px) di Home & My Task.
+class SynchroInviteButton extends StatelessWidget {
+  const SynchroInviteButton({
+    super.key,
+    required this.onPressed,
+  });
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    return Tooltip(
+      message: 'Undang anggota',
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryInk,
+          foregroundColor: isDark ? AppPalette.synchroBlack : Colors.white,
+          minimumSize: const Size(0, SynchroControlSizes.headerHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+        ),
+        onPressed: onPressed,
+        icon: const Icon(Icons.add_rounded, size: 15),
+        label: const Text(
+          'Invite',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
