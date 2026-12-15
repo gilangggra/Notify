@@ -89,7 +89,14 @@ void main() {
 
       expect(find.text('Favorit'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Tema Aplikasi'));
+      await tester.scrollUntilVisible(
+        find.text('Tema Aplikasi'),
+        120,
+        scrollable: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tema Aplikasi'));
       await tester.pumpAndSettle();

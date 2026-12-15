@@ -124,9 +124,9 @@ void main() {
     });
   });
 
-  group('HomeDashboardView & Modern Bottom Navigation UI', () {
+  group('HomeDashboardView & Synchro My Task Page UI', () {
     testWidgets(
-        'renders Today Activities Hero Card, opens agenda sheet, switches tabs, and opens Quick Create sheet',
+        'renders Dashboard Home (Kegiatan Hari Ini, KPI, Quick Create, Bottom Nav)',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       final sync = SyncService(db: db);
@@ -170,13 +170,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
-      // Hero / Today Projects Synchro menampilkan Kegiatan Hari Ini & agenda utama
-      expect(find.text('Dashboard'), findsOneWidget);
+      // Dashboard Synchro tetap menjadi halaman Home utama
+      expect(find.text('Workspace Pribadi'), findsOneWidget);
       expect(find.text('Kegiatan Hari Ini'), findsOneWidget);
       expect(find.textContaining('Review Desain Home UI'), findsWidgets);
       expect(find.text('0/1 Selesai'), findsOneWidget);
 
-      // Buka Synchro Detail Modal dari kartu To Do Hari Ini & kirim komentar @mention
+      // Buka Detail Modal dari kartu To Do Hari Ini & kirim komentar @mention
       await tester.tap(find.text('To Do Hari Ini').first);
       await tester.pumpAndSettle();
       expect(find.text('Assignee'), findsOneWidget);
@@ -214,7 +214,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      // Pindah ke tab Pages (Apple Notes Master List), buka editor, lalu kembali via 'Semua Halaman'
+      // Pindah ke tab Pages, buka editor, lalu kembali via 'Semua Halaman'
       await tester.tap(find.text('Pages').last);
       await tester.pumpAndSettle();
       expect(find.text('SEMUA CATATAN (1)'), findsOneWidget);
@@ -228,14 +228,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('SEMUA CATATAN (1)'), findsOneWidget);
 
-      // Pindah ke tab Settings lalu Databases
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      expect(find.text('Setelan'), findsOneWidget);
-
+      // Pindah ke tab Databases lalu buka Settings dari Drawer
       await tester.tap(find.text('Databases'));
       await tester.pumpAndSettle();
       expect(find.text('Belum Ada Database'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Settings'),
+        120,
+        scrollable: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Setelan'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));
@@ -243,7 +254,7 @@ void main() {
     });
 
     testWidgets(
-        'creates Synchro task, opens persisted Detail Modal, posts @mention comment, likes it, and toggles My Task completion',
+        'opens separate My Task page with Task Calendar & All Task (Kanban/Spreadsheet/Timeline), creates task with subtasks, opens Detail Screen, and updates progress',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       final sync = SyncService(db: db);
@@ -252,7 +263,7 @@ void main() {
 
       final ws = await wsRepo.createWorkspace(
         ownerId: WorkspaceRepository.localGuestOwnerId,
-        name: 'Synchro Team',
+        name: 'Synchro',
       );
       await synchroRepo.createProject(
         workspaceId: ws.id,
@@ -275,23 +286,97 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
-      // Buat Tugas Synchro via tombol Quick Actions 'Create Task'
+      // Dari Dashboard -> ketuk tab 'My Task' langsung di Bottom Navbar (navbar tetap tampil!)
+      expect(find.text('Kegiatan Hari Ini'), findsOneWidget);
+      await tester.tap(find.text('My Task').last);
+      await tester.pumpAndSettle();
+
+      // Verifikasi Bottom Navbar tetap terlihat & tab My Task aktif
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Databases'), findsOneWidget);
+      expect(find.text('Task Calendar'), findsOneWidget);
+      expect(find.text('All Task'), findsOneWidget);
+      expect(find.text('Kanban'), findsOneWidget);
+
+      await tester.tap(find.text('Spreadsheet'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Belum ada tugas untuk ditampilkan di Spreadsheet.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Timeline'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Belum ada tugas untuk ditampilkan di Timeline.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Kanban'));
+      await tester.pumpAndSettle();
+
+      // Buka Create Task modal dari halaman My Task + tambahkan 2 subtasks
       await tester.tap(find.text('Create Task'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Judul tugas'),
-        'Setup Wireframe',
+        find.widgetWithText(TextField, 'Judul tugas (mis. ABC Dashboard)'),
+        'ABC Dashboard',
       );
-      await tester.tap(find.text('Save Task'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Description'),
+        'Create wireframe for Dashboard page',
+      );
+
+      await tester.ensureVisible(find.text('Add Section'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Section'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Tambahkan subtask'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tambah subtask...'),
+        'Meeting & Video Mapping',
+      );
+      await tester.tap(find.byTooltip('Tambahkan subtask'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Tambahkan subtask'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tambah subtask...'),
+        'Collect moodboards',
+      );
+      await tester.tap(find.byTooltip('Tambahkan subtask'));
       await tester.pumpAndSettle();
 
-      // Tugas tampil di Kegiatan Hari Ini & Today Projects
-      expect(find.text('Setup Wireframe'), findsWidgets);
-
-      // Buka Detail Modal untuk Setup Wireframe, tulis komentar @mention & Like
-      await tester.tap(find.text('Setup Wireframe').first);
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.text('Assignee'), findsOneWidget);
+
+      // Ketuk kartu Kanban 'ABC Dashboard' -> buka SynchroTaskDetailScreen
+      await tester.ensureVisible(find.text('ABC Dashboard').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ABC Dashboard').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Attachment (0)'), findsOneWidget);
+      expect(find.text('Subtasks'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -260));
+      await tester.pumpAndSettle();
+      expect(find.text('Our Design Process'), findsOneWidget);
+
+      // Centang 1 dari 2 subtask -> progress otomatis 50%
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Progress : 50%'), findsOneWidget);
+
+      // Tab Comments -> @mention -> Like
+      await tester.ensureVisible(find.text('Comments'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comments'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(
           TextField,
@@ -302,28 +387,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-
       expect(find.text('Cek wireframe @kiaralaras'), findsOneWidget);
+
       await tester.tap(find.text('Like'));
       await tester.pumpAndSettle();
       expect(find.text('Liked (1)'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Tutup'));
-      await tester.pumpAndSettle();
-
-      // Buka Drawer -> My Task -> tandai tugas selesai
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('My Task'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Setup Wireframe'), findsOneWidget);
-      await tester.tap(find.byTooltip('Tandai selesai'));
+      await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
 
       final savedTasks = await db.select(db.synchroTasks).get();
-      expect(savedTasks.single.status, SynchroTaskStatus.done.value);
-      expect(savedTasks.single.progress, 100);
+      expect(savedTasks.single.title, 'ABC Dashboard');
+      expect(savedTasks.single.progress, 50);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

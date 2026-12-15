@@ -26,9 +26,9 @@ void main() {
     expect(find.text('Quick Actions'), findsOneWidget);
     expect(find.text('Buat Halaman Pertama'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
+    expect(find.text('My Task'), findsOneWidget);
     expect(find.text('Pages'), findsWidgets);
     expect(find.text('Databases'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 10));
