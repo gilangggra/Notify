@@ -7610,6 +7610,1084 @@ class SynchroActivityLogsCompanion extends UpdateCompanion<SynchroActivityLog> {
   }
 }
 
+class $SynchroSubtasksTable extends SynchroSubtasks
+    with TableInfo<$SynchroSubtasksTable, SynchroSubtask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroSubtasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sectionTitleMeta = const VerificationMeta(
+    'sectionTitle',
+  );
+  @override
+  late final GeneratedColumn<String> sectionTitle = GeneratedColumn<String>(
+    'section_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Our Design Process'),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _isDoneMeta = const VerificationMeta('isDone');
+  @override
+  late final GeneratedColumn<bool> isDone = GeneratedColumn<bool>(
+    'is_done',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_done" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    workspaceId,
+    sectionTitle,
+    title,
+    note,
+    isDone,
+    sortOrder,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_subtasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroSubtask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('section_title')) {
+      context.handle(
+        _sectionTitleMeta,
+        sectionTitle.isAcceptableOrUnknown(
+          data['section_title']!,
+          _sectionTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('is_done')) {
+      context.handle(
+        _isDoneMeta,
+        isDone.isAcceptableOrUnknown(data['is_done']!, _isDoneMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroSubtask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroSubtask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      sectionTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section_title'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      isDone: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_done'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroSubtasksTable createAlias(String alias) {
+    return $SynchroSubtasksTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroSubtask extends DataClass implements Insertable<SynchroSubtask> {
+  final String id;
+  final String taskId;
+  final String workspaceId;
+  final String sectionTitle;
+  final String title;
+  final String note;
+  final bool isDone;
+  final int sortOrder;
+  final DateTime createdAt;
+  const SynchroSubtask({
+    required this.id,
+    required this.taskId,
+    required this.workspaceId,
+    required this.sectionTitle,
+    required this.title,
+    required this.note,
+    required this.isDone,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['section_title'] = Variable<String>(sectionTitle);
+    map['title'] = Variable<String>(title);
+    map['note'] = Variable<String>(note);
+    map['is_done'] = Variable<bool>(isDone);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SynchroSubtasksCompanion toCompanion(bool nullToAbsent) {
+    return SynchroSubtasksCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      workspaceId: Value(workspaceId),
+      sectionTitle: Value(sectionTitle),
+      title: Value(title),
+      note: Value(note),
+      isDone: Value(isDone),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SynchroSubtask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroSubtask(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      sectionTitle: serializer.fromJson<String>(json['sectionTitle']),
+      title: serializer.fromJson<String>(json['title']),
+      note: serializer.fromJson<String>(json['note']),
+      isDone: serializer.fromJson<bool>(json['isDone']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'sectionTitle': serializer.toJson<String>(sectionTitle),
+      'title': serializer.toJson<String>(title),
+      'note': serializer.toJson<String>(note),
+      'isDone': serializer.toJson<bool>(isDone),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SynchroSubtask copyWith({
+    String? id,
+    String? taskId,
+    String? workspaceId,
+    String? sectionTitle,
+    String? title,
+    String? note,
+    bool? isDone,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) => SynchroSubtask(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    workspaceId: workspaceId ?? this.workspaceId,
+    sectionTitle: sectionTitle ?? this.sectionTitle,
+    title: title ?? this.title,
+    note: note ?? this.note,
+    isDone: isDone ?? this.isDone,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SynchroSubtask copyWithCompanion(SynchroSubtasksCompanion data) {
+    return SynchroSubtask(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      sectionTitle: data.sectionTitle.present
+          ? data.sectionTitle.value
+          : this.sectionTitle,
+      title: data.title.present ? data.title.value : this.title,
+      note: data.note.present ? data.note.value : this.note,
+      isDone: data.isDone.present ? data.isDone.value : this.isDone,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroSubtask(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('sectionTitle: $sectionTitle, ')
+          ..write('title: $title, ')
+          ..write('note: $note, ')
+          ..write('isDone: $isDone, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    workspaceId,
+    sectionTitle,
+    title,
+    note,
+    isDone,
+    sortOrder,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroSubtask &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.workspaceId == this.workspaceId &&
+          other.sectionTitle == this.sectionTitle &&
+          other.title == this.title &&
+          other.note == this.note &&
+          other.isDone == this.isDone &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt);
+}
+
+class SynchroSubtasksCompanion extends UpdateCompanion<SynchroSubtask> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String> workspaceId;
+  final Value<String> sectionTitle;
+  final Value<String> title;
+  final Value<String> note;
+  final Value<bool> isDone;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SynchroSubtasksCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.sectionTitle = const Value.absent(),
+    this.title = const Value.absent(),
+    this.note = const Value.absent(),
+    this.isDone = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroSubtasksCompanion.insert({
+    required String id,
+    required String taskId,
+    required String workspaceId,
+    this.sectionTitle = const Value.absent(),
+    required String title,
+    this.note = const Value.absent(),
+    this.isDone = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       workspaceId = Value(workspaceId),
+       title = Value(title),
+       createdAt = Value(createdAt);
+  static Insertable<SynchroSubtask> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? workspaceId,
+    Expression<String>? sectionTitle,
+    Expression<String>? title,
+    Expression<String>? note,
+    Expression<bool>? isDone,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (sectionTitle != null) 'section_title': sectionTitle,
+      if (title != null) 'title': title,
+      if (note != null) 'note': note,
+      if (isDone != null) 'is_done': isDone,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroSubtasksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String>? workspaceId,
+    Value<String>? sectionTitle,
+    Value<String>? title,
+    Value<String>? note,
+    Value<bool>? isDone,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroSubtasksCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      sectionTitle: sectionTitle ?? this.sectionTitle,
+      title: title ?? this.title,
+      note: note ?? this.note,
+      isDone: isDone ?? this.isDone,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (sectionTitle.present) {
+      map['section_title'] = Variable<String>(sectionTitle.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (isDone.present) {
+      map['is_done'] = Variable<bool>(isDone.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroSubtasksCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('sectionTitle: $sectionTitle, ')
+          ..write('title: $title, ')
+          ..write('note: $note, ')
+          ..write('isDone: $isDone, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SynchroAttachmentsTable extends SynchroAttachments
+    with TableInfo<$SynchroAttachmentsTable, SynchroAttachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SynchroAttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetTypeMeta = const VerificationMeta(
+    'targetType',
+  );
+  @override
+  late final GeneratedColumn<String> targetType = GeneratedColumn<String>(
+    'target_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileSizeMeta = const VerificationMeta(
+    'fileSize',
+  );
+  @override
+  late final GeneratedColumn<String> fileSize = GeneratedColumn<String>(
+    'file_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    targetType,
+    targetId,
+    workspaceId,
+    fileName,
+    fileSize,
+    filePath,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'synchro_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SynchroAttachment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('target_type')) {
+      context.handle(
+        _targetTypeMeta,
+        targetType.isAcceptableOrUnknown(data['target_type']!, _targetTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetTypeMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('file_size')) {
+      context.handle(
+        _fileSizeMeta,
+        fileSize.isAcceptableOrUnknown(data['file_size']!, _fileSizeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileSizeMeta);
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SynchroAttachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SynchroAttachment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      targetType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_type'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      fileSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_size'],
+      )!,
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SynchroAttachmentsTable createAlias(String alias) {
+    return $SynchroAttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class SynchroAttachment extends DataClass
+    implements Insertable<SynchroAttachment> {
+  final String id;
+  final String targetType;
+  final String targetId;
+  final String workspaceId;
+  final String fileName;
+  final String fileSize;
+  final String? filePath;
+  final DateTime createdAt;
+  const SynchroAttachment({
+    required this.id,
+    required this.targetType,
+    required this.targetId,
+    required this.workspaceId,
+    required this.fileName,
+    required this.fileSize,
+    this.filePath,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['target_type'] = Variable<String>(targetType);
+    map['target_id'] = Variable<String>(targetId);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['file_name'] = Variable<String>(fileName);
+    map['file_size'] = Variable<String>(fileSize);
+    if (!nullToAbsent || filePath != null) {
+      map['file_path'] = Variable<String>(filePath);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SynchroAttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return SynchroAttachmentsCompanion(
+      id: Value(id),
+      targetType: Value(targetType),
+      targetId: Value(targetId),
+      workspaceId: Value(workspaceId),
+      fileName: Value(fileName),
+      fileSize: Value(fileSize),
+      filePath: filePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filePath),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SynchroAttachment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SynchroAttachment(
+      id: serializer.fromJson<String>(json['id']),
+      targetType: serializer.fromJson<String>(json['targetType']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      fileSize: serializer.fromJson<String>(json['fileSize']),
+      filePath: serializer.fromJson<String?>(json['filePath']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'targetType': serializer.toJson<String>(targetType),
+      'targetId': serializer.toJson<String>(targetId),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'fileName': serializer.toJson<String>(fileName),
+      'fileSize': serializer.toJson<String>(fileSize),
+      'filePath': serializer.toJson<String?>(filePath),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SynchroAttachment copyWith({
+    String? id,
+    String? targetType,
+    String? targetId,
+    String? workspaceId,
+    String? fileName,
+    String? fileSize,
+    Value<String?> filePath = const Value.absent(),
+    DateTime? createdAt,
+  }) => SynchroAttachment(
+    id: id ?? this.id,
+    targetType: targetType ?? this.targetType,
+    targetId: targetId ?? this.targetId,
+    workspaceId: workspaceId ?? this.workspaceId,
+    fileName: fileName ?? this.fileName,
+    fileSize: fileSize ?? this.fileSize,
+    filePath: filePath.present ? filePath.value : this.filePath,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SynchroAttachment copyWithCompanion(SynchroAttachmentsCompanion data) {
+    return SynchroAttachment(
+      id: data.id.present ? data.id.value : this.id,
+      targetType: data.targetType.present
+          ? data.targetType.value
+          : this.targetType,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      fileSize: data.fileSize.present ? data.fileSize.value : this.fileSize,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroAttachment(')
+          ..write('id: $id, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('fileName: $fileName, ')
+          ..write('fileSize: $fileSize, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    targetType,
+    targetId,
+    workspaceId,
+    fileName,
+    fileSize,
+    filePath,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SynchroAttachment &&
+          other.id == this.id &&
+          other.targetType == this.targetType &&
+          other.targetId == this.targetId &&
+          other.workspaceId == this.workspaceId &&
+          other.fileName == this.fileName &&
+          other.fileSize == this.fileSize &&
+          other.filePath == this.filePath &&
+          other.createdAt == this.createdAt);
+}
+
+class SynchroAttachmentsCompanion extends UpdateCompanion<SynchroAttachment> {
+  final Value<String> id;
+  final Value<String> targetType;
+  final Value<String> targetId;
+  final Value<String> workspaceId;
+  final Value<String> fileName;
+  final Value<String> fileSize;
+  final Value<String?> filePath;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SynchroAttachmentsCompanion({
+    this.id = const Value.absent(),
+    this.targetType = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.fileSize = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SynchroAttachmentsCompanion.insert({
+    required String id,
+    required String targetType,
+    required String targetId,
+    required String workspaceId,
+    required String fileName,
+    required String fileSize,
+    this.filePath = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       targetType = Value(targetType),
+       targetId = Value(targetId),
+       workspaceId = Value(workspaceId),
+       fileName = Value(fileName),
+       fileSize = Value(fileSize),
+       createdAt = Value(createdAt);
+  static Insertable<SynchroAttachment> custom({
+    Expression<String>? id,
+    Expression<String>? targetType,
+    Expression<String>? targetId,
+    Expression<String>? workspaceId,
+    Expression<String>? fileName,
+    Expression<String>? fileSize,
+    Expression<String>? filePath,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (targetType != null) 'target_type': targetType,
+      if (targetId != null) 'target_id': targetId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (fileName != null) 'file_name': fileName,
+      if (fileSize != null) 'file_size': fileSize,
+      if (filePath != null) 'file_path': filePath,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SynchroAttachmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? targetType,
+    Value<String>? targetId,
+    Value<String>? workspaceId,
+    Value<String>? fileName,
+    Value<String>? fileSize,
+    Value<String?>? filePath,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SynchroAttachmentsCompanion(
+      id: id ?? this.id,
+      targetType: targetType ?? this.targetType,
+      targetId: targetId ?? this.targetId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      fileName: fileName ?? this.fileName,
+      fileSize: fileSize ?? this.fileSize,
+      filePath: filePath ?? this.filePath,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (targetType.present) {
+      map['target_type'] = Variable<String>(targetType.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (fileSize.present) {
+      map['file_size'] = Variable<String>(fileSize.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SynchroAttachmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('fileName: $fileName, ')
+          ..write('fileSize: $fileSize, ')
+          ..write('filePath: $filePath, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7634,6 +8712,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SynchroTaskCommentsTable(this);
   late final $SynchroActivityLogsTable synchroActivityLogs =
       $SynchroActivityLogsTable(this);
+  late final $SynchroSubtasksTable synchroSubtasks = $SynchroSubtasksTable(
+    this,
+  );
+  late final $SynchroAttachmentsTable synchroAttachments =
+      $SynchroAttachmentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7652,6 +8735,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     synchroMeetings,
     synchroTaskComments,
     synchroActivityLogs,
+    synchroSubtasks,
+    synchroAttachments,
   ];
 }
 
@@ -11563,6 +12648,586 @@ typedef $$SynchroActivityLogsTableProcessedTableManager =
       SynchroActivityLog,
       PrefetchHooks Function()
     >;
+typedef $$SynchroSubtasksTableCreateCompanionBuilder =
+    SynchroSubtasksCompanion Function({
+      required String id,
+      required String taskId,
+      required String workspaceId,
+      Value<String> sectionTitle,
+      required String title,
+      Value<String> note,
+      Value<bool> isDone,
+      Value<int> sortOrder,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroSubtasksTableUpdateCompanionBuilder =
+    SynchroSubtasksCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String> workspaceId,
+      Value<String> sectionTitle,
+      Value<String> title,
+      Value<String> note,
+      Value<bool> isDone,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroSubtasksTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroSubtasksTable> {
+  $$SynchroSubtasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDone => $composableBuilder(
+    column: $table.isDone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroSubtasksTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroSubtasksTable> {
+  $$SynchroSubtasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDone => $composableBuilder(
+    column: $table.isDone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroSubtasksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroSubtasksTable> {
+  $$SynchroSubtasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sectionTitle => $composableBuilder(
+    column: $table.sectionTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDone =>
+      $composableBuilder(column: $table.isDone, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SynchroSubtasksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroSubtasksTable,
+          SynchroSubtask,
+          $$SynchroSubtasksTableFilterComposer,
+          $$SynchroSubtasksTableOrderingComposer,
+          $$SynchroSubtasksTableAnnotationComposer,
+          $$SynchroSubtasksTableCreateCompanionBuilder,
+          $$SynchroSubtasksTableUpdateCompanionBuilder,
+          (
+            SynchroSubtask,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroSubtasksTable,
+              SynchroSubtask
+            >,
+          ),
+          SynchroSubtask,
+          PrefetchHooks Function()
+        > {
+  $$SynchroSubtasksTableTableManager(
+    _$AppDatabase db,
+    $SynchroSubtasksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroSubtasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroSubtasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SynchroSubtasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> sectionTitle = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<bool> isDone = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroSubtasksCompanion(
+                id: id,
+                taskId: taskId,
+                workspaceId: workspaceId,
+                sectionTitle: sectionTitle,
+                title: title,
+                note: note,
+                isDone: isDone,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                required String workspaceId,
+                Value<String> sectionTitle = const Value.absent(),
+                required String title,
+                Value<String> note = const Value.absent(),
+                Value<bool> isDone = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroSubtasksCompanion.insert(
+                id: id,
+                taskId: taskId,
+                workspaceId: workspaceId,
+                sectionTitle: sectionTitle,
+                title: title,
+                note: note,
+                isDone: isDone,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroSubtasksTable, SynchroSubtask>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroSubtasksTable,
+                    SynchroSubtask
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroSubtasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroSubtasksTable,
+      SynchroSubtask,
+      $$SynchroSubtasksTableFilterComposer,
+      $$SynchroSubtasksTableOrderingComposer,
+      $$SynchroSubtasksTableAnnotationComposer,
+      $$SynchroSubtasksTableCreateCompanionBuilder,
+      $$SynchroSubtasksTableUpdateCompanionBuilder,
+      (
+        SynchroSubtask,
+        BaseReferences<_$AppDatabase, $SynchroSubtasksTable, SynchroSubtask>,
+      ),
+      SynchroSubtask,
+      PrefetchHooks Function()
+    >;
+typedef $$SynchroAttachmentsTableCreateCompanionBuilder =
+    SynchroAttachmentsCompanion Function({
+      required String id,
+      required String targetType,
+      required String targetId,
+      required String workspaceId,
+      required String fileName,
+      required String fileSize,
+      Value<String?> filePath,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SynchroAttachmentsTableUpdateCompanionBuilder =
+    SynchroAttachmentsCompanion Function({
+      Value<String> id,
+      Value<String> targetType,
+      Value<String> targetId,
+      Value<String> workspaceId,
+      Value<String> fileName,
+      Value<String> fileSize,
+      Value<String?> filePath,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$SynchroAttachmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $SynchroAttachmentsTable> {
+  $$SynchroAttachmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileSize => $composableBuilder(
+    column: $table.fileSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SynchroAttachmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SynchroAttachmentsTable> {
+  $$SynchroAttachmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileSize => $composableBuilder(
+    column: $table.fileSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SynchroAttachmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SynchroAttachmentsTable> {
+  $$SynchroAttachmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get fileSize =>
+      $composableBuilder(column: $table.fileSize, builder: (column) => column);
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SynchroAttachmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SynchroAttachmentsTable,
+          SynchroAttachment,
+          $$SynchroAttachmentsTableFilterComposer,
+          $$SynchroAttachmentsTableOrderingComposer,
+          $$SynchroAttachmentsTableAnnotationComposer,
+          $$SynchroAttachmentsTableCreateCompanionBuilder,
+          $$SynchroAttachmentsTableUpdateCompanionBuilder,
+          (
+            SynchroAttachment,
+            BaseReferences<
+              _$AppDatabase,
+              $SynchroAttachmentsTable,
+              SynchroAttachment
+            >,
+          ),
+          SynchroAttachment,
+          PrefetchHooks Function()
+        > {
+  $$SynchroAttachmentsTableTableManager(
+    _$AppDatabase db,
+    $SynchroAttachmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SynchroAttachmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SynchroAttachmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SynchroAttachmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> targetType = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String> fileSize = const Value.absent(),
+                Value<String?> filePath = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroAttachmentsCompanion(
+                id: id,
+                targetType: targetType,
+                targetId: targetId,
+                workspaceId: workspaceId,
+                fileName: fileName,
+                fileSize: fileSize,
+                filePath: filePath,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String targetType,
+                required String targetId,
+                required String workspaceId,
+                required String fileName,
+                required String fileSize,
+                Value<String?> filePath = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SynchroAttachmentsCompanion.insert(
+                id: id,
+                targetType: targetType,
+                targetId: targetId,
+                workspaceId: workspaceId,
+                fileName: fileName,
+                fileSize: fileSize,
+                filePath: filePath,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SynchroAttachmentsTable, SynchroAttachment>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SynchroAttachmentsTable,
+                    SynchroAttachment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SynchroAttachmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SynchroAttachmentsTable,
+      SynchroAttachment,
+      $$SynchroAttachmentsTableFilterComposer,
+      $$SynchroAttachmentsTableOrderingComposer,
+      $$SynchroAttachmentsTableAnnotationComposer,
+      $$SynchroAttachmentsTableCreateCompanionBuilder,
+      $$SynchroAttachmentsTableUpdateCompanionBuilder,
+      (
+        SynchroAttachment,
+        BaseReferences<
+          _$AppDatabase,
+          $SynchroAttachmentsTable,
+          SynchroAttachment
+        >,
+      ),
+      SynchroAttachment,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11593,4 +13258,8 @@ class $AppDatabaseManager {
       $$SynchroTaskCommentsTableTableManager(_db, _db.synchroTaskComments);
   $$SynchroActivityLogsTableTableManager get synchroActivityLogs =>
       $$SynchroActivityLogsTableTableManager(_db, _db.synchroActivityLogs);
+  $$SynchroSubtasksTableTableManager get synchroSubtasks =>
+      $$SynchroSubtasksTableTableManager(_db, _db.synchroSubtasks);
+  $$SynchroAttachmentsTableTableManager get synchroAttachments =>
+      $$SynchroAttachmentsTableTableManager(_db, _db.synchroAttachments);
 }

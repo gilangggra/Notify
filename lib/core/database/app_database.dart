@@ -218,6 +218,38 @@ class SynchroActivityLogs extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Subtask terkelompok per section (mis. 'Our Design Process') di halaman Detail Task.
+class SynchroSubtasks extends Table {
+  TextColumn get id => text()();
+  TextColumn get taskId => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get sectionTitle =>
+      text().withDefault(const Constant('Our Design Process'))();
+  TextColumn get title => text()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get isDone => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Lampiran file pada Task/Project Synchro ('Design brief.pdf', 'ABC Dashboard.fig', dll).
+class SynchroAttachments extends Table {
+  TextColumn get id => text()();
+  TextColumn get targetType => text()(); // 'task' | 'project'
+  TextColumn get targetId => text()();
+  TextColumn get workspaceId => text()();
+  TextColumn get fileName => text()();
+  TextColumn get fileSize => text()();
+  TextColumn get filePath => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Workspaces,
@@ -233,13 +265,15 @@ class SynchroActivityLogs extends Table {
     SynchroMeetings,
     SynchroTaskComments,
     SynchroActivityLogs,
+    SynchroSubtasks,
+    SynchroAttachments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -267,6 +301,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(synchroMeetings);
             await m.createTable(synchroTaskComments);
             await m.createTable(synchroActivityLogs);
+          }
+          if (from < 7) {
+            await m.createTable(synchroSubtasks);
+            await m.createTable(synchroAttachments);
           }
         },
       );
