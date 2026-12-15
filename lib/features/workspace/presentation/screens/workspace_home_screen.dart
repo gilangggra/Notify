@@ -17,6 +17,7 @@ import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
 import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
@@ -362,10 +363,13 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     });
 
     PreferredSizeWidget? buildTabAppBar() {
-      if (activeTab == WorkspaceTab.home) return null;
+      if (activeTab == WorkspaceTab.home || activeTab == WorkspaceTab.myTask) {
+        return null;
+      }
 
       final titleText = switch (activeTab) {
         WorkspaceTab.home => 'Notify',
+        WorkspaceTab.myTask => 'My Task',
         WorkspaceTab.pages =>
             isPagesEditor ? selectedPage.title : 'Halaman',
         WorkspaceTab.databases => selectedDatabase?.title ?? 'Databases',
@@ -524,6 +528,15 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
               ref.read(activeWorkspaceProvider).value,
             ),
             onOpenPresence: _showPresenceSheet,
+          );
+        case WorkspaceTab.myTask:
+          return SynchroMyTasksTabView(
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+            onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
+              context,
+              ref,
+              ref.read(activeWorkspaceProvider).value,
+            ),
           );
         case WorkspaceTab.pages:
           return _PagesTabBody(
@@ -1806,7 +1819,7 @@ class _ModernBottomBar extends StatelessWidget {
                   width: selected ? 16 : 0,
                   height: 2.5,
                   decoration: BoxDecoration(
-                    color: AppPalette.synchroOrange,
+                    color: primaryInk,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
@@ -1843,23 +1856,23 @@ class _ModernBottomBar extends StatelessWidget {
                       activeIcon: Icons.home_rounded,
                     ),
                     buildNavItem(
+                      tab: WorkspaceTab.myTask,
+                      label: 'My Task',
+                      icon: Icons.check_box_outlined,
+                      activeIcon: Icons.check_box_rounded,
+                    ),
+                    const SizedBox(width: 78),
+                    buildNavItem(
                       tab: WorkspaceTab.pages,
                       label: 'Pages',
                       icon: Icons.description_outlined,
                       activeIcon: Icons.description_rounded,
                     ),
-                    const SizedBox(width: 78),
                     buildNavItem(
                       tab: WorkspaceTab.databases,
                       label: 'Databases',
                       icon: Icons.table_chart_outlined,
                       activeIcon: Icons.table_chart_rounded,
-                    ),
-                    buildNavItem(
-                      tab: WorkspaceTab.settings,
-                      label: 'Settings',
-                      icon: Icons.settings_outlined,
-                      activeIcon: Icons.settings_rounded,
                     ),
                   ],
                 ),

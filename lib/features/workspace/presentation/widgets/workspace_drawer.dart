@@ -207,7 +207,19 @@ class WorkspaceDrawer extends ConsumerWidget {
                 children: [
                   ListTile(
                     dense: true,
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: const VisualDensity(vertical: -2),
+                    leading: const Icon(Icons.dashboard_outlined, size: 19),
+                    title: const Text('Dashboard'),
+                    onTap: () {
+                      ref
+                          .read(activeWorkspaceTabProvider.notifier)
+                          .select(WorkspaceTab.home);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    visualDensity: const VisualDensity(vertical: -2),
                     leading: const Icon(Icons.check_box_outlined, size: 19),
                     title: const Text('My Task'),
                     trailing: synchroTasksCount > 0
@@ -231,17 +243,18 @@ class WorkspaceDrawer extends ConsumerWidget {
                           )
                         : null,
                     onTap: () {
+                      ref
+                          .read(myTaskStatusFilterProvider.notifier)
+                          .select(null);
+                      ref
+                          .read(activeWorkspaceTabProvider.notifier)
+                          .select(WorkspaceTab.myTask);
                       Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SynchroMyTasksScreen(),
-                        ),
-                      );
                     },
                   ),
                   ListTile(
                     dense: true,
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: const VisualDensity(vertical: -2),
                     leading: const Icon(Icons.inbox_outlined, size: 19),
                     title: const Text('Inbox'),
                     trailing: synchroActivityCount > 0
@@ -257,6 +270,18 @@ class WorkspaceDrawer extends ConsumerWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       showSynchroInboxSheet(context: context, ref: ref);
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    visualDensity: const VisualDensity(vertical: -2),
+                    leading: const Icon(Icons.folder_outlined, size: 19),
+                    title: const Text('Portfolio'),
+                    onTap: () {
+                      ref
+                          .read(activeWorkspaceTabProvider.notifier)
+                          .select(WorkspaceTab.databases);
+                      Navigator.of(context).pop();
                     },
                   ),
                   const Divider(height: 1),
@@ -299,33 +324,47 @@ class WorkspaceDrawer extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    ...favoritePages.take(4).map(
-                          (page) => ListTile(
-                            dense: true,
-                            visualDensity: VisualDensity.compact,
-                            selected: selectedDatabaseId == null &&
-                                selectedPage?.id == page.id,
-                            leading: const Icon(
-                              Icons.star,
-                              color: Colors.amber,
-                              size: 18,
+                    ...favoritePages.take(4).toList().asMap().entries.map(
+                      (entry) {
+                        const dotColors = [
+                          Color(0xFFEC4899),
+                          Color(0xFF10B981),
+                          Color(0xFFF97316),
+                          Color(0xFF6366F1),
+                        ];
+                        final page = entry.value;
+                        final dotColor = dotColors[entry.key % dotColors.length];
+                        return ListTile(
+                          dense: true,
+                          visualDensity: const VisualDensity(vertical: -2),
+                          selected: selectedDatabaseId == null &&
+                              selectedPage?.id == page.id,
+                          leading: Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(left: 4),
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
                             ),
-                            title: Text(
-                              page.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () {
-                              ref
-                                  .read(selectedDatabaseIdProvider.notifier)
-                                  .select(null);
-                              ref
-                                  .read(selectedPageIdProvider.notifier)
-                                  .select(page.id);
-                              Navigator.of(context).pop();
-                            },
                           ),
-                        ),
+                          title: Text(
+                            page.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () {
+                            ref
+                                .read(selectedDatabaseIdProvider.notifier)
+                                .select(null);
+                            ref
+                                .read(selectedPageIdProvider.notifier)
+                                .select(page.id);
+                            Navigator.of(context).pop();
+                          },
+                        );
+                      },
+                    ),
                   ],
                   const Divider(height: 1),
                   pagesAsync.when(
@@ -561,6 +600,18 @@ class WorkspaceDrawer extends ConsumerWidget {
                         onOpenAiSettings!();
                       },
                     ),
+                  ListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    leading: const Icon(Icons.settings_outlined),
+                    title: const Text('Settings'),
+                    onTap: () {
+                      ref
+                          .read(activeWorkspaceTabProvider.notifier)
+                          .select(WorkspaceTab.settings);
+                      Navigator.of(context).pop();
+                    },
+                  ),
                   if (currentUser != null)
                     ListTile(
                       dense: true,

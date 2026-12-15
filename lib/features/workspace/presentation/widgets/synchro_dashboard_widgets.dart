@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
@@ -376,9 +377,13 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                 children: [
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize:
+                          const Size(0, SynchroControlSizes.compactHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
                     ),
                     onPressed: onOpenAgendaSheet,
                     child: const Text(
@@ -388,27 +393,25 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                     ),
                   ),
                   if (canEdit)
-                    FilledButton(
+                    FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: primaryInk,
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize:
+                            const Size(0, SynchroControlSizes.compactHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
                       ),
                       onPressed: onCreateProject,
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add_rounded, size: 15),
-                          SizedBox(width: 2),
-                          Text(
-                            'New Project',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      icon: const Icon(Icons.add_rounded, size: 15),
+                      label: const Text(
+                        'New Project',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                 ],
@@ -417,15 +420,27 @@ class SynchroTodayProjectsSection extends StatelessWidget {
           ),
           if (cards.isNotEmpty) ...[
             const SizedBox(height: 12),
-            SizedBox(
-              height: 150,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: cards.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, idx) => cards[idx],
+            if (cards.length == 1)
+              cards.first
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardWidth =
+                      (constraints.maxWidth * 0.78).clamp(245.0, 296.0);
+                  return SizedBox(
+                    height: 142,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: cards.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) => SizedBox(
+                        width: cardWidth,
+                        child: cards[idx],
+                      ),
+                    ),
+                  );
+                },
               ),
-            ),
           ],
         ],
       ),
@@ -469,25 +484,24 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
-    return SizedBox(
-      width: 262,
-      child: Material(
-        color: isDark
-            ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
-            : AppPalette.synchroBgLight,
+    return Material(
+      color: isDark
+          ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
+          : AppPalette.synchroBgLight,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: borderColor, width: 1),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
                 Row(
                   children: [
                     Container(
@@ -572,17 +586,20 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: mutedInk,
-                    fontSize: 11.5,
+                const SizedBox(height: 3),
+                Flexible(
+                  child: Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: mutedInk,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const Spacer(),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -613,7 +630,6 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

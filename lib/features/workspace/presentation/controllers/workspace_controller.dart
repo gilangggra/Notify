@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -11,10 +12,23 @@ import 'package:notify/features/workspace/domain/workspace_models.dart';
 /// Tab navigasi utama di layar beranda mobile Notify.
 enum WorkspaceTab {
   home,
+  myTask,
   pages,
   databases,
   settings,
 }
+
+class _MyTaskStatusFilterNotifier extends Notifier<SynchroTaskStatus?> {
+  @override
+  SynchroTaskStatus? build() => null;
+
+  void select(SynchroTaskStatus? status) => state = status;
+}
+
+final myTaskStatusFilterProvider =
+    NotifierProvider<_MyTaskStatusFilterNotifier, SynchroTaskStatus?>(
+  _MyTaskStatusFilterNotifier.new,
+);
 
 class _ActiveWorkspaceTabNotifier extends Notifier<WorkspaceTab> {
   @override

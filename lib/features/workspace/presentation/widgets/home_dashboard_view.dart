@@ -16,6 +16,7 @@ import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -57,14 +58,11 @@ class HomeDashboardView extends ConsumerWidget {
   }
 
   void _openMyTasks(
-    BuildContext context, {
+    WidgetRef ref, {
     SynchroTaskStatus? initialFilter,
   }) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SynchroMyTasksScreen(initialStatusFilter: initialFilter),
-      ),
-    );
+    ref.read(myTaskStatusFilterProvider.notifier).select(initialFilter);
+    ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.myTask);
   }
 
   void _showTodayActivitiesSheet(
@@ -256,21 +254,9 @@ class HomeDashboardView extends ConsumerWidget {
         // 1. Synchro Header Breadcrumb, Presence/Inbox & Invite CTA
         Row(
           children: [
-            InkWell(
+            SynchroHeaderAvatar(
+              initials: initials,
               onTap: onOpenDrawer,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              child: CircleAvatar(
-                radius: 17,
-                backgroundColor: primaryInk,
-                child: Text(
-                  initials,
-                  style: TextStyle(
-                    color: isDark ? AppPalette.synchroBlack : Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -294,17 +280,11 @@ class HomeDashboardView extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 2),
                         Icon(
-                          Icons.chevron_right_rounded,
-                          size: 14,
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
                           color: mutedInk,
-                        ),
-                        Text(
-                          'Dashboard',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: primaryInk,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
                       ],
                     ),
@@ -326,14 +306,11 @@ class HomeDashboardView extends ConsumerWidget {
                 realtimeState.onlineMembers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _SynchroHeaderIconButton(
+                child: SynchroHeaderIconButton(
                   tooltip:
                       'Anggota online (${realtimeState.onlineMembers.length})',
                   onPressed: onOpenPresence,
                   icon: Icons.people_outline_rounded,
-                  cardBg: cardBg,
-                  borderColor: borderColor,
-                  iconColor: primaryInk,
                   badgeColor: realtimeState.isConnected
                       ? AppPalette.synchroGreenFg
                       : AppPalette.synchroOrange,
@@ -341,14 +318,11 @@ class HomeDashboardView extends ConsumerWidget {
               ),
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: _SynchroHeaderIconButton(
+              child: SynchroHeaderIconButton(
                 tooltip: 'Inbox aktivitas',
                 onPressed: () =>
                     showSynchroInboxSheet(context: context, ref: ref),
                 icon: Icons.notifications_none_rounded,
-                cardBg: cardBg,
-                borderColor: borderColor,
-                iconColor: primaryInk,
                 badgeColor: activities.any((a) => a.isMention)
                     ? AppPalette.synchroOrange
                     : null,
@@ -357,64 +331,34 @@ class HomeDashboardView extends ConsumerWidget {
             if (SupabaseConfig.isConfigured)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _SynchroHeaderIconButton(
+                child: SynchroHeaderIconButton(
                   tooltip: 'Sinkronkan',
                   onPressed: () =>
                       ref.read(workspaceControllerProvider.notifier).sync(),
                   icon: Icons.sync_rounded,
-                  cardBg: cardBg,
-                  borderColor: borderColor,
-                  iconColor: primaryInk,
                 ),
               )
             else
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _SynchroHeaderIconButton(
+                child: SynchroHeaderIconButton(
                   tooltip: 'Auth',
                   onPressed: () => context.go('/login'),
                   icon: Icons.login_outlined,
-                  cardBg: cardBg,
-                  borderColor: borderColor,
-                  iconColor: primaryInk,
                 ),
               ),
             if (workspace != null && role.canEdit)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: Tooltip(
-                  message: 'Undang anggota',
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: primaryInk,
-                      foregroundColor:
-                          isDark ? AppPalette.synchroBlack : Colors.white,
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                    ),
-                    onPressed: () =>
-                        showWorkspaceMembersSheet(context, workspace),
-                    child: const Text(
-                      'Invite',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                child: SynchroInviteButton(
+                  onPressed: () =>
+                      showWorkspaceMembersSheet(context, workspace),
                 ),
               ),
-            _SynchroHeaderIconButton(
+            SynchroHeaderIconButton(
               tooltip: 'Open navigation menu',
               onPressed: onOpenDrawer,
               icon: Icons.menu_rounded,
-              cardBg: cardBg,
-              borderColor: borderColor,
-              iconColor: primaryInk,
             ),
           ],
         ),
@@ -555,7 +499,7 @@ class HomeDashboardView extends ConsumerWidget {
           pagesCount: pages.length,
           summary: todaySummary,
           onTapKpiFilter: (filter) =>
-              _openMyTasks(context, initialFilter: filter),
+              _openMyTasks(ref, initialFilter: filter),
         ),
         const SizedBox(height: 12),
 
@@ -612,67 +556,5 @@ class HomeDashboardView extends ConsumerWidget {
       return at > 0 ? cleanEmail.substring(0, at) : cleanEmail;
     }
     return 'Teman';
-  }
-}
-
-class _SynchroHeaderIconButton extends StatelessWidget {
-  const _SynchroHeaderIconButton({
-    required this.tooltip,
-    required this.onPressed,
-    required this.icon,
-    required this.cardBg,
-    required this.borderColor,
-    required this.iconColor,
-    this.badgeColor,
-  });
-
-  final String tooltip;
-  final VoidCallback onPressed;
-  final IconData icon;
-  final Color cardBg;
-  final Color borderColor;
-  final Color iconColor;
-  final Color? badgeColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: borderColor, width: 1),
-          ),
-          child: IconButton(
-            tooltip: tooltip,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            onPressed: onPressed,
-            icon: Icon(icon, size: 18, color: iconColor),
-          ),
-        ),
-        if (badgeColor != null)
-          Positioned(
-            right: -2,
-            top: -2,
-            child: Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                color: badgeColor,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  width: 1.5,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }

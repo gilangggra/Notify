@@ -2,38 +2,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_task_calendar_and_board.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
-import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
+import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
+import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
+import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
-/// Layar interaktif "My Task" bergaya Synchro untuk mengelola seluruh tugas workspace
-/// dengan filter status, pencarian, toggle selesai langsung, dan detail modal.
-class SynchroMyTasksScreen extends ConsumerStatefulWidget {
-  const SynchroMyTasksScreen({
+/// Tab view "My Task" terintegrasi langsung di Bottom Navbar (`WorkspaceHomeScreen`)
+/// sehingga Bottom Navbar tetap tampil dan menyorot tab `My Task` saat aktif.
+class SynchroMyTasksTabView extends ConsumerStatefulWidget {
+  const SynchroMyTasksTabView({
     super.key,
-    this.initialStatusFilter,
+    required this.onOpenDrawer,
+    required this.onOpenWorkspaceSwitcher,
+    this.showCustomHeader = true,
   });
 
-  final SynchroTaskStatus? initialStatusFilter;
+  final VoidCallback onOpenDrawer;
+  final VoidCallback onOpenWorkspaceSwitcher;
+  final bool showCustomHeader;
 
   @override
-  ConsumerState<SynchroMyTasksScreen> createState() =>
-      _SynchroMyTasksScreenState();
+  ConsumerState<SynchroMyTasksTabView> createState() =>
+      _SynchroMyTasksTabViewState();
 }
 
-class _SynchroMyTasksScreenState extends ConsumerState<SynchroMyTasksScreen> {
+class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
   final TextEditingController _searchCtrl = TextEditingController();
-  SynchroTaskStatus? _statusFilter;
   String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _statusFilter = widget.initialStatusFilter;
-  }
 
   @override
   void dispose() {
@@ -45,12 +48,22 @@ class _SynchroMyTasksScreenState extends ConsumerState<SynchroMyTasksScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final workspace = ref.watch(activeWorkspaceProvider).value;
+    final members =
+        ref.watch(activeWorkspaceMembersProvider).value ?? const [];
+    final user = ref.watch(currentUserProvider);
     final tasksAsync = ref.watch(synchroTasksProvider);
+    final meetings =
+        ref.watch(synchroMeetingsProvider).value ??
+            const <SynchroMeetingModel>[];
     final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
     final actorName = ref.watch(synchroActorNameProvider);
+    final statusFilter = ref.watch(myTaskStatusFilterProvider);
 
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final primaryInk =
@@ -58,287 +71,352 @@ class _SynchroMyTasksScreenState extends ConsumerState<SynchroMyTasksScreen> {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Task'),
-        actions: [
-          if (canEdit)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-                onPressed: () =>
-                    showCreateSynchroTaskSheet(context: context, ref: ref),
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text(
-                  'Create Task',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: 'Cari tugas atau tag...',
-                    prefixIcon: Icon(Icons.search_rounded, color: mutedInk),
-                    fillColor: cardBg,
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _StatusFilterChip(
-                        label: 'All',
-                        selected: _statusFilter == null,
-                        onTap: () => setState(() => _statusFilter = null),
-                      ),
-                      const SizedBox(width: 6),
-                      for (final st in SynchroTaskStatus.values) ...[
-                        _StatusFilterChip(
-                          label: st.label,
-                          selected: _statusFilter == st,
-                          onTap: () => setState(() => _statusFilter = st),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: tasksAsync.when(
-              data: (tasks) {
-                final q = _query.trim().toLowerCase();
-                final filtered = tasks.where((t) {
-                  if (_statusFilter != null && t.status != _statusFilter) {
-                    return false;
-                  }
-                  if (q.isEmpty) return true;
-                  return t.title.toLowerCase().contains(q) ||
-                      t.description.toLowerCase().contains(q) ||
-                      t.tags.any((tag) => tag.toLowerCase().contains(q));
-                }).toList();
+    final displayName = user?.displayName?.trim().isNotEmpty == true
+        ? user!.displayName!.trim()
+        : actorName;
+    final initials =
+        displayName.isEmpty ? 'S' : displayName.substring(0, 1).toUpperCase();
 
-                if (filtered.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.task_alt_rounded,
-                              size: 40,
-                              color: mutedInk,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              tasks.isEmpty
-                                  ? 'Belum ada tugas'
-                                  : 'Tidak ada tugas yang cocok',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              canEdit
-                                  ? 'Buat tugas baru untuk mulai melacak progres & deadline tim.'
-                                  : 'Belum ada tugas di filter ini.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: mutedInk,
+    final collaboratorNames = <String>{
+      displayName,
+      for (final m in members) m.email.split('@').first,
+    }.toList();
+
+    return tasksAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(child: Text('Gagal memuat tugas: $err')),
+      data: (tasks) {
+        final q = _query.trim().toLowerCase();
+        final filtered = tasks.where((t) {
+          if (statusFilter != null && t.status != statusFilter) {
+            return false;
+          }
+          if (q.isEmpty) return true;
+          return t.title.toLowerCase().contains(q) ||
+              t.description.toLowerCase().contains(q) ||
+              t.tags.any((tag) => tag.toLowerCase().contains(q));
+        }).toList();
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            8,
+            AppSpacing.md,
+            96,
+          ),
+          children: [
+            if (widget.showCustomHeader) ...[
+              // Top Bar: Avatar + Breadcrumb (Workspace > My Task) + Search/Inbox/Invite/Drawer
+              Row(
+                children: [
+                  SynchroHeaderAvatar(
+                    initials: initials,
+                    onTap: widget.onOpenDrawer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: widget.onOpenWorkspaceSwitcher,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              workspace?.name ?? 'Synchro',
+                              style: TextStyle(
+                                color: primaryInk,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            if (canEdit && tasks.isEmpty) ...[
-                              const SizedBox(height: 14),
-                              FilledButton.icon(
-                                onPressed: () => showCreateSynchroTaskSheet(
-                                  context: context,
-                                  ref: ref,
-                                ),
-                                icon: const Icon(Icons.add_rounded),
-                                label: const Text('Create Task'),
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: mutedInk,
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, index) {
-                    final task = filtered[index];
-                    final isDone = task.status == SynchroTaskStatus.done;
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: borderColor),
+                  ),
+                  SynchroHeaderIconButton(
+                    tooltip: 'Cari global',
+                    onPressed: () =>
+                        showGlobalSearchSheet(context: context, ref: ref),
+                    icon: Icons.search_rounded,
+                  ),
+                  const SizedBox(width: 6),
+                  SynchroHeaderIconButton(
+                    tooltip: 'Inbox aktivitas',
+                    onPressed: () =>
+                        showSynchroInboxSheet(context: context, ref: ref),
+                    icon: Icons.notifications_none_rounded,
+                  ),
+                  if (workspace != null && canEdit) ...[
+                    const SizedBox(width: 6),
+                    SynchroInviteButton(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) =>
+                            WorkspaceMembersSheet(workspace: workspace),
                       ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        onTap: () => showSynchroTaskDetailModal(
-                          context: context,
-                          task: task,
+                    ),
+                  ],
+                  const SizedBox(width: 6),
+                  SynchroHeaderIconButton(
+                    tooltip: 'Open navigation menu',
+                    onPressed: widget.onOpenDrawer,
+                    icon: Icons.menu_rounded,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Sub-header: My Task + status aktif + Collaborators + Create Task CTA
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'My Task',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: AppPalette.synchroGreenFg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Aktif',
+                      style: TextStyle(
+                        color: mutedInk,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SynchroAvatarStack(
+                      names: collaboratorNames,
+                      size: 24,
+                      maxVisible: 2,
+                    ),
+                    if (canEdit) ...[
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: primaryInk,
+                          foregroundColor:
+                              isDark ? AppPalette.synchroBlack : Colors.white,
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              if (canEdit)
-                                IconButton(
-                                  tooltip: isDone
-                                      ? 'Buka kembali tugas'
-                                      : 'Tandai selesai',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () {
-                                    ref
-                                        .read(synchroRepositoryProvider)
-                                        .updateTask(
-                                          id: task.id,
-                                          status: isDone
-                                              ? SynchroTaskStatus.inProgress
-                                              : SynchroTaskStatus.done,
-                                          progress: isDone ? 50 : 100,
-                                          workspaceId: task.workspaceId,
-                                          actorName: actorName,
-                                          taskTitleForLog: task.title,
-                                        );
-                                  },
-                                  icon: Icon(
-                                    isDone
-                                        ? Icons.check_circle_rounded
-                                        : Icons.radio_button_unchecked_rounded,
-                                    color: isDone
-                                        ? AppPalette.synchroGreenFg
-                                        : primaryInk,
-                                  ),
-                                ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            task.title,
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                              decoration: isDone
-                                                  ? TextDecoration.lineThrough
-                                                  : null,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: switch (task.priority) {
-                                              SynchroPriority.urgent => isDark
-                                                  ? AppPalette.synchroRedBgDark
-                                                  : AppPalette.synchroRedBg,
-                                              SynchroPriority.medium => isDark
-                                                  ? AppPalette
-                                                      .synchroPeachBgDark
-                                                  : AppPalette.synchroPeachBg,
-                                              SynchroPriority.normal => isDark
-                                                  ? AppPalette
-                                                      .synchroSoftFillDark
-                                                  : AppPalette
-                                                      .synchroSoftFillLight,
-                                            },
-                                            borderRadius:
-                                                BorderRadius.circular(5),
-                                          ),
-                                          child: Text(
-                                            task.priority.label,
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: switch (task.priority) {
-                                                SynchroPriority.urgent =>
-                                                  AppPalette.synchroRedFg,
-                                                SynchroPriority.medium =>
-                                                  AppPalette.synchroPeachFg,
-                                                SynchroPriority.normal =>
-                                                  mutedInk,
-                                              },
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${task.status.label} • ${formatShortIndonesianDate(task.dueDate)}'
-                                      '${task.timeSlot != null ? " (${task.timeSlot})" : ""}',
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: mutedInk,
-                                        fontSize: 11.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                color: mutedInk,
-                              ),
-                            ],
+                        onPressed: () => showCreateSynchroTaskSheet(
+                          context: context,
+                          ref: ref,
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text(
+                          'Create Task',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Search task... + Filter Status Chips
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Search task...',
+                prefixIcon: Icon(Icons.search_rounded, size: 18, color: mutedInk),
+                filled: true,
+                fillColor: cardBg,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderSide: BorderSide(color: primaryInk),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _StatusFilterChip(
+                    label: 'All',
+                    selected: statusFilter == null,
+                    onTap: () => ref
+                        .read(myTaskStatusFilterProvider.notifier)
+                        .select(null),
+                  ),
+                  const SizedBox(width: 6),
+                  for (final st in SynchroTaskStatus.values) ...[
+                    _StatusFilterChip(
+                      label: st.label,
+                      selected: statusFilter == st,
+                      onTap: () => ref
+                          .read(myTaskStatusFilterProvider.notifier)
+                          .select(st),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // 1. Task Calendar Card
+            SynchroTaskCalendarCard(
+              tasks: filtered,
+              meetings: meetings,
+              onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
+              onCreateTaskOnDate: (day) {
+                if (!canEdit) return;
+                showCreateSynchroTaskSheet(
+                  context: context,
+                  ref: ref,
+                  initialDueDate: day,
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(child: Text('Gagal memuat tugas: $err')),
+              onScheduleMeeting: canEdit
+                  ? () => showScheduleSynchroMeetingSheet(
+                        context: context,
+                        ref: ref,
+                      )
+                  : null,
             ),
+            const SizedBox(height: 16),
+
+            // 2. All Task Multi-View Section (Spreadsheet | Timeline | Kanban)
+            SynchroAllTasksSection(
+              tasks: filtered,
+              onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
+              onCreateTaskWithStatus: (status) {
+                if (!canEdit) return;
+                showCreateSynchroTaskSheet(
+                  context: context,
+                  ref: ref,
+                  initialStatus: status,
+                );
+              },
+            ),
+            if (filtered.isEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Text(
+                  tasks.isEmpty
+                      ? 'Belum ada tugas. Ketuk Create Task untuk membuat tugas pertama.'
+                      : 'Tidak ada tugas yang cocok dengan filter atau pencarian.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: mutedInk, fontSize: 12.5),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Layar standalone "My Task" (dipakai bila dibuka via push route).
+class SynchroMyTasksScreen extends ConsumerWidget {
+  const SynchroMyTasksScreen({
+    super.key,
+    this.initialStatusFilter,
+  });
+
+  final SynchroTaskStatus? initialStatusFilter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? AppPalette.synchroBgDark : AppPalette.synchroBgLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    if (initialStatusFilter != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(myTaskStatusFilterProvider.notifier).select(initialStatusFilter);
+      });
+    }
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: isDark ? AppPalette.synchroCardDark : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          'My Task',
+          style: TextStyle(
+            color: primaryInk,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
           ),
-        ],
+        ),
+      ),
+      body: SynchroMyTasksTabView(
+        showCustomHeader: false,
+        onOpenDrawer: () {},
+        onOpenWorkspaceSwitcher: () {},
       ),
     );
   }
