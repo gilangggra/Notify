@@ -59,6 +59,7 @@ class DatabaseRepository {
     String? pageId,
     String title = 'Untitled Database',
     String? icon,
+    bool createDefaultFields = true,
   }) async {
     final now = DateTime.now().toUtc();
     final dbId = _uuid.v4();
@@ -86,32 +87,34 @@ class DatabaseRepository {
             ),
           );
 
-      await _db.into(_db.databaseFields).insert(
-            DatabaseFieldsCompanion.insert(
-              id: titleFieldId,
-              databaseId: dbId,
-              name: 'Nama',
-              fieldType: DatabaseFieldType.text.value,
-              position: const Value(0),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-
-      await _db.into(_db.databaseFields).insert(
-            DatabaseFieldsCompanion.insert(
-              id: statusFieldId,
-              databaseId: dbId,
-              name: 'Status',
-              fieldType: DatabaseFieldType.select.value,
-              optionsJson: Value(
-                jsonEncode(statusOptions.map((o) => o.toJson()).toList()),
+      if (createDefaultFields) {
+        await _db.into(_db.databaseFields).insert(
+              DatabaseFieldsCompanion.insert(
+                id: titleFieldId,
+                databaseId: dbId,
+                name: 'Nama',
+                fieldType: DatabaseFieldType.text.value,
+                position: const Value(0),
+                createdAt: now,
+                updatedAt: now,
               ),
-              position: const Value(1),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
+            );
+
+        await _db.into(_db.databaseFields).insert(
+              DatabaseFieldsCompanion.insert(
+                id: statusFieldId,
+                databaseId: dbId,
+                name: 'Status',
+                fieldType: DatabaseFieldType.select.value,
+                optionsJson: Value(
+                  jsonEncode(statusOptions.map((o) => o.toJson()).toList()),
+                ),
+                position: const Value(1),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
     });
 
     _pushInBackground();

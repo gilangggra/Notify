@@ -10,6 +10,8 @@ Future<String?> showTextPromptDialog({
   String initialValue = '',
   String confirmLabel = 'Simpan',
   TextInputType keyboardType = TextInputType.text,
+  int maxLines = 1,
+  int? minLines,
 }) {
   return showDialog<String>(
     context: context,
@@ -20,6 +22,8 @@ Future<String?> showTextPromptDialog({
       initialValue: initialValue,
       confirmLabel: confirmLabel,
       keyboardType: keyboardType,
+      maxLines: maxLines,
+      minLines: minLines,
     ),
   );
 }
@@ -32,6 +36,8 @@ class _TextPromptDialog extends StatefulWidget {
     required this.initialValue,
     required this.confirmLabel,
     required this.keyboardType,
+    required this.maxLines,
+    this.minLines,
   });
 
   final String title;
@@ -40,6 +46,8 @@ class _TextPromptDialog extends StatefulWidget {
   final String initialValue;
   final String confirmLabel;
   final TextInputType keyboardType;
+  final int maxLines;
+  final int? minLines;
 
   @override
   State<_TextPromptDialog> createState() => _TextPromptDialogState();
@@ -68,11 +76,15 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
         controller: _controller,
         autofocus: true,
         keyboardType: widget.keyboardType,
+        maxLines: widget.maxLines,
+        minLines: widget.minLines,
         decoration: InputDecoration(
           labelText: widget.labelText,
           hintText: widget.hintText,
         ),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
+        onSubmitted: widget.maxLines == 1
+            ? (value) => Navigator.of(context).pop(value)
+            : null,
       ),
       actions: [
         TextButton(
