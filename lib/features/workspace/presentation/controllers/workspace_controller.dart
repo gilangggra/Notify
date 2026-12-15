@@ -28,6 +28,21 @@ final activeWorkspaceTabProvider =
   _ActiveWorkspaceTabNotifier.new,
 );
 
+/// Menentukan apakah tab Pages menampilkan daftar halaman (Apple Notes master list)
+/// atau langsung membuka editor halaman aktif.
+class _PagesShowingListNotifier extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void showList() => state = true;
+  void showEditor() => state = false;
+}
+
+final pagesShowingListProvider =
+    NotifierProvider<_PagesShowingListNotifier, bool>(
+  _PagesShowingListNotifier.new,
+);
+
 /// State kata kunci pencarian halaman di sidebar/drawer.
 class _SearchQueryNotifier extends Notifier<String> {
   @override
@@ -92,6 +107,7 @@ class WorkspaceController extends AsyncNotifier<void> {
     if (created != null) {
       ref.read(selectedDatabaseIdProvider.notifier).select(null);
       ref.read(selectedPageIdProvider.notifier).select(created.id);
+      ref.read(pagesShowingListProvider.notifier).showEditor();
       ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.pages);
     }
     return created;

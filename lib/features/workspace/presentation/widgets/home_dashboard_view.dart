@@ -12,16 +12,24 @@ import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
 import 'package:notify/features/workspace/presentation/widgets/page_template_sheet.dart';
+import 'package:notify/features/workspace/presentation/widgets/synchro_dashboard_widgets.dart';
+import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
+import 'package:notify/features/workspace/presentation/widgets/workspace_drawer.dart';
 
-/// Beranda utama bergaya iOS 18 Native HIG (Apple Notes, Reminders & Things 3):
-/// Large Title, Spotlight Search + AI pill, Widget Kegiatan Hari Ini ala Apple Calendar,
-/// Grid 2x2 Apple Reminders dengan counter, dan daftar Inset Grouped.
+/// Beranda utama mobile bergaya Synchro SaaS lengkap dengan seluruh fungsionalitasnya:
+/// Create Task, New Project, Schedule Meeting, My Tasks, KPI Analytics,
+/// Time-based Activity Map, Milestone Tracker, Detail Modal ber-`@mention`/Like/Lampiran,
+/// Upcoming Meeting, Team Invite, dan Inbox.
 class HomeDashboardView extends ConsumerWidget {
   const HomeDashboardView({
     super.key,
@@ -37,6 +45,7 @@ class HomeDashboardView extends ConsumerWidget {
   void _openPage(WidgetRef ref, String pageId) {
     ref.read(selectedDatabaseIdProvider.notifier).select(null);
     ref.read(selectedPageIdProvider.notifier).select(pageId);
+    ref.read(pagesShowingListProvider.notifier).showEditor();
     ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.pages);
   }
 
@@ -47,23 +56,40 @@ class HomeDashboardView extends ConsumerWidget {
         .select(WorkspaceTab.databases);
   }
 
+  void _openMyTasks(
+    BuildContext context, {
+    SynchroTaskStatus? initialFilter,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SynchroMyTasksScreen(initialStatusFilter: initialFilter),
+      ),
+    );
+  }
+
   void _showTodayActivitiesSheet(
     BuildContext context,
     WidgetRef ref,
     TodayActivitiesSummary summary,
+    List<SynchroTaskModel> tasks,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
-    final green = isDark ? AppPalette.iosGreenDark : AppPalette.iosGreen;
-    final sepColor =
-        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor:
-          isDark ? AppPalette.cardBgDark : AppPalette.groupedBgLight,
+          isDark ? AppPalette.synchroBgDark : AppPalette.synchroBgLight,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -85,32 +111,31 @@ class HomeDashboardView extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color:
-                        isDark ? const Color(0xFF2C2C2E) : AppPalette.cardBgLight,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: borderColor),
                   ),
                   child: const Text(
-                    'Belum ada checklist atau jadwal database untuk hari ini. '
-                    'Buat checklist di halaman atau tambah baris dengan tanggal hari ini di Calendar/Table.',
+                    'Belum ada tugas, meeting, checklist, atau jadwal database untuk hari ini.',
                   ),
                 )
               else
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 360),
                   child: Material(
-                    color: isDark
-                        ? const Color(0xFF2C2C2E)
-                        : AppPalette.cardBgLight,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    color: cardBg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      side: BorderSide(color: borderColor),
+                    ),
                     clipBehavior: Clip.antiAlias,
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: summary.items.length,
                       separatorBuilder: (_, _) => Divider(
-                        height: 0.5,
-                        thickness: 0.5,
-                        indent: 52,
-                        color: sepColor.withValues(alpha: 0.6),
+                        height: 1,
+                        thickness: 1,
+                        color: borderColor,
                       ),
                       itemBuilder: (_, index) {
                         final item = summary.items[index];
@@ -119,7 +144,9 @@ class HomeDashboardView extends ConsumerWidget {
                             item.isDone
                                 ? Icons.check_circle_rounded
                                 : Icons.radio_button_unchecked_rounded,
-                            color: item.isDone ? green : accent,
+                            color: item.isDone
+                                ? AppPalette.synchroGreenFg
+                                : primaryInk,
                           ),
                           title: Text(
                             item.title,
@@ -129,16 +156,27 @@ class HomeDashboardView extends ConsumerWidget {
                                   )
                                 : null,
                           ),
-                          subtitle: Text(item.sourceLabel),
+                          subtitle: Text(
+                            item.sourceLabel,
+                            style: TextStyle(color: mutedInk),
+                          ),
                           trailing: Icon(
                             Icons.chevron_right_rounded,
-                            color: isDark
-                                ? AppPalette.secondaryLabelDark
-                                : AppPalette.secondaryLabelLight,
+                            color: mutedInk,
                           ),
                           onTap: () {
                             Navigator.of(sheetContext).pop();
-                            if (item.pageId != null) {
+                            if (item.synchroTaskId != null) {
+                              final matched = tasks
+                                  .where((t) => t.id == item.synchroTaskId)
+                                  .firstOrNull;
+                              if (matched != null) {
+                                showSynchroTaskDetailModal(
+                                  context: context,
+                                  task: matched,
+                                );
+                              }
+                            } else if (item.pageId != null) {
                               _openPage(ref, item.pageId!);
                             } else if (item.databaseId != null) {
                               _openDatabase(ref, item.databaseId!);
@@ -166,6 +204,14 @@ class HomeDashboardView extends ConsumerWidget {
     final pages = ref.watch(activePagesProvider).value ?? const <PageNode>[];
     final databases =
         ref.watch(workspaceDatabasesProvider).value ?? const <DatabaseModel>[];
+    final projects =
+        ref.watch(synchroProjectsProvider).value ?? const <SynchroProjectModel>[];
+    final tasks =
+        ref.watch(synchroTasksProvider).value ?? const <SynchroTaskModel>[];
+    final meetings =
+        ref.watch(synchroMeetingsProvider).value ?? const <SynchroMeetingModel>[];
+    final activities =
+        ref.watch(synchroActivitiesProvider).value ?? const <SynchroActivityModel>[];
     final favoriteIds = ref.watch(favoritePageIdsProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
     final todaySummary = ref.watch(todayActivitiesProvider).value ??
@@ -175,18 +221,16 @@ class HomeDashboardView extends ConsumerWidget {
         );
 
     final greetingName = _resolveGreetingName(user?.displayName, user?.email);
-    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
-    final iosOrange = isDark ? AppPalette.iosOrangeDark : AppPalette.iosOrange;
-    final iosPurple = isDark ? AppPalette.iosPurpleDark : AppPalette.iosPurple;
-    final iosGreen = isDark ? AppPalette.iosGreenDark : AppPalette.iosGreen;
-    final iosRed = isDark ? AppPalette.iosRedDark : AppPalette.iosRed;
-    final secondaryLabel =
-        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
-    final cardBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
-    final searchFill =
-        isDark ? AppPalette.searchFillDark : AppPalette.searchFillLight;
-    final separatorColor =
-        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+    final initials =
+        greetingName.isEmpty ? 'N' : greetingName.substring(0, 1).toUpperCase();
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
     final sortedPages = [...pages]
       ..sort((a, b) {
@@ -196,18 +240,39 @@ class HomeDashboardView extends ConsumerWidget {
         return b.updatedAt.compareTo(a.updatedAt);
       });
 
+    final isCompletelyEmpty = pages.isEmpty &&
+        databases.isEmpty &&
+        projects.isEmpty &&
+        tasks.isEmpty;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        6,
+        8,
         AppSpacing.md,
-        88,
+        96,
       ),
       children: [
-        // 1. iOS Large Title Header + Minimal Actions
+        // 1. Synchro Header Breadcrumb, Presence/Inbox & Invite CTA
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            InkWell(
+              onTap: onOpenDrawer,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: CircleAvatar(
+                radius: 17,
+                backgroundColor: primaryInk,
+                child: Text(
+                  initials,
+                  style: TextStyle(
+                    color: isDark ? AppPalette.synchroBlack : Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,37 +280,41 @@ class HomeDashboardView extends ConsumerWidget {
                   InkWell(
                     onTap: onOpenWorkspaceSwitcher,
                     borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 1),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              workspace?.name ?? 'My Workspace',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: iosBlue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            workspace?.name ?? 'My Workspace',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: mutedInk,
+                              fontWeight: FontWeight.w500,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: iosBlue,
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 14,
+                          color: mutedInk,
+                        ),
+                        Text(
+                          'Dashboard',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: primaryInk,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Text(
                     'Halo, $greetingName',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -257,79 +326,128 @@ class HomeDashboardView extends ConsumerWidget {
                 realtimeState.onlineMembers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _IosHeaderIconButton(
+                child: _SynchroHeaderIconButton(
                   tooltip:
                       'Anggota online (${realtimeState.onlineMembers.length})',
                   onPressed: onOpenPresence,
                   icon: Icons.people_outline_rounded,
-                  iconColor: iosBlue,
-                  backgroundColor: cardBg,
-                  badgeColor:
-                      realtimeState.isConnected ? iosGreen : iosOrange,
+                  cardBg: cardBg,
+                  borderColor: borderColor,
+                  iconColor: primaryInk,
+                  badgeColor: realtimeState.isConnected
+                      ? AppPalette.synchroGreenFg
+                      : AppPalette.synchroOrange,
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: _SynchroHeaderIconButton(
+                tooltip: 'Inbox aktivitas',
+                onPressed: () =>
+                    showSynchroInboxSheet(context: context, ref: ref),
+                icon: Icons.notifications_none_rounded,
+                cardBg: cardBg,
+                borderColor: borderColor,
+                iconColor: primaryInk,
+                badgeColor: activities.any((a) => a.isMention)
+                    ? AppPalette.synchroOrange
+                    : null,
+              ),
+            ),
             if (SupabaseConfig.isConfigured)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _IosHeaderIconButton(
+                child: _SynchroHeaderIconButton(
                   tooltip: 'Sinkronkan',
                   onPressed: () =>
                       ref.read(workspaceControllerProvider.notifier).sync(),
                   icon: Icons.sync_rounded,
-                  iconColor: iosBlue,
-                  backgroundColor: cardBg,
+                  cardBg: cardBg,
+                  borderColor: borderColor,
+                  iconColor: primaryInk,
                 ),
               )
             else
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: _IosHeaderIconButton(
+                child: _SynchroHeaderIconButton(
                   tooltip: 'Auth',
                   onPressed: () => context.go('/login'),
                   icon: Icons.login_outlined,
-                  iconColor: iosBlue,
-                  backgroundColor: cardBg,
+                  cardBg: cardBg,
+                  borderColor: borderColor,
+                  iconColor: primaryInk,
                 ),
               ),
-            _IosHeaderIconButton(
+            if (workspace != null && role.canEdit)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Tooltip(
+                  message: 'Undang anggota',
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primaryInk,
+                      foregroundColor:
+                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                    ),
+                    onPressed: () =>
+                        showWorkspaceMembersSheet(context, workspace),
+                    child: const Text(
+                      'Invite',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            _SynchroHeaderIconButton(
               tooltip: 'Open navigation menu',
               onPressed: onOpenDrawer,
               icon: Icons.menu_rounded,
-              iconColor: theme.colorScheme.onSurface,
-              backgroundColor: cardBg,
+              cardBg: cardBg,
+              borderColor: borderColor,
+              iconColor: primaryInk,
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
 
-        // 2. iOS Spotlight Search Bar + Tinted AI Mode Pill
+        // 2. Search Bar + Jet Black AI Mode Pill
         Row(
           children: [
             Expanded(
               child: InkWell(
                 onTap: () => showGlobalSearchSheet(context: context, ref: ref),
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: Container(
                   height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: searchFill,
-                    borderRadius: BorderRadius.circular(11),
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: borderColor, width: 1),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.search_rounded,
-                        size: 19,
-                        color: secondaryLabel,
-                      ),
+                      Icon(Icons.search_rounded, size: 18, color: mutedInk),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Search',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: secondaryLabel,
+                          'Search projects, tasks...',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: mutedInk,
+                            fontSize: 12.5,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -343,34 +461,37 @@ class HomeDashboardView extends ConsumerWidget {
               label: 'Tanya Workspace',
               child: Tooltip(
                 message: 'Tanya Workspace',
-                child: InkWell(
-                  onTap: () => showWorkspaceQaSheet(context: context, ref: ref),
-                  borderRadius: BorderRadius.circular(11),
-                  child: Container(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: iosBlue.withValues(alpha: isDark ? 0.22 : 0.12),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.auto_awesome,
-                          size: 15,
-                          color: iosBlue,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'AI mode',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: iosBlue,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5,
+                child: Material(
+                  color: primaryInk,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: () =>
+                        showWorkspaceQaSheet(context: context, ref: ref),
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome,
+                            size: 14,
+                            color: AppPalette.synchroOrange,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 5),
+                          Text(
+                            'AI mode',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: isDark
+                                  ? AppPalette.synchroBlack
+                                  : Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -378,277 +499,108 @@ class HomeDashboardView extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
 
-        // 3. Apple Calendar + Things 3 "Kegiatan Hari Ini" Widget Card
-        _IosTodayWidgetCard(
-          summary: todaySummary,
-          pagesCount: pages.length,
-          isDark: isDark,
+        // 3. Quick Actions 2x2 Grid (langsung aksi nyata Synchro + kompatibel empty workspace)
+        SynchroQuickActionsSection(
+          isEmptyWorkspace: isCompletelyEmpty,
           canEdit: role.canEdit,
-          accentColor: iosBlue,
-          redColor: iosRed,
-          cardBg: cardBg,
-          secondaryLabel: secondaryLabel,
-          separatorColor: separatorColor,
-          onOpenDetails: () =>
-              _showTodayActivitiesSheet(context, ref, todaySummary),
-          onPrimaryAction: () async {
-            if (todaySummary.items.isNotEmpty) {
-              _showTodayActivitiesSheet(context, ref, todaySummary);
-              return;
-            }
-            if (pages.isNotEmpty) {
-              _openPage(ref, sortedPages.first.id);
-              return;
-            }
-            if (role.canEdit) {
-              await ref
-                  .read(workspaceControllerProvider.notifier)
-                  .createPage();
-            }
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // 4. Apple Reminders 2x2 Smart Summary Grid
-        Row(
-          children: [
-            Expanded(
-              child: _IosReminderStatCard(
-                label: 'Pages',
-                countLabel: '${pages.length}',
-                icon: Icons.description_rounded,
-                circleColor: iosBlue,
-                cardBg: cardBg,
-                secondaryLabel: secondaryLabel,
-                onTap: () => ref
-                    .read(activeWorkspaceTabProvider.notifier)
-                    .select(WorkspaceTab.pages),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _IosReminderStatCard(
-                label: 'Database',
-                countLabel: '${databases.length}',
-                icon: Icons.table_chart_rounded,
-                circleColor: iosOrange,
-                cardBg: cardBg,
-                secondaryLabel: secondaryLabel,
-                onTap: () => ref
-                    .read(activeWorkspaceTabProvider.notifier)
-                    .select(WorkspaceTab.databases),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _IosReminderStatCard(
-                label: 'Template',
-                countLabel: '4',
-                icon: Icons.auto_awesome_mosaic_rounded,
-                circleColor: iosPurple,
-                cardBg: cardBg,
-                secondaryLabel: secondaryLabel,
-                onTap: role.canEdit
-                    ? () => showPageTemplatePickerSheet(context: context, ref: ref)
-                    : () => ref
-                        .read(activeWorkspaceTabProvider.notifier)
-                        .select(WorkspaceTab.pages),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _IosReminderStatCard(
-                label: 'Import',
-                countLabel: 'MD',
-                icon: Icons.upload_file_rounded,
-                circleColor: iosGreen,
-                cardBg: cardBg,
-                secondaryLabel: secondaryLabel,
-                onTap: role.canEdit
-                    ? () => showWorkspaceImportSheet(context: context, ref: ref)
-                    : () => showPagePortabilitySheet(
-                          context: context,
-                          ref: ref,
-                          page: pages.isNotEmpty ? pages.first : null,
-                          canEdit: false,
-                        ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // 5. Apple Notes / iOS Inset Grouped "Quick Actions" List
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Quick Actions',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(0, 26),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                onPressed: () => ref
-                    .read(activeWorkspaceTabProvider.notifier)
-                    .select(WorkspaceTab.pages),
-                child: Text(
-                  'See All',
-                  style: TextStyle(
-                    color: iosBlue,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13.5,
+          onCreatePage: () =>
+              ref.read(workspaceControllerProvider.notifier).createPage(),
+          onCreateTask: () =>
+              showCreateSynchroTaskSheet(context: context, ref: ref),
+          onOpenTemplates: () =>
+              showPageTemplatePickerSheet(context: context, ref: ref),
+          onScheduleMeeting: () =>
+              showScheduleSynchroMeetingSheet(context: context, ref: ref),
+          onOpenImport: role.canEdit
+              ? () => showWorkspaceImportSheet(context: context, ref: ref)
+              : () => showPagePortabilitySheet(
+                    context: context,
+                    ref: ref,
+                    page: pages.isNotEmpty ? pages.first : null,
+                    canEdit: false,
                   ),
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(height: 12),
+
+        // 4. Kegiatan Hari Ini & Today Projects Carousel (buka Detail Modal persisted)
+        SynchroTodayProjectsSection(
+          summary: todaySummary,
+          projects: projects,
+          tasks: tasks,
+          pages: sortedPages,
+          favoriteIds: favoriteIds,
+          canEdit: role.canEdit,
+          onOpenAgendaSheet: () =>
+              _showTodayActivitiesSheet(context, ref, todaySummary, tasks),
+          onCreateProject: () =>
+              showCreateSynchroProjectSheet(context: context, ref: ref),
+          onTapProject: (project) =>
+              showSynchroProjectDetailModal(context: context, project: project),
+          onTapTask: (task) =>
+              showSynchroTaskDetailModal(context: context, task: task),
+          onTapPage: (page) => showSynchroPageDetailModal(
+            context: context,
+            page: page,
+            onOpenInEditor: () => _openPage(ref, page.id),
           ),
         ),
-        const SizedBox(height: 4),
-        Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: _buildInsetGroupedRows(
-              context: context,
-              ref: ref,
-              pages: pages,
-              sortedPages: sortedPages,
-              databases: databases,
-              favoriteIds: favoriteIds,
-              canEdit: role.canEdit,
-              iosBlue: iosBlue,
-              iosOrange: iosOrange,
-              iosPurple: iosPurple,
-              secondaryLabel: secondaryLabel,
-              separatorColor: separatorColor,
-            ),
-          ),
+        const SizedBox(height: 12),
+
+        // 5. 4-KPI Stat Grid (tap membuka My Tasks sesuai filter status)
+        SynchroKpiGrid(
+          projectsCount: projects.length,
+          tasks: tasks,
+          pagesCount: pages.length,
+          summary: todaySummary,
+          onTapKpiFilter: (filter) =>
+              _openMyTasks(context, initialFilter: filter),
+        ),
+        const SizedBox(height: 12),
+
+        // 6. Time-based Activity Map (terhubung ke Tasks/Projects/Meetings nyata)
+        SynchroActivityMapCard(
+          tasks: tasks,
+          projects: projects,
+          meetings: meetings,
+          onTapTask: (task) =>
+              showSynchroTaskDetailModal(context: context, task: task),
+          onTapProject: (project) =>
+              showSynchroProjectDetailModal(context: context, project: project),
+        ),
+        const SizedBox(height: 12),
+
+        // 7. Milestone Tracker Dual Bar Chart (Target vs Actual live dari tugas)
+        SynchroMilestoneTrackerCard(
+          tasks: tasks,
+          projectsCount: projects.length + pages.length,
+          completedCount: todaySummary.completedCount,
+        ),
+        const SizedBox(height: 12),
+
+        // 8. Upcoming Meeting Scheduler Card
+        SynchroUpcomingMeetingsCard(
+          meetings: meetings,
+          canEdit: role.canEdit,
+          onScheduleMeeting: () =>
+              showScheduleSynchroMeetingSheet(context: context, ref: ref),
+          onDeleteMeeting: (id) =>
+              ref.read(synchroRepositoryProvider).deleteMeeting(id),
+        ),
+        const SizedBox(height: 12),
+
+        // 9. Activity Feed & Inbox Card
+        SynchroRecentActivityFeedCard(
+          activities: activities,
+          pages: sortedPages,
+          databases: databases,
+          onTapPage: (page) => _openPage(ref, page.id),
+          onTapDatabase: (db) => _openDatabase(ref, db.id),
+          onOpenInbox: () => showSynchroInboxSheet(context: context, ref: ref),
         ),
       ],
     );
-  }
-
-  List<Widget> _buildInsetGroupedRows({
-    required BuildContext context,
-    required WidgetRef ref,
-    required List<PageNode> pages,
-    required List<PageNode> sortedPages,
-    required List<DatabaseModel> databases,
-    required Set<String> favoriteIds,
-    required bool canEdit,
-    required Color iosBlue,
-    required Color iosOrange,
-    required Color iosPurple,
-    required Color secondaryLabel,
-    required Color separatorColor,
-  }) {
-    final rows = <Widget>[];
-
-    if (pages.isEmpty && databases.isEmpty) {
-      if (canEdit) {
-        rows.add(
-          _IosGroupedRow(
-            icon: Icons.note_add_rounded,
-            circleColor: iosBlue,
-            title: 'Buat Halaman Pertama',
-            subtitle: 'Mulai catatan dengan block editor',
-            trailingText: 'Baru',
-            secondaryLabel: secondaryLabel,
-            onTap: () =>
-                ref.read(workspaceControllerProvider.notifier).createPage(),
-          ),
-        );
-        rows.add(
-          _IosGroupedRow(
-            icon: Icons.auto_awesome_mosaic_rounded,
-            circleColor: iosPurple,
-            title: 'Dari Template',
-            subtitle: 'Catatan Rapat, Brief Proyek, Review',
-            trailingText: '4 siap',
-            secondaryLabel: secondaryLabel,
-            onTap: () =>
-                showPageTemplatePickerSheet(context: context, ref: ref),
-          ),
-        );
-      } else {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Text(
-              'Belum ada halaman yang tersedia di workspace ini.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: secondaryLabel,
-                  ),
-            ),
-          ),
-        );
-      }
-    } else {
-      for (final page in sortedPages.take(4)) {
-        final isFav = favoriteIds.contains(page.id);
-        rows.add(
-          _IosGroupedRow(
-            icon: isFav ? Icons.star_rounded : Icons.description_rounded,
-            circleColor: isFav ? iosOrange : iosBlue,
-            title: page.title,
-            subtitle: isFav ? 'Halaman Favorit' : 'Catatan Workspace',
-            trailingText: formatShortIndonesianDate(page.updatedAt),
-            secondaryLabel: secondaryLabel,
-            onTap: () => _openPage(ref, page.id),
-          ),
-        );
-      }
-      if (databases.isNotEmpty) {
-        rows.add(
-          _IosGroupedRow(
-            icon: Icons.table_chart_rounded,
-            circleColor: iosOrange,
-            title: databases.first.title,
-            subtitle: 'Database (${databases.length} tabel)',
-            trailingText: 'Buka',
-            secondaryLabel: secondaryLabel,
-            onTap: () => _openDatabase(ref, databases.first.id),
-          ),
-        );
-      }
-    }
-
-    // Sisipkan hairline separator khas iOS Inset Grouped antar baris
-    final separated = <Widget>[];
-    for (var i = 0; i < rows.length; i++) {
-      separated.add(rows[i]);
-      if (i < rows.length - 1) {
-        separated.add(
-          Divider(
-            height: 0.5,
-            thickness: 0.5,
-            indent: 52,
-            color: separatorColor.withValues(alpha: 0.6),
-          ),
-        );
-      }
-    }
-    return separated;
   }
 
   String _resolveGreetingName(String? displayName, String? email) {
@@ -663,21 +615,23 @@ class HomeDashboardView extends ConsumerWidget {
   }
 }
 
-class _IosHeaderIconButton extends StatelessWidget {
-  const _IosHeaderIconButton({
+class _SynchroHeaderIconButton extends StatelessWidget {
+  const _SynchroHeaderIconButton({
     required this.tooltip,
     required this.onPressed,
     required this.icon,
+    required this.cardBg,
+    required this.borderColor,
     required this.iconColor,
-    required this.backgroundColor,
     this.badgeColor,
   });
 
   final String tooltip;
   final VoidCallback onPressed;
   final IconData icon;
+  final Color cardBg;
+  final Color borderColor;
   final Color iconColor;
-  final Color backgroundColor;
   final Color? badgeColor;
 
   @override
@@ -689,21 +643,22 @@ class _IosHeaderIconButton extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: backgroundColor,
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: borderColor, width: 1),
           ),
           child: IconButton(
             tooltip: tooltip,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onPressed: onPressed,
-            icon: Icon(icon, size: 19, color: iconColor),
+            icon: Icon(icon, size: 18, color: iconColor),
           ),
         ),
         if (badgeColor != null)
           Positioned(
-            right: 1,
-            top: 1,
+            right: -2,
+            top: -2,
             child: Container(
               width: 9,
               height: 9,
@@ -718,406 +673,6 @@ class _IosHeaderIconButton extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Widget Card "Kegiatan Hari Ini" bergaya Apple Calendar + Things 3.
-class _IosTodayWidgetCard extends StatelessWidget {
-  const _IosTodayWidgetCard({
-    required this.summary,
-    required this.pagesCount,
-    required this.isDark,
-    required this.canEdit,
-    required this.accentColor,
-    required this.redColor,
-    required this.cardBg,
-    required this.secondaryLabel,
-    required this.separatorColor,
-    required this.onOpenDetails,
-    required this.onPrimaryAction,
-  });
-
-  final TodayActivitiesSummary summary;
-  final int pagesCount;
-  final bool isDark;
-  final bool canEdit;
-  final Color accentColor;
-  final Color redColor;
-  final Color cardBg;
-  final Color secondaryLabel;
-  final Color separatorColor;
-  final VoidCallback onOpenDetails;
-  final VoidCallback onPrimaryAction;
-
-  static const _shortMonths = [
-    'JAN',
-    'FEB',
-    'MAR',
-    'APR',
-    'MEI',
-    'JUN',
-    'JUL',
-    'AGT',
-    'SEP',
-    'OKT',
-    'NOV',
-    'DES',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final now = DateTime.now();
-    final monthText = _shortMonths[now.month - 1];
-    final dayText = '${now.day}';
-    final firstItem = summary.items.isNotEmpty ? summary.items.first : null;
-    final progressText = summary.totalCount > 0
-        ? '${summary.completedCount}/${summary.totalCount} Selesai'
-        : '$pagesCount Halaman';
-    final ctaLabel = summary.items.isNotEmpty
-        ? 'Lihat Agenda'
-        : (pagesCount > 0
-            ? 'Buka Catatan'
-            : (canEdit ? 'Buat Catatan' : 'Lihat Catatan'));
-
-    return Material(
-      color: cardBg,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onOpenDetails,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  // Mini Apple Calendar Icon (header merah + angka tanggal tebal)
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2C2C2E) : Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: separatorColor.withValues(alpha: 0.55),
-                        width: 0.8,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: double.infinity,
-                          color: redColor,
-                          padding: const EdgeInsets.symmetric(vertical: 1.5),
-                          alignment: Alignment.center,
-                          child: Text(
-                            monthText,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 8,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              dayText,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                height: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kegiatan Hari Ini',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        Text(
-                          summary.totalCount > 0
-                              ? '${summary.pendingCount} kegiatan aktif • ${summary.dateLabel}'
-                              : summary.dateLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: secondaryLabel,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      progressText,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: accentColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Divider(
-                height: 0.5,
-                thickness: 0.5,
-                color: separatorColor.withValues(alpha: 0.5),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    firstItem == null
-                        ? Icons.event_note_outlined
-                        : (firstItem.isDone
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded),
-                    size: 18,
-                    color: firstItem == null
-                        ? secondaryLabel
-                        : (firstItem.isDone
-                            ? (isDark
-                                ? AppPalette.iosGreenDark
-                                : AppPalette.iosGreen)
-                            : accentColor),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      firstItem == null
-                          ? 'Belum ada kegiatan terjadwal hari ini'
-                          : (summary.totalCount > 1
-                              ? '${firstItem.title} (+${summary.totalCount - 1} lagi)'
-                              : firstItem.title),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight:
-                            firstItem != null ? FontWeight.w500 : FontWeight.w400,
-                        color: firstItem != null
-                            ? theme.colorScheme.onSurface
-                            : secondaryLabel,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: onPrimaryAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accentColor,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                    ),
-                    child: Text(
-                      ctaLabel,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu ringkasan 2x2 bergaya Apple Reminders (ikon bulat warna iOS + angka tebal kanan atas).
-class _IosReminderStatCard extends StatelessWidget {
-  const _IosReminderStatCard({
-    required this.label,
-    required this.countLabel,
-    required this.icon,
-    required this.circleColor,
-    required this.cardBg,
-    required this.secondaryLabel,
-    required this.onTap,
-  });
-
-  final String label;
-  final String countLabel;
-  final IconData icon;
-  final Color circleColor;
-  final Color cardBg;
-  final Color secondaryLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: cardBg,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: circleColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: Colors.white, size: 16),
-                  ),
-                  Text(
-                    countLabel,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: secondaryLabel,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12.5,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Baris daftar bergaya iOS Inset Grouped dengan ikon bulat berwarna dan chevron kanan.
-class _IosGroupedRow extends StatelessWidget {
-  const _IosGroupedRow({
-    required this.icon,
-    required this.circleColor,
-    required this.title,
-    required this.subtitle,
-    required this.trailingText,
-    required this.secondaryLabel,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color circleColor;
-  final String title;
-  final String subtitle;
-  final String trailingText;
-  final Color secondaryLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: circleColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: Colors.white, size: 17),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: secondaryLabel,
-                      fontSize: 12,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              trailingText,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: secondaryLabel,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: secondaryLabel.withValues(alpha: 0.7),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

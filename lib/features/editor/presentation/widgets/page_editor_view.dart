@@ -21,6 +21,7 @@ import 'package:notify/features/editor/presentation/controllers/editor_controlle
 import 'package:notify/features/editor/presentation/widgets/database_embed_block.dart';
 import 'package:notify/features/editor/presentation/widgets/page_comments_sheet.dart';
 import 'package:notify/features/editor/presentation/widgets/page_versions_sheet.dart';
+import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -482,132 +483,256 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
     };
     final editorStyle = buildNotifyEditorStyle(theme);
 
-    final editorBody = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            AppSpacing.xs,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.page.title,
-                      style: theme.textTheme.headlineSmall,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  if (canEdit)
-                    _SyncStatusChip(status: syncStatus)
-                  else
-                    const Chip(
-                      avatar: Icon(Icons.visibility_outlined, size: 16),
-                      label: Text('Read-only'),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+    final isDark = theme.brightness == Brightness.dark;
+    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
+    final secondaryLabel =
+        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
+    final separatorColor =
+        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+    final canvasBg = isDark ? AppPalette.groupedBgDark : AppPalette.cardBgLight;
+    final toolbarBg =
+        isDark ? AppPalette.cardBgDark : AppPalette.groupedBgLight;
+
+    final editorBody = ColoredBox(
+      color: canvasBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (canEdit)
-                      Padding(
-                        padding: const EdgeInsets.only(right: AppSpacing.xs),
-                        child: ActionChip(
-                          avatar: const Icon(Icons.auto_awesome, size: 16),
-                          label: const Text('Notify AI'),
-                          tooltip: 'Notify AI',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => showAiAssistantSheet(
-                            context: context,
-                            ref: ref,
-                            pageTitle: widget.page.title,
-                            editorState: _editorState,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.page.title,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                              height: 1.15,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
+                          const SizedBox(height: 1),
+                          Text(
+                            'Diperbarui ${formatShortIndonesianDate(widget.page.updatedAt)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: secondaryLabel,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    if (canEdit)
+                      _SyncStatusChip(status: syncStatus)
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: toolbarBg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.visibility_outlined,
+                              size: 14,
+                              color: secondaryLabel,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Read-only',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: secondaryLabel,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    IconButton(
-                      tooltip: 'Komentar',
-                      onPressed: _showCommentsSheet,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 36, minHeight: 36),
-                      icon: const Icon(Icons.comment_outlined, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: 'Riwayat versi',
-                      onPressed: _showVersionsSheet,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 36, minHeight: 36),
-                      icon: const Icon(Icons.history, size: 20),
-                    ),
-                    if (canEdit) ...[
-                      IconButton(
-                        tooltip: 'Bagikan',
-                        onPressed: _showSharePageSheet,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 36, minHeight: 36),
-                        icon: const Icon(Icons.share_outlined, size: 20),
-                      ),
-                      IconButton(
-                        tooltip: 'Sisipkan media',
-                        onPressed: _showInsertMediaSheet,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 36, minHeight: 36),
-                        icon: const Icon(Icons.image_outlined, size: 20),
-                      ),
-                      IconButton(
-                        tooltip: 'Sisipkan database',
-                        onPressed: _showEmbedDatabaseSheet,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 36, minHeight: 36),
-                        icon: const Icon(Icons.table_chart_outlined, size: 20),
-                      ),
-                    ],
                   ],
                 ),
-              ),
-              if (collaborators.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                _PagePresenceBanner(collaborators: collaborators),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: toolbarBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (canEdit) ...[
+                          Tooltip(
+                            message: 'Notify AI',
+                            child: Material(
+                              color: iosBlue
+                                  .withValues(alpha: isDark ? 0.24 : 0.12),
+                              borderRadius: BorderRadius.circular(9),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(9),
+                                onTap: () => showAiAssistantSheet(
+                                  context: context,
+                                  ref: ref,
+                                  pageTitle: widget.page.title,
+                                  editorState: _editorState,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.auto_awesome,
+                                        size: 15,
+                                        color: iosBlue,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Notify AI',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                          color: iosBlue,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 0.8,
+                            height: 18,
+                            margin: const EdgeInsets.symmetric(horizontal: 6),
+                            color: separatorColor.withValues(alpha: 0.6),
+                          ),
+                        ],
+                        IconButton(
+                          tooltip: 'Komentar',
+                          onPressed: _showCommentsSheet,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 34, minHeight: 34),
+                          icon: Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 19,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Riwayat versi',
+                          onPressed: _showVersionsSheet,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 34, minHeight: 34),
+                          icon: Icon(
+                            Icons.history_rounded,
+                            size: 20,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        if (canEdit) ...[
+                          IconButton(
+                            tooltip: 'Bagikan',
+                            onPressed: _showSharePageSheet,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            icon: Icon(
+                              Icons.ios_share_rounded,
+                              size: 19,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Sisipkan media',
+                            onPressed: _showInsertMediaSheet,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            icon: Icon(
+                              Icons.photo_outlined,
+                              size: 20,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Sisipkan database',
+                            onPressed: _showEmbedDatabaseSheet,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            icon: Icon(
+                              Icons.table_chart_outlined,
+                              size: 19,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (collaborators.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _PagePresenceBanner(collaborators: collaborators),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: AppFlowyEditor(
-            key: ValueKey('editor_${widget.page.id}_$_editorRevision'),
-            editorState: _editorState,
-            editorScrollController: _scrollController,
-            editorStyle: editorStyle,
-            blockComponentBuilders: builders,
-            editable: canEdit,
-            showMagnifier: canEdit,
-            footer: const SizedBox(height: 120),
+          Divider(
+            height: 0.5,
+            thickness: 0.5,
+            color: separatorColor.withValues(alpha: 0.45),
           ),
-        ),
-      ],
+          Expanded(
+            child: AppFlowyEditor(
+              key: ValueKey('editor_${widget.page.id}_$_editorRevision'),
+              editorState: _editorState,
+              editorScrollController: _scrollController,
+              editorStyle: editorStyle,
+              blockComponentBuilders: builders,
+              editable: canEdit,
+              showMagnifier: canEdit,
+              footer: const SizedBox(height: 120),
+            ),
+          ),
+        ],
+      ),
     );
 
     if (!canEdit) return editorBody;
@@ -635,37 +760,48 @@ class _PagePresenceBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
     final names = collaborators.map((c) => c.displayName).join(', ');
-    return Row(
-      children: [
-        ...collaborators.take(3).map(
-              (member) => Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: CircleAvatar(
-                  radius: 10,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Text(
-                    member.initials,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: iosBlue.withValues(alpha: isDark ? 0.2 : 0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          ...collaborators.take(3).map(
+                (member) => Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: CircleAvatar(
+                    radius: 10,
+                    backgroundColor: iosBlue,
+                    child: Text(
+                      member.initials,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
               ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              'Online di halaman ini: $names',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: iosBlue,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            'Online di halaman ini: $names',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -677,17 +813,51 @@ class _SyncStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, label) = switch (status) {
-      EditorSyncStatus.saved => (Icons.cloud_done_outlined, 'Saved'),
-      EditorSyncStatus.saving => (Icons.sync, 'Menyimpan...'),
-      EditorSyncStatus.localOnly => (Icons.cloud_off_outlined, 'Lokal'),
-      EditorSyncStatus.error => (Icons.error_outline, 'Gagal'),
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final (icon, label, tint) = switch (status) {
+      EditorSyncStatus.saved => (
+          Icons.cloud_done_outlined,
+          'Saved',
+          isDark ? AppPalette.iosGreenDark : AppPalette.iosGreen,
+        ),
+      EditorSyncStatus.saving => (
+          Icons.sync_rounded,
+          'Menyimpan...',
+          isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue,
+        ),
+      EditorSyncStatus.localOnly => (
+          Icons.cloud_off_outlined,
+          'Lokal',
+          isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight,
+        ),
+      EditorSyncStatus.error => (
+          Icons.error_outline_rounded,
+          'Gagal',
+          isDark ? AppPalette.iosRedDark : AppPalette.iosRed,
+        ),
     };
 
-    return Chip(
-      avatar: Icon(icon, size: 16),
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: isDark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: tint),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: tint,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -700,8 +870,9 @@ EditorStyle buildNotifyEditorStyle(ThemeData theme) {
     selectionColor: theme.colorScheme.primary.withValues(alpha: 0.25),
     textStyleConfiguration: TextStyleConfiguration(
       text: TextStyle(
-        fontSize: 16,
-        height: 1.5,
+        fontFamily: AppTheme.fontFamily,
+        fontSize: 15.5,
+        height: 1.55,
         color: theme.colorScheme.onSurface,
       ),
       bold: const TextStyle(fontWeight: FontWeight.w700),
@@ -713,6 +884,6 @@ EditorStyle buildNotifyEditorStyle(ThemeData theme) {
         backgroundColor: theme.colorScheme.surfaceContainerHighest,
       ),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
   );
 }
