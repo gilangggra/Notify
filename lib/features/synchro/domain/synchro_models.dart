@@ -1,9 +1,9 @@
 /// Status alur kerja pada Proyek dan Tugas Synchro.
 enum SynchroTaskStatus {
-  todo('todo', 'To Do'),
-  inProgress('in_progress', 'On Progress'),
-  review('review', 'Review'),
-  done('done', 'Done');
+  todo('todo', 'To-do'),
+  inProgress('in_progress', 'In Progress'),
+  review('review', 'In Review'),
+  done('done', 'Completed');
 
   const SynchroTaskStatus(this.value, this.label);
   final String value;
@@ -183,5 +183,53 @@ class SynchroActivityModel {
   final String targetType;
   final String targetId;
   final bool isMention;
+  final DateTime createdAt;
+}
+
+/// Subtask per section (mis. 'Our Design Process') di halaman Detail Task.
+class SynchroSubtaskModel {
+  const SynchroSubtaskModel({
+    required this.id,
+    required this.taskId,
+    required this.workspaceId,
+    required this.sectionTitle,
+    required this.title,
+    required this.note,
+    required this.isDone,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String taskId;
+  final String workspaceId;
+  final String sectionTitle;
+  final String title;
+  final String note;
+  final bool isDone;
+  final int sortOrder;
+  final DateTime createdAt;
+}
+
+/// Lampiran file terpersisten pada Task/Project Synchro.
+class SynchroAttachmentModel {
+  const SynchroAttachmentModel({
+    required this.id,
+    required this.targetType,
+    required this.targetId,
+    required this.workspaceId,
+    required this.fileName,
+    required this.fileSize,
+    this.filePath,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String targetType;
+  final String targetId;
+  final String workspaceId;
+  final String fileName;
+  final String fileSize;
+  final String? filePath;
   final DateTime createdAt;
 }

@@ -105,6 +105,30 @@ class SynchroRepository {
         createdAt: row.createdAt,
       );
 
+  SynchroSubtaskModel _mapSubtask(SynchroSubtask row) => SynchroSubtaskModel(
+        id: row.id,
+        taskId: row.taskId,
+        workspaceId: row.workspaceId,
+        sectionTitle: row.sectionTitle,
+        title: row.title,
+        note: row.note,
+        isDone: row.isDone,
+        sortOrder: row.sortOrder,
+        createdAt: row.createdAt,
+      );
+
+  SynchroAttachmentModel _mapAttachment(SynchroAttachment row) =>
+      SynchroAttachmentModel(
+        id: row.id,
+        targetType: row.targetType,
+        targetId: row.targetId,
+        workspaceId: row.workspaceId,
+        fileName: row.fileName,
+        fileSize: row.fileSize,
+        filePath: row.filePath,
+        createdAt: row.createdAt,
+      );
+
   Stream<List<SynchroProjectModel>> watchProjects(String workspaceId) {
     final q = _db.select(_db.synchroProjects)
       ..where((t) => t.workspaceId.equals(workspaceId))
@@ -139,6 +163,47 @@ class SynchroRepository {
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
       ..limit(30);
     return q.watch().map((rows) => rows.map(_mapActivity).toList());
+  }
+
+  Stream<List<SynchroSubtaskModel>> watchSubtasks(String taskId) {
+    final q = _db.select(_db.synchroSubtasks)
+      ..where((t) => t.taskId.equals(taskId))
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.createdAt),
+      ]);
+    return q.watch().map((rows) => rows.map(_mapSubtask).toList());
+  }
+
+  Stream<List<SynchroAttachmentModel>> watchAttachments(String targetId) {
+    final q = _db.select(_db.synchroAttachments)
+      ..where((t) => t.targetId.equals(targetId))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+    return q.watch().map((rows) => rows.map(_mapAttachment).toList());
+  }
+
+  Stream<Map<String, int>> watchWorkspaceCommentCounts(String workspaceId) {
+    final q = _db.select(_db.synchroTaskComments)
+      ..where((t) => t.workspaceId.equals(workspaceId));
+    return q.watch().map((rows) {
+      final counts = <String, int>{};
+      for (final row in rows) {
+        counts[row.targetId] = (counts[row.targetId] ?? 0) + 1;
+      }
+      return counts;
+    });
+  }
+
+  Stream<Map<String, int>> watchWorkspaceAttachmentCounts(String workspaceId) {
+    final q = _db.select(_db.synchroAttachments)
+      ..where((t) => t.workspaceId.equals(workspaceId));
+    return q.watch().map((rows) {
+      final counts = <String, int>{};
+      for (final row in rows) {
+        counts[row.targetId] = (counts[row.targetId] ?? 0) + 1;
+      }
+      return counts;
+    });
   }
 
   Future<SynchroProjectModel> createProject({
@@ -387,6 +452,101 @@ class SynchroRepository {
     await (_db.delete(_db.synchroTaskComments)
           ..where((t) => t.targetId.equals(id)))
         .go();
+    await (_db.delete(_db.synchroSubtasks)..where((t) => t.taskId.equals(id)))
+        .go();
+    await (_db.delete(_db.synchroAttachments)
+          ..where((t) => t.targetId.equals(id)))
+        .go();
+  }
+
+  Future<void> addSubtask({
+    required String taskId,
+    required String workspaceId,
+    required String title,
+    String sectionTitle = 'Our Design Process',
+    String note = '',
+    int sortOrder = 0,
+  }) async {
+    final clean = title.trim();
+    if (clean.isEmpty) {
+      throw const FormatException('Judul subtask tidak boleh kosong.');
+    }
+    await _db.into(_db.synchroSubtasks).insert(
+          SynchroSubtasksCompanion.insert(
+            id: _uuid.v4(),
+            taskId: taskId,
+            workspaceId: workspaceId,
+            sectionTitle: Value(
+              sectionTitle.trim().isEmpty
+                  ? 'Our Design Process'
+                  : sectionTitle.trim(),
+            ),
+            title: clean,
+            note: Value(note.trim()),
+            sortOrder: Value(sortOrder),
+            createdAt: DateTime.now().toUtc(),
+          ),
+        );
+    await _recomputeTaskProgressFromSubtasks(taskId);
+  }
+
+  Future<void> toggleSubtask(SynchroSubtaskModel subtask) async {
+    await (_db.update(_db.synchroSubtasks)
+          ..where((t) => t.id.equals(subtask.id)))
+        .write(SynchroSubtasksCompanion(isDone: Value(!subtask.isDone)));
+    await _recomputeTaskProgressFromSubtasks(subtask.taskId);
+  }
+
+  Future<void> deleteSubtask(SynchroSubtaskModel subtask) async {
+    await (_db.delete(_db.synchroSubtasks)
+          ..where((t) => t.id.equals(subtask.id)))
+        .go();
+    await _recomputeTaskProgressFromSubtasks(subtask.taskId);
+  }
+
+  Future<void> _recomputeTaskProgressFromSubtasks(String taskId) async {
+    final items = await (_db.select(_db.synchroSubtasks)
+          ..where((t) => t.taskId.equals(taskId)))
+        .get();
+    if (items.isEmpty) return;
+    final doneCount = items.where((item) => item.isDone).length;
+    final pct = ((doneCount / items.length) * 100).round().clamp(0, 100);
+    await (_db.update(_db.synchroTasks)..where((t) => t.id.equals(taskId)))
+        .write(
+      SynchroTasksCompanion(
+        progress: Value(pct),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<void> addAttachment({
+    required String targetType,
+    required String targetId,
+    required String workspaceId,
+    required String fileName,
+    required String fileSize,
+    String? filePath,
+  }) async {
+    final cleanName = fileName.trim();
+    if (cleanName.isEmpty) return;
+    await _db.into(_db.synchroAttachments).insert(
+          SynchroAttachmentsCompanion.insert(
+            id: _uuid.v4(),
+            targetType: targetType,
+            targetId: targetId,
+            workspaceId: workspaceId,
+            fileName: cleanName,
+            fileSize: fileSize,
+            filePath: Value(filePath),
+            createdAt: DateTime.now().toUtc(),
+          ),
+        );
+  }
+
+  Future<void> deleteAttachment(String id) async {
+    await (_db.delete(_db.synchroAttachments)..where((t) => t.id.equals(id)))
+        .go();
   }
 
   Future<SynchroMeetingModel> createMeeting({
@@ -561,6 +721,32 @@ final synchroActivitiesProvider =
   final ws = ref.watch(activeWorkspaceProvider).value;
   if (ws == null) return const Stream.empty();
   return ref.watch(synchroRepositoryProvider).watchActivities(ws.id);
+});
+
+final synchroSubtasksProvider =
+    StreamProvider.family<List<SynchroSubtaskModel>, String>((ref, taskId) {
+  return ref.watch(synchroRepositoryProvider).watchSubtasks(taskId);
+});
+
+final synchroAttachmentsProvider =
+    StreamProvider.family<List<SynchroAttachmentModel>, String>((ref, targetId) {
+  return ref.watch(synchroRepositoryProvider).watchAttachments(targetId);
+});
+
+final synchroCommentCountsProvider = StreamProvider<Map<String, int>>((ref) {
+  final ws = ref.watch(activeWorkspaceProvider).value;
+  if (ws == null) return const Stream.empty();
+  return ref
+      .watch(synchroRepositoryProvider)
+      .watchWorkspaceCommentCounts(ws.id);
+});
+
+final synchroAttachmentCountsProvider = StreamProvider<Map<String, int>>((ref) {
+  final ws = ref.watch(activeWorkspaceProvider).value;
+  if (ws == null) return const Stream.empty();
+  return ref
+      .watch(synchroRepositoryProvider)
+      .watchWorkspaceAttachmentCounts(ws.id);
 });
 
 /// Nama aktor aktif saat ini untuk mencatat komentar, aktivitas, dan tugas Synchro.
