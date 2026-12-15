@@ -284,9 +284,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Pindah ke tab Pages untuk melihat AppBar Presence & banner di PageEditorView
+      // Pindah ke tab Pages lalu buka halaman Catatan Bersama untuk melihat editor & Presence
       expect(find.byTooltip('Anggota online (2)'), findsOneWidget);
       await tester.tap(find.text('Pages').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Catatan Bersama').last);
       await tester.pumpAndSettle();
 
       // Indikator AppBar dan banner Presence di PageEditorView tampil
