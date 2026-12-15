@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
@@ -21,11 +22,65 @@ class WorkspaceDrawer extends ConsumerWidget {
     required this.onRenamePage,
     required this.onOpenTrash,
     this.onOpenImport,
+    this.onOpenTemplates,
   });
 
   final ValueChanged<PageNode> onRenamePage;
   final VoidCallback onOpenTrash;
   final VoidCallback? onOpenImport;
+  final VoidCallback? onOpenTemplates;
+
+  void _showThemePickerDialog(BuildContext context, WidgetRef ref) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Consumer(
+        builder: (dialogContext, dialogRef, _) {
+          final currentMode = dialogRef.watch(themeModeProvider);
+          Widget buildOption({
+            required ThemeMode mode,
+            required String label,
+            required IconData icon,
+          }) {
+            final selected = currentMode == mode;
+            return ListTile(
+              leading: Icon(icon),
+              title: Text(label),
+              trailing: selected ? const Icon(Icons.check) : null,
+              onTap: () {
+                dialogRef.read(themeModeProvider.notifier).setThemeMode(mode);
+                Navigator.of(dialogContext).pop();
+              },
+            );
+          }
+
+          return AlertDialog(
+            title: const Text('Pilih Tema Aplikasi'),
+            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                buildOption(
+                  mode: ThemeMode.system,
+                  label: 'Ikuti Sistem',
+                  icon: Icons.brightness_auto_outlined,
+                ),
+                buildOption(
+                  mode: ThemeMode.light,
+                  label: 'Terang (Light)',
+                  icon: Icons.light_mode_outlined,
+                ),
+                buildOption(
+                  mode: ThemeMode.dark,
+                  label: 'Gelap (Dark)',
+                  icon: Icons.dark_mode_outlined,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Future<void> _showCreateWorkspaceDialog(
     BuildContext context,
@@ -133,6 +188,11 @@ class WorkspaceDrawer extends ConsumerWidget {
     final currentUser = ref.watch(currentUserProvider);
     final databasesAsync = ref.watch(workspaceDatabasesProvider);
     final selectedDatabaseId = ref.watch(selectedDatabaseIdProvider);
+    final favoriteIds = ref.watch(favoritePageIdsProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final activePages = pagesAsync.value ?? const <PageNode>[];
+    final favoritePages =
+        activePages.where((p) => favoriteIds.contains(p.id)).toList();
 
     return Drawer(
       child: SafeArea(
@@ -223,6 +283,49 @@ class WorkspaceDrawer extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
+            if (favoritePages.isNotEmpty) ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(
+                  'Favorit',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              ...favoritePages.take(4).map(
+                    (page) => ListTile(
+                      dense: true,
+                      selected:
+                          selectedDatabaseId == null && selectedPage?.id == page.id,
+                      leading: const Icon(
+                        Icons.star,
+                        color: Colors.amber,
+                        size: 18,
+                      ),
+                      title: Text(
+                        page.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        ref
+                            .read(selectedDatabaseIdProvider.notifier)
+                            .select(null);
+                        ref
+                            .read(selectedPageIdProvider.notifier)
+                            .select(page.id);
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+            ],
             const Divider(height: 1),
             Expanded(
               child: pagesAsync.when(
@@ -389,8 +492,19 @@ class WorkspaceDrawer extends ConsumerWidget {
               error: (_, _) => const SizedBox.shrink(),
             ),
             const Divider(height: 1),
+            if (role.canEdit && onOpenTemplates != null)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.auto_awesome_mosaic_outlined),
+                title: const Text('Template Halaman'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenTemplates!();
+                },
+              ),
             if (role.canEdit && onOpenImport != null)
               ListTile(
+                dense: true,
                 leading: const Icon(Icons.upload_file_outlined),
                 title: const Text('Import (.md / .csv)'),
                 onTap: () {
@@ -400,6 +514,7 @@ class WorkspaceDrawer extends ConsumerWidget {
               ),
             if (role.canEdit)
               ListTile(
+                dense: true,
                 leading: const Icon(Icons.delete_outline),
                 title: const Text('Trash'),
                 trailing: archivedCount > 0 ? Text('$archivedCount') : null,
@@ -408,6 +523,25 @@ class WorkspaceDrawer extends ConsumerWidget {
                   onOpenTrash();
                 },
               ),
+            ListTile(
+              dense: true,
+              leading: Icon(
+                switch (themeMode) {
+                  ThemeMode.light => Icons.light_mode_outlined,
+                  ThemeMode.dark => Icons.dark_mode_outlined,
+                  ThemeMode.system => Icons.brightness_auto_outlined,
+                },
+              ),
+              title: const Text('Tema Aplikasi'),
+              subtitle: Text(
+                switch (themeMode) {
+                  ThemeMode.light => 'Terang',
+                  ThemeMode.dark => 'Gelap',
+                  ThemeMode.system => 'Sistem',
+                },
+              ),
+              onTap: () => _showThemePickerDialog(context, ref),
+            ),
             if (currentUser != null)
               ListTile(
                 leading: const Icon(Icons.logout_outlined),
