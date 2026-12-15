@@ -9,6 +9,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/portability_sheet.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
+import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
@@ -237,8 +238,18 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'Pencarian cepat',
             visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             onPressed: () => showGlobalSearchSheet(context: context, ref: ref),
             icon: const Icon(Icons.search),
+          ),
+          IconButton(
+            tooltip: 'Tanya Workspace',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            onPressed: () => showWorkspaceQaSheet(context: context, ref: ref),
+            icon: const Icon(Icons.question_answer_outlined),
           ),
           if (selectedDatabase == null && selectedPage != null)
             IconButton(
