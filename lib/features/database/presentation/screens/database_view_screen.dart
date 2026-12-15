@@ -33,71 +33,171 @@ class DatabaseViewScreen extends ConsumerWidget {
     final fieldsAsync = ref.watch(databaseFieldsProvider(database.id));
     final rowsAsync = ref.watch(databaseRowsProvider(database.id));
 
+    final isDark = theme.brightness == Brightness.dark;
+    final iosOrange = isDark ? AppPalette.iosOrangeDark : AppPalette.iosOrange;
+    final secondaryLabel =
+        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
+    final segmentTrackBg =
+        isDark ? AppPalette.searchFillDark : AppPalette.searchFillLight;
+    final segmentSelectedBg =
+        isDark ? const Color(0xFF3A3A3C) : AppPalette.cardBgLight;
+    final separatorColor =
+        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+
+    Widget buildSegment(
+      DatabaseViewType type,
+      IconData icon,
+      String label,
+    ) {
+      final selected = viewType == type;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => ref.read(databaseViewTypeProvider.notifier).setView(type),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? segmentSelectedBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: selected && !isDark
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected
+                      ? theme.colorScheme.onSurface
+                      : secondaryLabel,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: selected
+                        ? theme.colorScheme.onSurface
+                        : secondaryLabel,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
-            AppSpacing.sm,
+            6,
             AppSpacing.md,
-            AppSpacing.xs,
+            8,
           ),
           child: Row(
             children: [
-              Icon(
-                switch (viewType) {
-                  DatabaseViewType.table => Icons.table_chart_outlined,
-                  DatabaseViewType.board => Icons.view_kanban_outlined,
-                  DatabaseViewType.calendar => Icons.calendar_month_outlined,
-                },
-                color: theme.colorScheme.primary,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: iosOrange,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  switch (viewType) {
+                    DatabaseViewType.table => Icons.table_chart_rounded,
+                    DatabaseViewType.board => Icons.view_kanban_rounded,
+                    DatabaseViewType.calendar => Icons.calendar_month_rounded,
+                  },
+                  color: Colors.white,
+                  size: 17,
+                ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   database.title,
-                  style: theme.textTheme.headlineSmall,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (readOnly)
-                const Chip(
-                  avatar: Icon(Icons.visibility_outlined, size: 16),
-                  label: Text('Read-only'),
-                  visualDensity: VisualDensity.compact,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: segmentTrackBg,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.visibility_outlined,
+                        size: 14,
+                        color: secondaryLabel,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Read-only',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: secondaryLabel,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: SegmentedButton<DatabaseViewType>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: DatabaseViewType.table,
-                icon: Icon(Icons.grid_on, size: 16),
-                label: Text('Table'),
-              ),
-              ButtonSegment(
-                value: DatabaseViewType.board,
-                icon: Icon(Icons.view_kanban_outlined, size: 16),
-                label: Text('Board'),
-              ),
-              ButtonSegment(
-                value: DatabaseViewType.calendar,
-                icon: Icon(Icons.calendar_month_outlined, size: 16),
-                label: Text('Calendar'),
-              ),
-            ],
-            selected: {viewType},
-            onSelectionChanged: (selection) {
-              ref
-                  .read(databaseViewTypeProvider.notifier)
-                  .setView(selection.first);
-            },
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: segmentTrackBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                buildSegment(
+                  DatabaseViewType.table,
+                  Icons.grid_on_rounded,
+                  'Table',
+                ),
+                buildSegment(
+                  DatabaseViewType.board,
+                  Icons.view_kanban_outlined,
+                  'Board',
+                ),
+                buildSegment(
+                  DatabaseViewType.calendar,
+                  Icons.calendar_month_outlined,
+                  'Calendar',
+                ),
+              ],
+            ),
           ),
         ),
         fieldsAsync.when(
@@ -105,7 +205,11 @@ class DatabaseViewScreen extends ConsumerWidget {
           loading: () => const SizedBox.shrink(),
           error: (_, _) => const SizedBox.shrink(),
         ),
-        const Divider(height: 1),
+        Divider(
+          height: 0.5,
+          thickness: 0.5,
+          color: separatorColor.withValues(alpha: 0.55),
+        ),
         Expanded(
           child: fieldsAsync.when(
             data: (fields) => rowsAsync.when(

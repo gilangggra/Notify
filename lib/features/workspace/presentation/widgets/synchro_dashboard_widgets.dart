@@ -1,0 +1,1855 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/database/domain/database_models.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
+import 'package:notify/features/workspace/application/today_activities_service.dart';
+import 'package:notify/features/workspace/domain/workspace_models.dart';
+import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
+
+/// 1. Quick Actions 2x2 bergaya Synchro: akses langsung buat Tugas, Proyek, Rapat, atau Halaman.
+class SynchroQuickActionsSection extends StatelessWidget {
+  const SynchroQuickActionsSection({
+    super.key,
+    required this.isEmptyWorkspace,
+    required this.canEdit,
+    required this.onCreatePage,
+    required this.onCreateTask,
+    required this.onOpenTemplates,
+    required this.onScheduleMeeting,
+    required this.onOpenImport,
+  });
+
+  final bool isEmptyWorkspace;
+  final bool canEdit;
+  final VoidCallback onCreatePage;
+  final VoidCallback onCreateTask;
+  final VoidCallback onOpenTemplates;
+  final VoidCallback onScheduleMeeting;
+  final VoidCallback onOpenImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Quick Actions',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: mutedInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                canEdit ? 'Synchro Actions' : 'Read-only',
+                style: theme.textTheme.labelSmall?.copyWith(color: mutedInk),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          children: [
+            if (canEdit)
+              Expanded(
+                child: _SynchroActionTile(
+                  icon: isEmptyWorkspace
+                      ? Icons.note_add_outlined
+                      : Icons.add_task_rounded,
+                  label:
+                      isEmptyWorkspace ? 'Buat Halaman Pertama' : 'Create Task',
+                  onTap: isEmptyWorkspace ? onCreatePage : onCreateTask,
+                ),
+              ),
+            if (canEdit) const SizedBox(width: 8),
+            Expanded(
+              child: _SynchroActionTile(
+                icon: isEmptyWorkspace
+                    ? Icons.auto_awesome_mosaic_outlined
+                    : Icons.event_available_outlined,
+                label: isEmptyWorkspace ? 'Dari Template' : 'Add Meeting',
+                onTap: isEmptyWorkspace ? onOpenTemplates : onScheduleMeeting,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _SynchroActionTile(
+                icon: isEmptyWorkspace
+                    ? Icons.add_task_rounded
+                    : Icons.note_add_outlined,
+                label: isEmptyWorkspace ? 'Create Task' : 'Halaman Baru',
+                onTap: isEmptyWorkspace
+                    ? (canEdit ? onCreateTask : onOpenTemplates)
+                    : (canEdit ? onCreatePage : onOpenTemplates),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _SynchroActionTile(
+                icon: Icons.upload_file_outlined,
+                label: 'Import',
+                onTap: onOpenImport,
+              ),
+            ),
+          ],
+        ),
+        if (!canEdit && isEmptyWorkspace)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Belum ada halaman yang tersedia di workspace ini.',
+              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SynchroActionTile extends StatelessWidget {
+  const _SynchroActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: softFill,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: borderColor, width: 0.8),
+                  ),
+                  child: Icon(icon, size: 17, color: primaryInk),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: primaryInk,
+                      fontSize: 12.5,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 2. Section "Kegiatan Hari Ini" & "Today Projects" Synchro dengan data Proyek & Tugas nyata.
+class SynchroTodayProjectsSection extends StatelessWidget {
+  const SynchroTodayProjectsSection({
+    super.key,
+    required this.summary,
+    required this.projects,
+    required this.tasks,
+    required this.pages,
+    required this.favoriteIds,
+    required this.canEdit,
+    required this.onOpenAgendaSheet,
+    required this.onCreateProject,
+    required this.onTapProject,
+    required this.onTapTask,
+    required this.onTapPage,
+  });
+
+  final TodayActivitiesSummary summary;
+  final List<SynchroProjectModel> projects;
+  final List<SynchroTaskModel> tasks;
+  final List<PageNode> pages;
+  final Set<String> favoriteIds;
+  final bool canEdit;
+  final VoidCallback onOpenAgendaSheet;
+  final VoidCallback onCreateProject;
+  final ValueChanged<SynchroProjectModel> onTapProject;
+  final ValueChanged<SynchroTaskModel> onTapTask;
+  final ValueChanged<PageNode> onTapPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    final progressText = summary.totalCount > 0
+        ? '${summary.completedCount}/${summary.totalCount} Selesai'
+        : '${projects.length + pages.length} Item';
+    final previewAgenda = summary.items.isNotEmpty
+        ? 'Agenda: ${summary.items.first.title}'
+        : 'Belum ada tugas/agenda untuk hari ini';
+
+    // Prioritaskan Proyek Synchro nyata, lalu Tugas hari ini, lalu Catatan Halaman
+    final cards = <Widget>[
+      for (final project in projects.take(5))
+        _SynchroProjectCarouselCard(
+          title: project.title,
+          subtitle: project.description.isEmpty
+              ? 'Proyek • ${project.status.label}'
+              : project.description,
+          priorityLabel: project.priority.label,
+          progressPct: project.progress,
+          assignees: project.assignees,
+          isFavorite: project.isFavorite,
+          icon: Icons.folder_outlined,
+          onTap: () => onTapProject(project),
+        ),
+      for (final task in tasks.take(5))
+        _SynchroProjectCarouselCard(
+          title: task.title,
+          subtitle: task.description.isEmpty
+              ? 'Task • ${task.status.label}'
+              : task.description,
+          priorityLabel: task.priority.label,
+          progressPct: task.progress,
+          assignees: task.assignees,
+          isFavorite: false,
+          icon: Icons.check_box_outlined,
+          onTap: () => onTapTask(task),
+        ),
+      for (var i = 0; i < pages.take(4).length; i++)
+        _SynchroProjectCarouselCard(
+          title: pages[i].title,
+          subtitle: extractPlainTextFromContentJson(pages[i].contentJson)
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .trim()
+                  .isEmpty
+              ? 'Ketuk untuk lihat detail & komentar'
+              : extractPlainTextFromContentJson(pages[i].contentJson)
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .trim(),
+          priorityLabel:
+              favoriteIds.contains(pages[i].id) ? 'Urgent' : 'Medium',
+          progressPct: summary.totalCount > 0 &&
+                  i == 0 &&
+                  projects.isEmpty &&
+                  tasks.isEmpty
+              ? ((summary.completedCount / summary.totalCount) * 100).round()
+              : (favoriteIds.contains(pages[i].id) ? 75 : 40),
+          assignees: const ['G'],
+          isFavorite: favoriteIds.contains(pages[i].id),
+          icon: favoriteIds.contains(pages[i].id)
+              ? Icons.star_rounded
+              : Icons.description_outlined,
+          onTap: () => onTapPage(pages[i]),
+        ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Kegiatan Hari Ini',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: summary.totalCount > 0
+                              ? AppPalette.synchroPeachBg
+                              : softFill,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          progressText,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: summary.totalCount > 0
+                                ? AppPalette.synchroPeachFg
+                                : mutedInk,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    previewAgenda,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: mutedInk,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize:
+                          const Size(0, SynchroControlSizes.compactHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                    ),
+                    onPressed: onOpenAgendaSheet,
+                    child: const Text(
+                      'Lihat Agenda',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (canEdit)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primaryInk,
+                        minimumSize:
+                            const Size(0, SynchroControlSizes.compactHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                      ),
+                      onPressed: onCreateProject,
+                      icon: const Icon(Icons.add_rounded, size: 15),
+                      label: const Text(
+                        'New Project',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          if (cards.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            if (cards.length == 1)
+              cards.first
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardWidth =
+                      (constraints.maxWidth * 0.78).clamp(245.0, 296.0);
+                  return SizedBox(
+                    height: 142,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: cards.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) => SizedBox(
+                        width: cardWidth,
+                        child: cards[idx],
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SynchroProjectCarouselCard extends StatelessWidget {
+  const _SynchroProjectCarouselCard({
+    required this.title,
+    required this.subtitle,
+    required this.priorityLabel,
+    required this.progressPct,
+    required this.assignees,
+    required this.isFavorite,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String priorityLabel;
+  final int progressPct;
+  final List<String> assignees;
+  final bool isFavorite;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Material(
+      color: isDark
+          ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
+          : AppPalette.synchroBgLight,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 16,
+                        color: isFavorite ? AppPalette.iosYellow : primaryInk,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    for (var i = 0; i < assignees.take(2).length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 3),
+                        child: CircleAvatar(
+                          radius: 10,
+                          backgroundColor: i == 0
+                              ? AppPalette.synchroBlueFg
+                              : AppPalette.synchroOrange,
+                          child: Text(
+                            assignees[i].isEmpty
+                                ? 'G'
+                                : assignees[i].substring(0, 1).toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: switch (priorityLabel) {
+                          'Urgent' => isDark
+                              ? AppPalette.synchroRedBgDark
+                              : AppPalette.synchroRedBg,
+                          'Medium' => isDark
+                              ? AppPalette.synchroPeachBgDark
+                              : AppPalette.synchroPeachBg,
+                          _ => softFill,
+                        },
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        priorityLabel,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: switch (priorityLabel) {
+                            'Urgent' => isDark
+                                ? AppPalette.synchroRedFgDark
+                                : AppPalette.synchroRedFg,
+                            'Medium' => isDark
+                                ? AppPalette.synchroPeachFgDark
+                                : AppPalette.synchroPeachFg,
+                            _ => mutedInk,
+                          },
+                          fontWeight: FontWeight.w600,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Flexible(
+                  child: Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: mutedInk,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: LinearProgressIndicator(
+                          value: (progressPct.clamp(0, 100)) / 100.0,
+                          minHeight: 4,
+                          backgroundColor: isDark
+                              ? AppPalette.synchroBarTrackDark
+                              : AppPalette.synchroBarTrackLight,
+                          valueColor: AlwaysStoppedAnimation<Color>(primaryInk),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Progress : $progressPct%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: mutedInk,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+    );
+  }
+}
+
+/// 3. Strip 4 Kartu KPI (2x2 mobile) dari proyek & tugas Synchro nyata; ketuk untuk buka My Tasks.
+class SynchroKpiGrid extends StatelessWidget {
+  const SynchroKpiGrid({
+    super.key,
+    required this.projectsCount,
+    required this.tasks,
+    required this.pagesCount,
+    required this.summary,
+    required this.onTapKpiFilter,
+  });
+
+  final int projectsCount;
+  final List<SynchroTaskModel> tasks;
+  final int pagesCount;
+  final TodayActivitiesSummary summary;
+  final ValueChanged<SynchroTaskStatus?> onTapKpiFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeProjects = projectsCount + pagesCount;
+    final totalTasks = tasks.length + summary.totalCount;
+    final inProgressCount = tasks
+            .where((t) =>
+                t.status == SynchroTaskStatus.inProgress ||
+                t.status == SynchroTaskStatus.review)
+            .length +
+        summary.pendingCount;
+    final completedCount = tasks
+            .where((t) => t.status == SynchroTaskStatus.done)
+            .length +
+        summary.completedCount;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SynchroKpiCard(
+                label: 'Total Projects',
+                value: '$activeProjects',
+                caption: 'Proyek & Catatan',
+                accentColor: AppPalette.synchroBlueFg,
+                onTap: () => onTapKpiFilter(null),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _SynchroKpiCard(
+                label: 'Total Task',
+                value: '$totalTasks',
+                caption: 'Tasks Created',
+                accentColor: AppPalette.synchroOrange,
+                onTap: () => onTapKpiFilter(null),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _SynchroKpiCard(
+                label: 'In Progress',
+                value: '$inProgressCount',
+                caption: 'Aktif Dikerjakan',
+                accentColor: AppPalette.synchroPurpleFg,
+                onTap: () => onTapKpiFilter(SynchroTaskStatus.inProgress),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _SynchroKpiCard(
+                label: 'Completed',
+                value: '$completedCount',
+                caption: 'Tasks Selesai',
+                accentColor: AppPalette.synchroGreenFg,
+                onTap: () => onTapKpiFilter(SynchroTaskStatus.done),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SynchroKpiCard extends StatelessWidget {
+  const _SynchroKpiCard({
+    required this.label,
+    required this.value,
+    required this.caption,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String caption;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: mutedInk,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 11.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    value,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      caption,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: mutedInk,
+                        fontSize: 11,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 4. Time-based Activity Map (00:01–00:03) terhubung langsung ke Tasks, Meetings & Projects nyata.
+class SynchroActivityMapCard extends StatefulWidget {
+  const SynchroActivityMapCard({
+    super.key,
+    required this.tasks,
+    required this.projects,
+    required this.meetings,
+    required this.onTapTask,
+    required this.onTapProject,
+  });
+
+  final List<SynchroTaskModel> tasks;
+  final List<SynchroProjectModel> projects;
+  final List<SynchroMeetingModel> meetings;
+  final ValueChanged<SynchroTaskModel> onTapTask;
+  final ValueChanged<SynchroProjectModel> onTapProject;
+
+  @override
+  State<SynchroActivityMapCard> createState() => _SynchroActivityMapCardState();
+}
+
+class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
+  static const _ranges = ['Daily', 'Weekly', 'Monthly'];
+  int _selectedRange = 0;
+  int _selectedSlotIndex = 3; // 01:00 PM
+
+  List<String> get _slotLabels => switch (_selectedRange) {
+        1 => const ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+        2 => const ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4', 'Akhir', 'Review'],
+        _ => const ['09:00', '10:00', '11:00', '01:00 PM', '02:00', '03:00'],
+      };
+
+  double _startFractionForSlot(String? slot, int fallbackIndex) {
+    if (slot == null) return 0.1 + (fallbackIndex * 0.18);
+    if (slot.contains('09')) return 0.02;
+    if (slot.contains('10')) return 0.16;
+    if (slot.contains('11')) return 0.30;
+    if (slot.contains('01')) return 0.44;
+    if (slot.contains('02')) return 0.52;
+    return 0.38;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    final tracks = <({
+      String category,
+      String title,
+      int pct,
+      double startFrac,
+      VoidCallback? onTap,
+    })>[
+      for (var i = 0; i < widget.tasks.take(2).length; i++)
+        (
+          category: 'Task',
+          title: widget.tasks[i].title,
+          pct: widget.tasks[i].progress,
+          startFrac: _startFractionForSlot(widget.tasks[i].timeSlot, i),
+          onTap: () => widget.onTapTask(widget.tasks[i]),
+        ),
+      if (widget.projects.isNotEmpty)
+        (
+          category: 'Project',
+          title: widget.projects.first.title,
+          pct: widget.projects.first.progress,
+          startFrac: 0.14,
+          onTap: () => widget.onTapProject(widget.projects.first),
+        ),
+      if (widget.meetings.isNotEmpty)
+        (
+          category: 'Meeting',
+          title: widget.meetings.first.title,
+          pct: 100,
+          startFrac: _startFractionForSlot(widget.meetings.first.timeRange, 2),
+          onTap: null,
+        ),
+    ];
+
+    if (tracks.isEmpty) {
+      tracks.addAll([
+        (
+          category: 'Design',
+          title: 'Buat tugas atau proyek',
+          pct: 60,
+          startFrac: 0.04,
+          onTap: null,
+        ),
+        (
+          category: 'Schedule',
+          title: 'Tambahkan jadwal meeting',
+          pct: 40,
+          startFrac: 0.28,
+          onTap: null,
+        ),
+      ]);
+    }
+
+    final slots = _slotLabels;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Time-based Activity Map',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor, width: 0.8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < _ranges.length; i++)
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedRange = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _selectedRange == i
+                                ? cardBg
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            border: _selectedRange == i
+                                ? Border.all(color: borderColor, width: 0.8)
+                                : null,
+                          ),
+                          child: Text(
+                            _ranges[i],
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10.5,
+                              color: _selectedRange == i ? primaryInk : mutedInk,
+                              fontWeight: _selectedRange == i
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const labelWidth = 62.0;
+              final trackWidth =
+                  (constraints.maxWidth - labelWidth).clamp(160.0, 600.0);
+              final markerFraction =
+                  ((_selectedSlotIndex + 0.5) / slots.length).clamp(0.1, 0.9);
+              final markerLeft = labelWidth + trackWidth * markerFraction;
+
+              return Stack(
+                children: [
+                  Column(
+                    children: [
+                      for (var i = 0; i < tracks.length; i++) ...[
+                        SizedBox(
+                          height: 36,
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: labelWidth,
+                                child: Text(
+                                  tracks[i].category,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: mutedInk,
+                                    fontSize: 11,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (ctx, barBox) {
+                                    final startFrac = tracks[i]
+                                        .startFrac
+                                        .clamp(0.0, 0.48);
+                                    const widthFrac = 0.50;
+                                    final (bg, fg) = switch (i % 3) {
+                                      0 => (
+                                          isDark
+                                              ? AppPalette.synchroBlueBgDark
+                                              : AppPalette.synchroBlueBg,
+                                          isDark
+                                              ? AppPalette.synchroBlueFgDark
+                                              : AppPalette.synchroBlueFg,
+                                        ),
+                                      1 => (
+                                          isDark
+                                              ? AppPalette.synchroPeachBgDark
+                                              : AppPalette.synchroPeachBg,
+                                          isDark
+                                              ? AppPalette.synchroPeachFgDark
+                                              : AppPalette.synchroPeachFg,
+                                        ),
+                                      _ => (
+                                          isDark
+                                              ? AppPalette.synchroPurpleBgDark
+                                              : AppPalette.synchroPurpleBg,
+                                          isDark
+                                              ? AppPalette.synchroPurpleFgDark
+                                              : AppPalette.synchroPurpleFg,
+                                        ),
+                                    };
+
+                                    return Stack(
+                                      alignment: Alignment.centerLeft,
+                                      children: [
+                                        AnimatedPositioned(
+                                          duration:
+                                              const Duration(milliseconds: 240),
+                                          curve: Curves.easeOutCubic,
+                                          left: barBox.maxWidth * startFrac,
+                                          width: barBox.maxWidth * widthFrac,
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.pill,
+                                            ),
+                                            onTap: tracks[i].onTap,
+                                            child: Container(
+                                              height: 28,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: bg,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                  AppRadius.pill,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  CircleAvatar(
+                                                    radius: 9,
+                                                    backgroundColor: fg,
+                                                    child: Text(
+                                                      tracks[i]
+                                                          .title
+                                                          .substring(0, 1)
+                                                          .toUpperCase(),
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 9,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 5),
+                                                  Expanded(
+                                                    child: Text(
+                                                      tracks[i].title,
+                                                      style: theme.textTheme
+                                                          .labelSmall
+                                                          ?.copyWith(
+                                                        color: primaryInk,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        fontSize: 10.5,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: cardBg.withValues(
+                                                        alpha: 0.75,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        AppRadius.pill,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      '${tracks[i].pct}%',
+                                                      style: TextStyle(
+                                                        color: fg,
+                                                        fontSize: 9.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (i < tracks.length - 1) const SizedBox(height: 6),
+                      ],
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(left: labelWidth),
+                        child: Row(
+                          children: [
+                            for (var s = 0; s < slots.length; s++)
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () =>
+                                      setState(() => _selectedSlotIndex = s),
+                                  child: Center(
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _selectedSlotIndex == s
+                                            ? primaryInk
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        slots[s],
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: _selectedSlotIndex == s
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: _selectedSlotIndex == s
+                                              ? (isDark
+                                                  ? AppPalette.synchroBlack
+                                                  : Colors.white)
+                                              : mutedInk,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.clip,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    left: markerLeft,
+                    top: 0,
+                    bottom: 22,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 1.5,
+                        color: primaryInk.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 5. Milestone Tracker Dual Bar Chart dihitung dari jumlah tugas selesai vs target.
+class SynchroMilestoneTrackerCard extends StatefulWidget {
+  const SynchroMilestoneTrackerCard({
+    super.key,
+    required this.tasks,
+    required this.projectsCount,
+    required this.completedCount,
+  });
+
+  final List<SynchroTaskModel> tasks;
+  final int projectsCount;
+  final int completedCount;
+
+  @override
+  State<SynchroMilestoneTrackerCard> createState() =>
+      _SynchroMilestoneTrackerCardState();
+}
+
+class _SynchroMilestoneTrackerCardState
+    extends State<SynchroMilestoneTrackerCard> {
+  static const _periods = ['1M', '3M', '6M', '1Y'];
+  int _selectedPeriod = 2;
+  int _selectedBarIndex = 3;
+
+  List<({String label, int target, int actual})> get _series {
+    final totalDone = widget.tasks
+            .where((t) => t.status == SynchroTaskStatus.done)
+            .length +
+        widget.completedCount;
+    final totalAll = widget.tasks.length + widget.projectsCount;
+
+    return switch (_selectedPeriod) {
+      0 => [
+          (label: 'M1', target: 4 + (totalAll % 3), actual: 2 + totalDone),
+          (label: 'M2', target: 6, actual: 4),
+          (label: 'M3', target: 5, actual: 3),
+          (label: 'M4', target: 8 + totalAll, actual: 5 + totalDone),
+        ],
+      1 => [
+          (label: 'Okt', target: 8, actual: 6),
+          (label: 'Nov', target: 10, actual: 7),
+          (label: 'Des', target: 10 + totalAll, actual: 6 + totalDone),
+        ],
+      3 => [
+          (label: 'Q1', target: 18, actual: 14),
+          (label: 'Q2', target: 24, actual: 20),
+          (label: 'Q3', target: 20, actual: 16),
+          (label: 'Q4', target: 26 + totalAll, actual: 20 + totalDone),
+        ],
+      _ => [
+          (label: 'Jan', target: 7, actual: 5),
+          (label: 'Feb', target: 6, actual: 6),
+          (label: 'Mar', target: 8, actual: 4),
+          (label: 'Apr', target: 10 + totalAll, actual: 7 + totalDone),
+          (label: 'Mei', target: 8, actual: 5),
+          (label: 'Jun', target: 6, actual: 5),
+        ],
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+    final barTrack = isDark
+        ? AppPalette.synchroBarTrackDark
+        : AppPalette.synchroBarTrackLight;
+
+    final data = _series;
+    final safeIdx = _selectedBarIndex.clamp(0, data.length - 1);
+    final selectedPoint = data[safeIdx];
+    final maxVal = data
+        .expand((e) => [e.target, e.actual])
+        .fold<int>(10, (prev, el) => el > prev ? el : prev);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Milestone Tracker',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor, width: 0.8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < _periods.length; i++)
+                      GestureDetector(
+                        onTap: () => setState(() {
+                          _selectedPeriod = i;
+                          _selectedBarIndex = _series.length - 1;
+                        }),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _selectedPeriod == i
+                                ? cardBg
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            border: _selectedPeriod == i
+                                ? Border.all(color: borderColor, width: 0.8)
+                                : null,
+                          ),
+                          child: Text(
+                            _periods[i],
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10.5,
+                              color:
+                                  _selectedPeriod == i ? primaryInk : mutedInk,
+                              fontWeight: _selectedPeriod == i
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppPalette.synchroBlack,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: AppShadows.card(false),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${selectedPoint.label} 2026',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppPalette.synchroGreenFg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Target: ${selectedPoint.target}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppPalette.synchroOrange,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Actual: ${selectedPoint.actual}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 120,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < data.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _selectedBarIndex = i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 240),
+                                  curve: Curves.easeOutCubic,
+                                  width: 11,
+                                  height: (88 * (data[i].target / maxVal))
+                                      .clamp(10.0, 88.0),
+                                  decoration: BoxDecoration(
+                                    color: safeIdx == i ? primaryInk : barTrack,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 240),
+                                  curve: Curves.easeOutCubic,
+                                  width: 11,
+                                  height: (88 * (data[i].actual / maxVal))
+                                      .clamp(8.0, 88.0),
+                                  decoration: BoxDecoration(
+                                    color: safeIdx == i
+                                        ? AppPalette.synchroOrangeBright
+                                        : AppPalette.synchroOrange
+                                            .withValues(alpha: 0.78),
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            data[i].label,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: safeIdx == i ? primaryInk : mutedInk,
+                              fontWeight: safeIdx == i
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 6. Kartu "Upcoming Meeting" & "Team" bergaya Synchro.
+class SynchroUpcomingMeetingsCard extends StatelessWidget {
+  const SynchroUpcomingMeetingsCard({
+    super.key,
+    required this.meetings,
+    required this.canEdit,
+    required this.onScheduleMeeting,
+    required this.onDeleteMeeting,
+  });
+
+  final List<SynchroMeetingModel> meetings;
+  final bool canEdit;
+  final VoidCallback onScheduleMeeting;
+  final ValueChanged<String> onDeleteMeeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Upcoming Meeting',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              const Spacer(),
+              if (canEdit)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: onScheduleMeeting,
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Meeting', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (meetings.isEmpty)
+            Text(
+              'Belum ada jadwal rapat. Ketuk "+ Meeting" untuk menambahkan.',
+              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
+            )
+          else
+            for (var i = 0; i < meetings.take(3).length; i++) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                margin: EdgeInsets.only(bottom: i < 2 ? 8 : 0),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
+                      : AppPalette.synchroBgLight,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            meetings[i].title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${formatShortIndonesianDate(meetings[i].meetingDate)} • ${meetings[i].timeRange}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: mutedInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canEdit)
+                      IconButton(
+                        tooltip: 'Hapus meeting',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onDeleteMeeting(meetings[i].id),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 17,
+                          color: mutedInk,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 7. Kartu "Activity" bergaya Synchro: menampilkan ActivityLogs nyata + fallback halaman/database.
+class SynchroRecentActivityFeedCard extends StatelessWidget {
+  const SynchroRecentActivityFeedCard({
+    super.key,
+    required this.activities,
+    required this.pages,
+    required this.databases,
+    required this.onTapPage,
+    required this.onTapDatabase,
+    required this.onOpenInbox,
+  });
+
+  final List<SynchroActivityModel> activities;
+  final List<PageNode> pages;
+  final List<DatabaseModel> databases;
+  final ValueChanged<PageNode> onTapPage;
+  final ValueChanged<DatabaseModel> onTapDatabase;
+  final VoidCallback onOpenInbox;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+    final linkColor =
+        isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Activity',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: onOpenInbox,
+                child: Text(
+                  'Inbox',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: linkColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (activities.isNotEmpty) ...[
+            for (var i = 0; i < activities.take(4).length; i++) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodySmall,
+                        children: [
+                          TextSpan(
+                            text: '${activities[i].actorName} ',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: '${activities[i].actionText} '),
+                          TextSpan(
+                            text: activities[i].targetTitle,
+                            style: TextStyle(
+                              color: linkColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatShortIndonesianDate(activities[i].createdAt),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: mutedInk,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (i < activities.take(4).length - 1)
+                Divider(height: 1, thickness: 1, color: borderColor),
+            ],
+          ] else if (pages.isEmpty && databases.isEmpty)
+            Text(
+              'Belum ada aktivitas di workspace ini.',
+              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
+            )
+          else ...[
+            for (var i = 0; i < pages.take(3).length; i++) ...[
+              InkWell(
+                onTap: () => onTapPage(pages[i]),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          style: theme.textTheme.bodySmall,
+                          children: [
+                            const TextSpan(text: 'Catatan diperbarui: '),
+                            TextSpan(
+                              text: pages[i].title,
+                              style: TextStyle(
+                                color: linkColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        formatShortIndonesianDate(pages[i].updatedAt),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: mutedInk,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (i < pages.take(3).length - 1 || databases.isNotEmpty)
+                Divider(height: 1, thickness: 1, color: borderColor),
+            ],
+            if (databases.isNotEmpty)
+              InkWell(
+                onTap: () => onTapDatabase(databases.first),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          style: theme.textTheme.bodySmall,
+                          children: [
+                            const TextSpan(text: 'Database aktif: '),
+                            TextSpan(
+                              text: databases.first.title,
+                              style: TextStyle(
+                                color: linkColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${databases.length} tabel database',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: mutedInk,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}

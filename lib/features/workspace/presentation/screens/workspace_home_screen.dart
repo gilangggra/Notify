@@ -17,6 +17,8 @@ import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
 import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -236,6 +238,39 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
               const SizedBox(height: AppSpacing.xs),
               if (role.canEdit) ...[
                 ListTile(
+                  leading: const Icon(Icons.add_task_rounded),
+                  title: const Text('Create Task'),
+                  subtitle: const Text(
+                    'Buat tugas lengkap dengan status, prioritas & deadline',
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showCreateSynchroTaskSheet(context: context, ref: ref);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.create_new_folder_outlined),
+                  title: const Text('New Project'),
+                  subtitle: const Text('Proyek baru pada dashboard Synchro'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showCreateSynchroProjectSheet(context: context, ref: ref);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.event_available_outlined),
+                  title: const Text('Schedule Meeting'),
+                  subtitle: const Text('Tambahkan jadwal rapat ke kalender'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showScheduleSynchroMeetingSheet(
+                      context: context,
+                      ref: ref,
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.note_add_outlined),
                   title: const Text('Halaman Baru'),
                   subtitle: const Text('Mulai catatan kosong di block editor'),
@@ -292,6 +327,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final activeTab = ref.watch(activeWorkspaceTabProvider);
+    final pagesShowingList = ref.watch(pagesShowingListProvider);
     final role = ref.watch(activeWorkspaceRoleProvider);
     final selectedDatabase = ref.watch(selectedDatabaseProvider);
     final selectedPage = ref.watch(selectedPageProvider);
@@ -299,8 +335,11 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     final controllerState = ref.watch(workspaceControllerProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
     final favoriteIds = ref.watch(favoritePageIdsProvider);
+    final isPagesEditor = activeTab == WorkspaceTab.pages &&
+        !pagesShowingList &&
+        selectedPage != null;
     final isFavorite =
-        selectedPage != null && favoriteIds.contains(selectedPage.id);
+        isPagesEditor && favoriteIds.contains(selectedPage.id);
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     // Sinkronisasi otomatis tab saat user memilih database/halaman dari Drawer,
@@ -316,6 +355,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
       if (next != null &&
           next != prev &&
           ref.read(selectedDatabaseIdProvider) == null) {
+        ref.read(pagesShowingListProvider.notifier).showEditor();
         ref
             .read(activeWorkspaceTabProvider.notifier)
             .select(WorkspaceTab.pages);
@@ -323,22 +363,48 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     });
 
     PreferredSizeWidget? buildTabAppBar() {
-      if (activeTab == WorkspaceTab.home) return null;
+      if (activeTab == WorkspaceTab.home || activeTab == WorkspaceTab.myTask) {
+        return null;
+      }
 
       final titleText = switch (activeTab) {
         WorkspaceTab.home => 'Notify',
-        WorkspaceTab.pages => selectedPage?.title ?? 'Halaman',
+        WorkspaceTab.myTask => 'My Task',
+        WorkspaceTab.pages =>
+            isPagesEditor ? selectedPage.title : 'Halaman',
         WorkspaceTab.databases => selectedDatabase?.title ?? 'Databases',
         WorkspaceTab.settings => 'Setelan',
       };
 
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
+      final separatorColor =
+          isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+      final appBarBg = isPagesEditor
+          ? (isDark ? AppPalette.groupedBgDark : AppPalette.cardBgLight)
+          : Theme.of(context).scaffoldBackgroundColor;
+
       return AppBar(
+        backgroundColor: appBarBg,
+        titleSpacing: 4,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(0.5),
+          child: Divider(
+            height: 0.5,
+            thickness: 0.5,
+            color: separatorColor.withValues(alpha: 0.55),
+          ),
+        ),
         leading: IconButton(
           tooltip: 'Open navigation menu',
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-          icon: const Icon(Icons.menu_rounded),
+          icon: Icon(Icons.menu_rounded, color: iosBlue),
         ),
-        title: Text(titleText),
+        title: Text(
+          titleText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (realtimeState.isConnected ||
               realtimeState.onlineMembers.isNotEmpty)
@@ -350,30 +416,31 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
             tooltip: 'Pencarian cepat',
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             onPressed: () => showGlobalSearchSheet(context: context, ref: ref),
-            icon: const Icon(Icons.search),
+            icon: Icon(Icons.search_rounded, size: 20, color: iosBlue),
           ),
           IconButton(
             tooltip: 'Tanya Workspace',
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             onPressed: () => showWorkspaceQaSheet(context: context, ref: ref),
-            icon: const Icon(Icons.question_answer_outlined),
+            icon: Icon(Icons.auto_awesome, size: 19, color: iosBlue),
           ),
-          if (activeTab == WorkspaceTab.pages && selectedPage != null)
+          if (isPagesEditor)
             IconButton(
               tooltip: isFavorite ? 'Hapus dari favorit' : 'Tambah ke favorit',
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () => ref
                   .read(favoritePageIdsProvider.notifier)
                   .toggle(selectedPage.id),
               icon: Icon(
-                isFavorite ? Icons.star : Icons.star_border,
-                color: isFavorite ? Colors.amber : null,
+                isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 21,
+                color: isFavorite ? AppPalette.iosYellow : iosBlue,
               ),
             ),
           if (role.canEdit &&
@@ -382,17 +449,19 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
             IconButton(
               tooltip: 'Ganti nama database',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () => _showRenameDatabaseDialog(selectedDatabase),
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(Icons.edit_outlined, size: 19, color: iosBlue),
             )
-          else if (role.canEdit &&
-              activeTab == WorkspaceTab.pages &&
-              selectedPage != null)
+          else if (role.canEdit && isPagesEditor)
             IconButton(
               tooltip: 'Ganti nama',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () => _showRenameDialog(selectedPage),
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(Icons.edit_outlined, size: 19, color: iosBlue),
             ),
           if ((activeTab == WorkspaceTab.databases &&
                   selectedDatabase != null) ||
@@ -401,6 +470,8 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
             IconButton(
               tooltip: 'Import / Export',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () {
                 if (activeTab == WorkspaceTab.databases &&
                     selectedDatabase != null) {
@@ -419,24 +490,29 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
                   );
                 }
               },
-              icon: const Icon(Icons.import_export),
+              icon: Icon(Icons.ios_share_rounded, size: 19, color: iosBlue),
             ),
           if (SupabaseConfig.isConfigured)
             IconButton(
               tooltip: 'Sinkronkan',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: controllerState.isLoading
                   ? null
                   : () => ref.read(workspaceControllerProvider.notifier).sync(),
-              icon: const Icon(Icons.sync_outlined),
+              icon: Icon(Icons.sync_rounded, size: 20, color: iosBlue),
             )
           else
             IconButton(
               tooltip: 'Auth',
               visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () => context.go('/login'),
-              icon: const Icon(Icons.login_outlined),
+              icon: Icon(Icons.login_outlined, size: 20, color: iosBlue),
             ),
+          const SizedBox(width: 4),
         ],
       );
     }
@@ -453,15 +529,26 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
             ),
             onOpenPresence: _showPresenceSheet,
           );
+        case WorkspaceTab.myTask:
+          return SynchroMyTasksTabView(
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+            onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
+              context,
+              ref,
+              ref.read(activeWorkspaceProvider).value,
+            ),
+          );
         case WorkspaceTab.pages:
           return _PagesTabBody(
             pagesAsync: pagesAsync,
             selectedPage: selectedPage,
+            showingList: pagesShowingList,
             canEdit: role.canEdit,
             onCreatePage: () =>
                 ref.read(workspaceControllerProvider.notifier).createPage(),
             onOpenTemplates: () =>
                 showPageTemplatePickerSheet(context: context, ref: ref),
+            onRenamePage: _showRenameDialog,
           );
         case WorkspaceTab.databases:
           return _DatabasesTabBody(
@@ -492,76 +579,280 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
           ? null
           : _ModernBottomBar(
               activeTab: activeTab,
-              onSelectTab: (tab) =>
-                  ref.read(activeWorkspaceTabProvider.notifier).select(tab),
+              onSelectTab: (tab) {
+                if (tab == WorkspaceTab.pages) {
+                  ref.read(pagesShowingListProvider.notifier).showList();
+                } else if (tab == WorkspaceTab.databases &&
+                    activeTab == WorkspaceTab.databases) {
+                  ref.read(selectedDatabaseIdProvider.notifier).select(null);
+                }
+                ref.read(activeWorkspaceTabProvider.notifier).select(tab);
+              },
               onTapCreate: _showQuickCreateSheet,
             ),
     );
   }
 }
 
-class _PagesTabBody extends StatelessWidget {
+enum _PagesFilter { all, favorites }
+
+class _PagesTabBody extends ConsumerStatefulWidget {
   const _PagesTabBody({
     required this.pagesAsync,
     required this.selectedPage,
+    required this.showingList,
     required this.canEdit,
     required this.onCreatePage,
     required this.onOpenTemplates,
+    required this.onRenamePage,
   });
 
   final AsyncValue<List<PageNode>> pagesAsync;
   final PageNode? selectedPage;
+  final bool showingList;
   final bool canEdit;
   final VoidCallback onCreatePage;
   final VoidCallback onOpenTemplates;
+  final ValueChanged<PageNode> onRenamePage;
+
+  @override
+  ConsumerState<_PagesTabBody> createState() => _PagesTabBodyState();
+}
+
+class _PagesTabBodyState extends ConsumerState<_PagesTabBody> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  _PagesFilter _filter = _PagesFilter.all;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openPageEditor(String pageId) {
+    ref.read(selectedDatabaseIdProvider.notifier).select(null);
+    ref.read(selectedPageIdProvider.notifier).select(pageId);
+    ref.read(pagesShowingListProvider.notifier).showEditor();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return pagesAsync.when(
+    final isDark = theme.brightness == Brightness.dark;
+    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
+    final iosIndigo = isDark ? AppPalette.iosIndigoDark : AppPalette.iosIndigo;
+    final iosRed = isDark ? AppPalette.iosRedDark : AppPalette.iosRed;
+    final cardBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
+    final searchFill =
+        isDark ? AppPalette.searchFillDark : AppPalette.searchFillLight;
+    final secondaryLabel =
+        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
+    final separatorColor =
+        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+    final favoriteIds = ref.watch(favoritePageIdsProvider);
+
+    return widget.pagesAsync.when(
       data: (pages) {
-        if (pages.isEmpty || selectedPage == null) {
+        if (pages.isEmpty) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 380),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: iosBlue.withValues(alpha: isDark ? 0.2 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.note_alt_rounded,
+                        size: 28,
+                        color: iosBlue,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Mulai Workspace Anda',
+                      style: theme.textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      widget.canEdit
+                          ? 'Buat halaman pertama untuk mulai mencatat dengan '
+                              'struktur nested pages.'
+                          : 'Belum ada halaman yang tersedia di workspace ini.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: secondaryLabel,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (widget.canEdit) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: widget.onCreatePage,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Buat Halaman Pertama'),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: widget.onOpenTemplates,
+                          icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                          label: const Text('Dari Template'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        // Level 2: Focused Apple Notes Editor dengan tombol kembali "‹ Semua Halaman"
+        if (!widget.showingList && widget.selectedPage != null) {
+          final editorCanvasBg =
+              isDark ? AppPalette.groupedBgDark : AppPalette.cardBgLight;
+          return ColoredBox(
+            color: editorCanvasBg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, AppSpacing.md, 0),
+                  child: SizedBox(
+                    height: 28,
+                    child: Row(
+                      children: [
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: iosBlue,
+                            visualDensity: VisualDensity.compact,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(0, 26),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          ),
+                          onPressed: () => ref
+                              .read(pagesShowingListProvider.notifier)
+                              .showList(),
+                          icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                          label: const Text(
+                            'Semua Halaman',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${pages.length} catatan',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: secondaryLabel,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: PageEditorView(
+                    key: ValueKey(widget.selectedPage!.id),
+                    page: widget.selectedPage!,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // Level 1: Apple Notes Master List View (Cari, Filter, Favorit, Preview Isi)
+        final pageById = {for (final p in pages) p.id: p};
+        final normalizedQuery = _query.trim().toLowerCase();
+
+        final filtered = pages.where((page) {
+          if (_filter == _PagesFilter.favorites &&
+              !favoriteIds.contains(page.id)) {
+            return false;
+          }
+          if (normalizedQuery.isEmpty) return true;
+          if (page.title.toLowerCase().contains(normalizedQuery)) return true;
+          final body =
+              extractPlainTextFromContentJson(page.contentJson).toLowerCase();
+          return body.contains(normalizedQuery);
+        }).toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+        final favoritePages = _filter == _PagesFilter.all
+            ? filtered.where((p) => favoriteIds.contains(p.id)).toList()
+            : const <PageNode>[];
+        final regularPages = _filter == _PagesFilter.all
+            ? filtered.where((p) => !favoriteIds.contains(p.id)).toList()
+            : filtered;
+
+        Widget buildSectionHeader(String title) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+            child: Text(
+              title,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: secondaryLabel,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+              ),
+            ),
+          );
+        }
+
+        Widget buildPageGroup(List<PageNode> groupPages) {
+          return Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: AppShadows.cardBorder(isDark),
+              boxShadow: AppShadows.card(isDark),
+            ),
+            child: Material(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              clipBehavior: Clip.antiAlias,
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.note_alt_outlined,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Mulai Workspace Anda',
-                    style: theme.textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    canEdit
-                        ? 'Buat halaman pertama untuk mulai mencatat dengan '
-                            'struktur nested pages.'
-                        : 'Belum ada halaman yang tersedia di workspace ini.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  for (var i = 0; i < groupPages.length; i++) ...[
+                    _buildIosPageRow(
+                      page: groupPages[i],
+                      parentTitle: groupPages[i].parentId == null
+                          ? null
+                          : pageById[groupPages[i].parentId]?.title,
+                      isFav: favoriteIds.contains(groupPages[i].id),
+                      iosBlue: iosBlue,
+                      iosIndigo: iosIndigo,
+                      iosRed: iosRed,
+                      secondaryLabel: secondaryLabel,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (canEdit) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      onPressed: onCreatePage,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Buat Halaman Pertama'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton.icon(
-                      onPressed: onOpenTemplates,
-                      icon: const Icon(Icons.auto_awesome_mosaic_outlined),
-                      label: const Text('Dari Template'),
-                    ),
+                    if (i < groupPages.length - 1)
+                      Divider(
+                        height: 0.5,
+                        thickness: 0.5,
+                        indent: 58,
+                        color: separatorColor.withValues(alpha: 0.55),
+                      ),
                   ],
                 ],
               ),
@@ -569,14 +860,349 @@ class _PagesTabBody extends StatelessWidget {
           );
         }
 
-        return PageEditorView(
-          key: ValueKey(selectedPage!.id),
-          page: selectedPage!,
+        final favCount =
+            pages.where((p) => favoriteIds.contains(p.id)).length;
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            104,
+          ),
+          children: [
+            // Spotlight Search bar
+            Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: searchFill,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _query = value),
+                style: theme.textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  hintText: 'Cari halaman atau isi catatan...',
+                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: secondaryLabel,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 19,
+                    color: secondaryLabel,
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: Icon(
+                            Icons.cancel_rounded,
+                            size: 18,
+                            color: secondaryLabel,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Filter Pills + Aksi Cepat Buat Baru
+            Row(
+              children: [
+                _IosFilterPill(
+                  label: 'Semua (${pages.length})',
+                  selected: _filter == _PagesFilter.all,
+                  accentColor: iosBlue,
+                  unselectedBg: cardBg,
+                  secondaryLabel: secondaryLabel,
+                  onTap: () => setState(() => _filter = _PagesFilter.all),
+                ),
+                const SizedBox(width: 6),
+                _IosFilterPill(
+                  label: 'Favorit ($favCount)',
+                  selected: _filter == _PagesFilter.favorites,
+                  accentColor: iosBlue,
+                  unselectedBg: cardBg,
+                  secondaryLabel: secondaryLabel,
+                  onTap: () => setState(() => _filter = _PagesFilter.favorites),
+                ),
+                const Spacer(),
+                if (widget.canEdit)
+                  FilledButton.icon(
+                    onPressed: widget.onCreatePage,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: iosBlue,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text(
+                      'Baru',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+
+            if (filtered.isEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      _filter == _PagesFilter.favorites
+                          ? Icons.star_border_rounded
+                          : Icons.search_off_rounded,
+                      size: 36,
+                      color: secondaryLabel,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _filter == _PagesFilter.favorites
+                          ? 'Belum ada halaman favorit'
+                          : 'Tidak ada halaman yang cocok',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _filter == _PagesFilter.favorites
+                          ? 'Ketuk bintang pada catatan penting agar tampil di sini.'
+                          : 'Coba kata kunci lain atau buat catatan baru.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: secondaryLabel,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              if (favoritePages.isNotEmpty) ...[
+                buildSectionHeader('FAVORIT (${favoritePages.length})'),
+                buildPageGroup(favoritePages),
+              ],
+              if (regularPages.isNotEmpty) ...[
+                buildSectionHeader(
+                  _filter == _PagesFilter.favorites
+                      ? 'FAVORIT (${regularPages.length})'
+                      : (normalizedQuery.isNotEmpty
+                          ? 'HASIL PENCARIAN (${regularPages.length})'
+                          : 'SEMUA CATATAN (${regularPages.length})'),
+                ),
+                buildPageGroup(regularPages),
+              ],
+            ],
+          ],
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(
         child: Text('Gagal memuat halaman: $error'),
+      ),
+    );
+  }
+
+  Widget _buildIosPageRow({
+    required PageNode page,
+    required String? parentTitle,
+    required bool isFav,
+    required Color iosBlue,
+    required Color iosIndigo,
+    required Color iosRed,
+    required Color secondaryLabel,
+  }) {
+    final theme = Theme.of(context);
+    final rawSnippet = extractPlainTextFromContentJson(page.contentJson)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final dateText = formatShortIndonesianDate(page.updatedAt);
+    final subtitleText = rawSnippet.isNotEmpty
+        ? '$dateText  •  $rawSnippet'
+        : '$dateText  •  Catatan kosong';
+
+    return InkWell(
+      onTap: () => _openPageEditor(page.id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: isFav
+                    ? AppPalette.iosOrange
+                    : (parentTitle != null ? iosIndigo : iosBlue),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                isFav
+                    ? Icons.star_rounded
+                    : (parentTitle != null
+                        ? Icons.subdirectory_arrow_right_rounded
+                        : Icons.description_rounded),
+                color: Colors.white,
+                size: 17,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    page.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    parentTitle != null
+                        ? '↳ $parentTitle  •  $subtitleText'
+                        : subtitleText,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: secondaryLabel,
+                      fontSize: 12.5,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (widget.canEdit)
+              PopupMenuButton<String>(
+                tooltip: 'Opsi halaman',
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 20,
+                  color: secondaryLabel,
+                ),
+                onSelected: (action) async {
+                  switch (action) {
+                    case 'favorite':
+                      ref
+                          .read(favoritePageIdsProvider.notifier)
+                          .toggle(page.id);
+                    case 'rename':
+                      widget.onRenamePage(page);
+                    case 'subpage':
+                      await ref
+                          .read(workspaceControllerProvider.notifier)
+                          .createPage(parentId: page.id);
+                    case 'trash':
+                      await ref
+                          .read(workspaceControllerProvider.notifier)
+                          .moveToTrash(page.id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'favorite',
+                    child: Text(
+                      isFav ? 'Hapus dari Favorit' : 'Tambah ke Favorit',
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'rename',
+                    child: Text('Ganti Nama'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'subpage',
+                    child: Text('Tambah Sub-halaman'),
+                  ),
+                  PopupMenuItem(
+                    value: 'trash',
+                    child: Text(
+                      'Pindah ke Trash',
+                      style: TextStyle(color: iosRed),
+                    ),
+                  ),
+                ],
+              ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: secondaryLabel.withValues(alpha: 0.7),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IosFilterPill extends StatelessWidget {
+  const _IosFilterPill({
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.unselectedBg,
+    required this.secondaryLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accentColor;
+  final Color unselectedBg;
+  final Color secondaryLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: selected
+          ? accentColor.withValues(alpha: isDark ? 0.24 : 0.14)
+          : unselectedBg,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: selected ? accentColor : secondaryLabel,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+          ),
+        ),
       ),
     );
   }
@@ -594,35 +1220,54 @@ class _DatabasesTabBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
+    final iosOrange = isDark ? AppPalette.iosOrangeDark : AppPalette.iosOrange;
+    final cardBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
+    final secondaryLabel =
+        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
+    final separatorColor =
+        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+
     if (selectedDatabase != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              0,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ActionChip(
-                avatar: const Icon(Icons.arrow_back_rounded, size: 16),
-                label: const Text('Semua Database'),
-                visualDensity: VisualDensity.compact,
-                onPressed: () =>
-                    ref.read(selectedDatabaseIdProvider.notifier).select(null),
+      return ColoredBox(
+        color: isDark ? AppPalette.groupedBgDark : AppPalette.cardBgLight,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, AppSpacing.md, 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: iosBlue,
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                  ),
+                  onPressed: () => ref
+                      .read(selectedDatabaseIdProvider.notifier)
+                      .select(null),
+                  icon: const Icon(Icons.chevron_left_rounded, size: 22),
+                  label: const Text(
+                    'Semua Database',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: DatabaseViewScreen(
-              key: ValueKey(selectedDatabase!.id),
-              database: selectedDatabase!,
+            Expanded(
+              child: DatabaseViewScreen(
+                key: ValueKey(selectedDatabase!.id),
+                database: selectedDatabase!,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
@@ -632,87 +1277,149 @@ class _DatabasesTabBody extends ConsumerWidget {
         if (databases.isEmpty) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.table_chart_outlined,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Belum Ada Database',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    canEdit
-                        ? 'Buat tabel database untuk mengelola tugas dengan Table, Kanban Board, atau Calendar.'
-                        : 'Belum ada database di workspace ini.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 380),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: iosOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.table_chart_rounded,
+                        size: 28,
+                        color: iosOrange,
+                      ),
                     ),
-                  ),
-                  if (canEdit) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      onPressed: () => ref
-                          .read(databaseControllerProvider.notifier)
-                          .createDatabase(),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Buat Database Pertama'),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Belum Ada Database',
+                      style: theme.textTheme.titleLarge,
                     ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      canEdit
+                          ? 'Buat tabel database untuk mengelola tugas dengan Table, Kanban Board, atau Calendar.'
+                          : 'Belum ada database di workspace ini.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: secondaryLabel,
+                      ),
+                    ),
+                    if (canEdit) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => ref
+                              .read(databaseControllerProvider.notifier)
+                              .createDatabase(),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Buat Database Pertama'),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           );
         }
 
-        return ListView.separated(
+        return ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
             104,
           ),
-          itemCount: databases.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (context, index) {
-            final db = databases[index];
-            return Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: theme.brightness == Brightness.dark
-                        ? AppPalette.peachBgDark
-                        : AppPalette.peachBgLight,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.table_chart_rounded,
-                    color: theme.brightness == Brightness.dark
-                        ? AppPalette.peachFgDark
-                        : AppPalette.peachFgLight,
-                  ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+              child: Text(
+                'DATABASE WORKSPACE (${databases.length})',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: secondaryLabel,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.4,
                 ),
-                title: Text(db.title),
-                subtitle: Text(
-                  'Diperbarui ${formatShortIndonesianDate(db.updatedAt)}',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => ref
-                    .read(selectedDatabaseIdProvider.notifier)
-                    .select(db.id),
               ),
-            );
-          },
+            ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: AppShadows.cardBorder(isDark),
+                boxShadow: AppShadows.card(isDark),
+              ),
+              child: Material(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < databases.length; i++) ...[
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 2,
+                        ),
+                        leading: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: iosOrange,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.table_chart_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                        title: Text(
+                          databases[i].title,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Diperbarui ${formatShortIndonesianDate(databases[i].updatedAt)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: secondaryLabel,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: secondaryLabel.withValues(alpha: 0.7),
+                        ),
+                        onTap: () => ref
+                            .read(selectedDatabaseIdProvider.notifier)
+                            .select(databases[i].id),
+                      ),
+                      if (i < databases.length - 1)
+                        Divider(
+                          height: 0.5,
+                          thickness: 0.5,
+                          indent: 60,
+                          color: separatorColor.withValues(alpha: 0.55),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -726,15 +1433,73 @@ class _SettingsTabBody extends ConsumerWidget {
 
   final VoidCallback onOpenTrash;
 
+  Widget _iosIconBadge(IconData icon, Color color) {
+    return Container(
+      width: 29,
+      height: 29,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Icon(icon, color: Colors.white, size: 17),
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text, Color color) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+            ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
+    final iosGreen = isDark ? AppPalette.iosGreenDark : AppPalette.iosGreen;
+    final iosIndigo = isDark ? AppPalette.iosIndigoDark : AppPalette.iosIndigo;
+    final iosPurple = isDark ? AppPalette.iosPurpleDark : AppPalette.iosPurple;
+    final iosOrange = isDark ? AppPalette.iosOrangeDark : AppPalette.iosOrange;
+    final iosRed = isDark ? AppPalette.iosRedDark : AppPalette.iosRed;
+    final cardBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
+    final secondaryLabel =
+        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
+    final separatorColor =
+        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+
     final workspace = ref.watch(activeWorkspaceProvider).value;
     final role = ref.watch(activeWorkspaceRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
     final archivedCount =
         ref.watch(archivedPagesProvider).value?.length ?? 0;
     final currentUser = ref.watch(currentUserProvider);
+
+    final accountTitle = currentUser != null
+        ? (currentUser.displayName?.trim().isNotEmpty == true
+            ? currentUser.displayName!
+            : currentUser.email)
+        : 'Masuk / Daftar Akun';
+    final accountSubtitle = currentUser != null
+        ? currentUser.email
+        : 'Sinkronkan catatan Anda ke cloud';
+    final initials = accountTitle.isNotEmpty
+        ? accountTitle.substring(0, 1).toUpperCase()
+        : 'N';
+
+    Widget hairline() => Divider(
+          height: 0.5,
+          thickness: 0.5,
+          indent: 58,
+          color: separatorColor.withValues(alpha: 0.55),
+        );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -744,116 +1509,252 @@ class _SettingsTabBody extends ConsumerWidget {
         104,
       ),
       children: [
-        Card(
-          margin: EdgeInsets.zero,
+        // 1. Apple ID-style Account Card
+        Material(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 6,
+            ),
+            leading: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [iosBlue, iosIndigo],
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                initials,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            title: Text(
+              accountTitle,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              accountSubtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: secondaryLabel,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: currentUser == null
+                ? Icon(
+                    Icons.chevron_right_rounded,
+                    color: secondaryLabel.withValues(alpha: 0.7),
+                  )
+                : null,
+            onTap: currentUser == null ? () => context.go('/login') : null,
+          ),
+        ),
+
+        // 2. Workspace Group
+        _sectionLabel(context, 'WORKSPACE', secondaryLabel),
+        Material(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.workspaces_outlined),
+                leading: _iosIconBadge(Icons.workspaces_rounded, iosBlue),
                 title: const Text('Workspace Aktif'),
-                subtitle: Text(workspace?.name ?? 'My Workspace'),
-                trailing: Chip(
-                  label: Text(role.label),
-                  visualDensity: VisualDensity.compact,
+                subtitle: Text(
+                  workspace?.name ?? 'My Workspace',
+                  style: TextStyle(color: secondaryLabel),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: iosBlue.withValues(alpha: isDark ? 0.22 : 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        role.label,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: iosBlue,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: secondaryLabel.withValues(alpha: 0.7),
+                    ),
+                  ],
                 ),
                 onTap: () =>
                     showWorkspaceSwitcherSheet(context, ref, workspace),
               ),
               if (workspace != null) ...[
-                const Divider(height: 1),
+                hairline(),
                 ListTile(
-                  leading: const Icon(Icons.group_outlined),
+                  leading: _iosIconBadge(Icons.group_rounded, iosGreen),
                   title: const Text('Anggota & Hak Akses'),
-                  subtitle: const Text('Undang rekan atau ubah peran RBAC'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  subtitle: Text(
+                    'Undang rekan atau ubah peran RBAC',
+                    style: TextStyle(color: secondaryLabel),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: secondaryLabel.withValues(alpha: 0.7),
+                  ),
                   onTap: () => showWorkspaceMembersSheet(context, workspace),
                 ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          margin: EdgeInsets.zero,
+
+        // 3. Tampilan & AI Group
+        _sectionLabel(context, 'TAMPILAN & AI', secondaryLabel),
+        Material(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               ListTile(
-                leading: Icon(
+                leading: _iosIconBadge(
                   switch (themeMode) {
-                    ThemeMode.light => Icons.light_mode_outlined,
-                    ThemeMode.dark => Icons.dark_mode_outlined,
-                    ThemeMode.system => Icons.brightness_auto_outlined,
+                    ThemeMode.light => Icons.light_mode_rounded,
+                    ThemeMode.dark => Icons.dark_mode_rounded,
+                    ThemeMode.system => Icons.brightness_auto_rounded,
                   },
+                  iosIndigo,
                 ),
                 title: const Text('Tema Aplikasi'),
-                subtitle: Text(
-                  switch (themeMode) {
-                    ThemeMode.light => 'Terang',
-                    ThemeMode.dark => 'Gelap',
-                    ThemeMode.system => 'Ikuti Sistem',
-                  },
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      switch (themeMode) {
+                        ThemeMode.light => 'Terang',
+                        ThemeMode.dark => 'Gelap',
+                        ThemeMode.system => 'Ikuti Sistem',
+                      },
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: secondaryLabel,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: secondaryLabel.withValues(alpha: 0.7),
+                    ),
+                  ],
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => showThemePickerDialog(context, ref),
               ),
-              const Divider(height: 1),
+              hairline(),
               ListTile(
-                leading: const Icon(Icons.question_answer_outlined),
+                leading: _iosIconBadge(Icons.auto_awesome, iosPurple),
                 title: const Text('Tanya Workspace (AI Q&A)'),
-                subtitle: const Text('Tanya jawab cerdas dari seluruh catatan'),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                subtitle: Text(
+                  'Tanya jawab cerdas dari seluruh catatan',
+                  style: TextStyle(color: secondaryLabel),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: secondaryLabel.withValues(alpha: 0.7),
+                ),
                 onTap: () => showWorkspaceQaSheet(context: context, ref: ref),
               ),
-              const Divider(height: 1),
+              hairline(),
               ListTile(
-                leading: const Icon(Icons.key_outlined),
+                leading: _iosIconBadge(Icons.key_rounded, iosOrange),
                 title: const Text('Pengaturan AI (Gemini)'),
-                subtitle: const Text('Atur Gemini API Key pribadi (BYOK)'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => showGeminiApiKeyDialog(context: context, ref: ref),
+                subtitle: Text(
+                  'Atur Gemini API Key pribadi (BYOK)',
+                  style: TextStyle(color: secondaryLabel),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: secondaryLabel.withValues(alpha: 0.7),
+                ),
+                onTap: () =>
+                    showGeminiApiKeyDialog(context: context, ref: ref),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Column(
-            children: [
-              if (role.canEdit) ...[
-                ListTile(
-                  leading: const Icon(Icons.delete_outline),
-                  title: const Text('Trash'),
-                  trailing: archivedCount > 0 ? Text('$archivedCount') : null,
-                  onTap: onOpenTrash,
-                ),
-                const Divider(height: 1),
+
+        // 4. Data & Akun Group
+        if (role.canEdit || currentUser != null) ...[
+          _sectionLabel(context, 'DATA & AKUN', secondaryLabel),
+          Material(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (role.canEdit) ...[
+                  ListTile(
+                    leading: _iosIconBadge(Icons.delete_rounded, iosRed),
+                    title: const Text('Trash'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (archivedCount > 0)
+                          Text(
+                            '$archivedCount',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: secondaryLabel,
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: secondaryLabel.withValues(alpha: 0.7),
+                        ),
+                      ],
+                    ),
+                    onTap: onOpenTrash,
+                  ),
+                  if (currentUser != null) hairline(),
+                ],
+                if (currentUser != null)
+                  ListTile(
+                    leading: _iosIconBadge(Icons.logout_rounded, iosRed),
+                    title: Text(
+                      'Keluar Akun',
+                      style: TextStyle(
+                        color: iosRed,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onTap: () =>
+                        ref.read(authControllerProvider.notifier).signOut(),
+                  ),
               ],
-              if (currentUser != null)
-                ListTile(
-                  leading: Icon(
-                    Icons.logout_outlined,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: Text(
-                    currentUser.displayName ?? currentUser.email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: const Text('Keluar akun'),
-                  onTap: () =>
-                      ref.read(authControllerProvider.notifier).signOut(),
-                )
-              else
-                ListTile(
-                  leading: const Icon(Icons.login_outlined),
-                  title: const Text('Masuk / Daftar Akun'),
-                  subtitle: const Text('Sinkronkan catatan Anda ke cloud'),
-                  onTap: () => context.go('/login'),
-                ),
-            ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -874,8 +1775,8 @@ class _ModernBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
-    final iosIndigo = isDark ? AppPalette.iosIndigoDark : AppPalette.iosIndigo;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
     final inactiveColor =
         isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
     final separatorColor =
@@ -889,7 +1790,7 @@ class _ModernBottomBar extends StatelessWidget {
       required IconData activeIcon,
     }) {
       final selected = activeTab == tab;
-      final color = selected ? iosBlue : inactiveColor;
+      final color = selected ? primaryInk : inactiveColor;
 
       return Expanded(
         child: InkWell(
@@ -918,7 +1819,7 @@ class _ModernBottomBar extends StatelessWidget {
                   width: selected ? 16 : 0,
                   height: 2.5,
                   decoration: BoxDecoration(
-                    color: color,
+                    color: primaryInk,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
@@ -955,23 +1856,23 @@ class _ModernBottomBar extends StatelessWidget {
                       activeIcon: Icons.home_rounded,
                     ),
                     buildNavItem(
+                      tab: WorkspaceTab.myTask,
+                      label: 'My Task',
+                      icon: Icons.check_box_outlined,
+                      activeIcon: Icons.check_box_rounded,
+                    ),
+                    const SizedBox(width: 78),
+                    buildNavItem(
                       tab: WorkspaceTab.pages,
                       label: 'Pages',
                       icon: Icons.description_outlined,
                       activeIcon: Icons.description_rounded,
                     ),
-                    const SizedBox(width: 78),
                     buildNavItem(
                       tab: WorkspaceTab.databases,
                       label: 'Databases',
                       icon: Icons.table_chart_outlined,
                       activeIcon: Icons.table_chart_rounded,
-                    ),
-                    buildNavItem(
-                      tab: WorkspaceTab.settings,
-                      label: 'Settings',
-                      icon: Icons.settings_outlined,
-                      activeIcon: Icons.settings_rounded,
                     ),
                   ],
                 ),
@@ -986,7 +1887,9 @@ class _ModernBottomBar extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: iosBlue.withValues(alpha: isDark ? 0.45 : 0.35),
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.5 : 0.22,
+                        ),
                         blurRadius: 14,
                         offset: const Offset(0, 6),
                       ),
@@ -1003,15 +1906,13 @@ class _ModernBottomBar extends StatelessWidget {
                         height: 54,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [iosBlue, iosIndigo],
-                          ),
+                          color: isDark
+                              ? AppPalette.synchroWhite
+                              : AppPalette.synchroBlack,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.add_rounded,
-                          color: Colors.white,
+                          color: isDark ? AppPalette.synchroBlack : Colors.white,
                           size: 28,
                         ),
                       ),

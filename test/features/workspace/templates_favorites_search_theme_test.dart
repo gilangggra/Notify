@@ -89,6 +89,15 @@ void main() {
 
       expect(find.text('Favorit'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.text('Tema Aplikasi'),
+        120,
+        scrollable: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Tema Aplikasi'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Gelap (Dark)'));
@@ -128,8 +137,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Log Infrastruktur'), findsOneWidget);
-      await tester.tap(find.text('Log Infrastruktur'));
+      expect(find.text('Log Infrastruktur'), findsWidgets);
+      await tester.tap(find.text('Log Infrastruktur').last);
       await tester.pumpAndSettle();
       expect(
         find.text('Pembelian server baru', findRichText: true),
