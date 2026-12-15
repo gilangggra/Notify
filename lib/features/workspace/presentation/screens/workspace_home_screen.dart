@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
+import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/portability_sheet.dart';
@@ -14,6 +15,8 @@ import 'package:notify/features/editor/presentation/widgets/page_editor_view.dar
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
+import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
+import 'package:notify/features/workspace/presentation/widgets/page_template_sheet.dart';
 import 'package:notify/features/workspace/presentation/widgets/workspace_drawer.dart';
 
 /// Layar utama Workspace mobile (sidebar tree halaman + preview halaman aktif).
@@ -214,6 +217,9 @@ class WorkspaceHomeScreen extends ConsumerWidget {
     final pagesAsync = ref.watch(activePagesProvider);
     final controllerState = ref.watch(workspaceControllerProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
+    final favoriteIds = ref.watch(favoritePageIdsProvider);
+    final isFavorite =
+        selectedPage != null && favoriteIds.contains(selectedPage.id);
 
     return Scaffold(
       appBar: AppBar(
@@ -227,9 +233,28 @@ class WorkspaceHomeScreen extends ConsumerWidget {
               state: realtimeState,
               onPressed: () => _showPresenceSheet(context, ref),
             ),
+          IconButton(
+            tooltip: 'Pencarian cepat',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => showGlobalSearchSheet(context: context, ref: ref),
+            icon: const Icon(Icons.search),
+          ),
+          if (selectedDatabase == null && selectedPage != null)
+            IconButton(
+              tooltip: isFavorite ? 'Hapus dari favorit' : 'Tambah ke favorit',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => ref
+                  .read(favoritePageIdsProvider.notifier)
+                  .toggle(selectedPage.id),
+              icon: Icon(
+                isFavorite ? Icons.star : Icons.star_border,
+                color: isFavorite ? Colors.amber : null,
+              ),
+            ),
           if (role.canEdit && selectedDatabase != null)
             IconButton(
               tooltip: 'Ganti nama database',
+              visualDensity: VisualDensity.compact,
               onPressed: () =>
                   _showRenameDatabaseDialog(context, ref, selectedDatabase),
               icon: const Icon(Icons.edit_outlined),
@@ -237,12 +262,14 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           else if (role.canEdit && selectedPage != null)
             IconButton(
               tooltip: 'Ganti nama',
+              visualDensity: VisualDensity.compact,
               onPressed: () => _showRenameDialog(context, ref, selectedPage),
               icon: const Icon(Icons.edit_outlined),
             ),
           if (selectedDatabase != null || selectedPage != null || role.canEdit)
             IconButton(
               tooltip: 'Import / Export',
+              visualDensity: VisualDensity.compact,
               onPressed: () {
                 if (selectedDatabase != null) {
                   showDatabasePortabilitySheet(
@@ -265,6 +292,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           if (SupabaseConfig.isConfigured)
             IconButton(
               tooltip: 'Sinkronkan',
+              visualDensity: VisualDensity.compact,
               onPressed: controllerState.isLoading
                   ? null
                   : () => ref.read(workspaceControllerProvider.notifier).sync(),
@@ -273,6 +301,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
           else
             IconButton(
               tooltip: 'Auth',
+              visualDensity: VisualDensity.compact,
               onPressed: () => context.go('/login'),
               icon: const Icon(Icons.login_outlined),
             ),
@@ -282,6 +311,8 @@ class WorkspaceHomeScreen extends ConsumerWidget {
         onRenamePage: (page) => _showRenameDialog(context, ref, page),
         onOpenTrash: () => _showTrashSheet(context, ref),
         onOpenImport: () => showWorkspaceImportSheet(context: context, ref: ref),
+        onOpenTemplates: () =>
+            showPageTemplatePickerSheet(context: context, ref: ref),
       ),
       body: SafeArea(
         child: selectedDatabase != null
@@ -330,6 +361,15 @@ class WorkspaceHomeScreen extends ConsumerWidget {
                           },
                           icon: const Icon(Icons.add),
                           label: const Text('Buat Halaman Pertama'),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        OutlinedButton.icon(
+                          onPressed: () => showPageTemplatePickerSheet(
+                            context: context,
+                            ref: ref,
+                          ),
+                          icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                          label: const Text('Dari Template'),
                         ),
                       ],
                     ],
