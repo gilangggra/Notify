@@ -11,6 +11,7 @@ import 'package:notify/core/sync/realtime_models.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/database/application/database_service.dart';
 import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/editor/application/editor_service.dart';
@@ -505,60 +506,86 @@ class _PageEditorViewState extends ConsumerState<PageEditorView>
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  IconButton(
-                    tooltip: 'Komentar',
-                    onPressed: _showCommentsSheet,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 34, minHeight: 34),
-                    icon: const Icon(Icons.comment_outlined, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: 'Riwayat versi',
-                    onPressed: _showVersionsSheet,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 34, minHeight: 34),
-                    icon: const Icon(Icons.history, size: 20),
-                  ),
-                  if (canEdit) ...[
-                    IconButton(
-                      tooltip: 'Bagikan',
-                      onPressed: _showSharePageSheet,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 34, minHeight: 34),
-                      icon: const Icon(Icons.share_outlined, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: 'Sisipkan media',
-                      onPressed: _showInsertMediaSheet,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 34, minHeight: 34),
-                      icon: const Icon(Icons.image_outlined, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: 'Sisipkan database',
-                      onPressed: _showEmbedDatabaseSheet,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 34, minHeight: 34),
-                      icon: const Icon(Icons.table_chart_outlined, size: 20),
-                    ),
-                    _SyncStatusChip(status: syncStatus),
-                  ] else
+                  if (canEdit)
+                    _SyncStatusChip(status: syncStatus)
+                  else
                     const Chip(
                       avatar: Icon(Icons.visibility_outlined, size: 16),
                       label: Text('Read-only'),
                       visualDensity: VisualDensity.compact,
                     ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    if (canEdit)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.xs),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.auto_awesome, size: 16),
+                          label: const Text('Notify AI'),
+                          tooltip: 'Notify AI',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => showAiAssistantSheet(
+                            context: context,
+                            ref: ref,
+                            pageTitle: widget.page.title,
+                            editorState: _editorState,
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: 'Komentar',
+                      onPressed: _showCommentsSheet,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 36, minHeight: 36),
+                      icon: const Icon(Icons.comment_outlined, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: 'Riwayat versi',
+                      onPressed: _showVersionsSheet,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 36, minHeight: 36),
+                      icon: const Icon(Icons.history, size: 20),
+                    ),
+                    if (canEdit) ...[
+                      IconButton(
+                        tooltip: 'Bagikan',
+                        onPressed: _showSharePageSheet,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 36, minHeight: 36),
+                        icon: const Icon(Icons.share_outlined, size: 20),
+                      ),
+                      IconButton(
+                        tooltip: 'Sisipkan media',
+                        onPressed: _showInsertMediaSheet,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 36, minHeight: 36),
+                        icon: const Icon(Icons.image_outlined, size: 20),
+                      ),
+                      IconButton(
+                        tooltip: 'Sisipkan database',
+                        onPressed: _showEmbedDatabaseSheet,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 36, minHeight: 36),
+                        icon: const Icon(Icons.table_chart_outlined, size: 20),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               if (collaborators.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xs),

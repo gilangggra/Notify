@@ -8,6 +8,7 @@ import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/portability_sheet.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
@@ -313,6 +314,7 @@ class WorkspaceHomeScreen extends ConsumerWidget {
         onOpenImport: () => showWorkspaceImportSheet(context: context, ref: ref),
         onOpenTemplates: () =>
             showPageTemplatePickerSheet(context: context, ref: ref),
+        onOpenAiSettings: () => showGeminiApiKeyDialog(context: context, ref: ref),
       ),
       body: SafeArea(
         child: selectedDatabase != null

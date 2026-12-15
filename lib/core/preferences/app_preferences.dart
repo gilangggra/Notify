@@ -161,3 +161,33 @@ final favoritePageIdsProvider =
     NotifierProvider<FavoritePageIdsNotifier, Set<String>>(
   FavoritePageIdsNotifier.new,
 );
+
+/// State & persistensi lokal Gemini API Key opsional (BYOK) di perangkat.
+class GeminiApiKeyNotifier extends Notifier<String> {
+  static const String _key = 'notify_gemini_api_key';
+  bool _updatedByUser = false;
+
+  @override
+  String build() {
+    _updatedByUser = false;
+    unawaited(_load());
+    return '';
+  }
+
+  Future<void> _load() async {
+    final raw = await ref.read(preferencesGatewayProvider).getString(_key);
+    if (!ref.mounted || _updatedByUser || raw == null) return;
+    state = raw.trim();
+  }
+
+  Future<void> setApiKey(String apiKey) async {
+    _updatedByUser = true;
+    final clean = apiKey.trim();
+    state = clean;
+    await ref.read(preferencesGatewayProvider).setString(_key, clean);
+  }
+}
+
+final geminiApiKeyProvider = NotifierProvider<GeminiApiKeyNotifier, String>(
+  GeminiApiKeyNotifier.new,
+);

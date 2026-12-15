@@ -23,12 +23,14 @@ class WorkspaceDrawer extends ConsumerWidget {
     required this.onOpenTrash,
     this.onOpenImport,
     this.onOpenTemplates,
+    this.onOpenAiSettings,
   });
 
   final ValueChanged<PageNode> onRenamePage;
   final VoidCallback onOpenTrash;
   final VoidCallback? onOpenImport;
   final VoidCallback? onOpenTemplates;
+  final VoidCallback? onOpenAiSettings;
 
   void _showThemePickerDialog(BuildContext context, WidgetRef ref) {
     showDialog<void>(
@@ -449,7 +451,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                   );
                 }
                 return ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 160),
+                  constraints: const BoxConstraints(maxHeight: 112),
                   child: ListView.builder(
                     shrinkWrap: true,
                     itemCount: databases.length,
@@ -542,6 +544,16 @@ class WorkspaceDrawer extends ConsumerWidget {
               ),
               onTap: () => _showThemePickerDialog(context, ref),
             ),
+            if (onOpenAiSettings != null)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('Pengaturan AI (Gemini)'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenAiSettings!();
+                },
+              ),
             if (currentUser != null)
               ListTile(
                 leading: const Icon(Icons.logout_outlined),

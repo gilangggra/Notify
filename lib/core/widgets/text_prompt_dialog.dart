@@ -12,6 +12,7 @@ Future<String?> showTextPromptDialog({
   TextInputType keyboardType = TextInputType.text,
   int maxLines = 1,
   int? minLines,
+  bool obscureText = false,
 }) {
   return showDialog<String>(
     context: context,
@@ -24,6 +25,7 @@ Future<String?> showTextPromptDialog({
       keyboardType: keyboardType,
       maxLines: maxLines,
       minLines: minLines,
+      obscureText: obscureText,
     ),
   );
 }
@@ -38,6 +40,7 @@ class _TextPromptDialog extends StatefulWidget {
     required this.keyboardType,
     required this.maxLines,
     this.minLines,
+    this.obscureText = false,
   });
 
   final String title;
@@ -48,6 +51,7 @@ class _TextPromptDialog extends StatefulWidget {
   final TextInputType keyboardType;
   final int maxLines;
   final int? minLines;
+  final bool obscureText;
 
   @override
   State<_TextPromptDialog> createState() => _TextPromptDialogState();
@@ -75,6 +79,7 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
+        obscureText: widget.obscureText,
         keyboardType: widget.keyboardType,
         maxLines: widget.maxLines,
         minLines: widget.minLines,
