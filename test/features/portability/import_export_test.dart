@@ -199,8 +199,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Buka Import / Export saat workspace masih kosong & tempel Markdown
-      await tester.tap(find.byTooltip('Import / Export'));
+      // Buka Import di beranda saat workspace masih kosong & tempel Markdown
+      await tester.tap(find.text('Import'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Tempel Teks Markdown'));

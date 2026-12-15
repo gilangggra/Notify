@@ -167,9 +167,11 @@ class _DatabaseCalendarViewState extends ConsumerState<DatabaseCalendarView> {
     final leadingEmpty = firstWeekday - 1;
     final totalCells = ((leadingEmpty + daysInMonth + 6) ~/ 7) * 7;
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -358,7 +360,8 @@ class _DatabaseCalendarViewState extends ConsumerState<DatabaseCalendarView> {
               ),
             );
           }),
-      ],
+        ],
+      ),
     );
   }
 }

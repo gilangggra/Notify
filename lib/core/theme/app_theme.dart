@@ -11,53 +11,95 @@ class AppSpacing {
   static const double xl = 32;
 }
 
-/// Token radius konsisten untuk card, input, dan tombol.
+/// Token radius konsisten bergaya iOS 18 (Inset Grouped, Widget Card, Pill).
 class AppRadius {
   const AppRadius._();
 
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 18;
+  static const double pill = 999;
 }
 
-/// Design system Light & Dark theme untuk Notify.
+/// Token warna sistem iOS 18 (Apple Notes, Reminders & Things 3 HIG — Light & OLED Dark).
+class AppPalette {
+  const AppPalette._();
+
+  // iOS System Tints (Light)
+  static const Color iosBlue = Color(0xFF007AFF);
+  static const Color iosOrange = Color(0xFFFF9500);
+  static const Color iosPurple = Color(0xFFAF52DE);
+  static const Color iosGreen = Color(0xFF34C759);
+  static const Color iosRed = Color(0xFFFF3B30);
+  static const Color iosIndigo = Color(0xFF5856D6);
+  static const Color iosYellow = Color(0xFFFFCC00);
+
+  // iOS System Tints (Dark)
+  static const Color iosBlueDark = Color(0xFF0A84FF);
+  static const Color iosOrangeDark = Color(0xFFFF9F0A);
+  static const Color iosPurpleDark = Color(0xFFBF5AF2);
+  static const Color iosGreenDark = Color(0xFF30D158);
+  static const Color iosRedDark = Color(0xFFFF453A);
+  static const Color iosIndigoDark = Color(0xFF5E5CE6);
+
+  // iOS System Grouped Surfaces & Separators
+  static const Color groupedBgLight = Color(0xFFF2F2F7);
+  static const Color groupedBgDark = Color(0xFF000000);
+  static const Color cardBgLight = Color(0xFFFFFFFF);
+  static const Color cardBgDark = Color(0xFF1C1C1E);
+  static const Color searchFillLight = Color(0xFFE5E5EA);
+  static const Color searchFillDark = Color(0xFF2C2C2E);
+  static const Color separatorLight = Color(0xFFC6C6C8);
+  static const Color separatorDark = Color(0xFF38383A);
+  static const Color secondaryLabelLight = Color(0xFF8E8E93);
+  static const Color secondaryLabelDark = Color(0xFF98989F);
+
+  // Alias kompatibilitas untuk komponen lintas fitur
+  static const Color violetPrimary = iosBlue;
+  static const Color violetSoft = iosIndigo;
+  static const Color darkPill = Color(0xFF1C1C1E);
+  static const Color softSurfaceLight = searchFillLight;
+  static const Color softSurfaceDark = cardBgDark;
+
+  static const Color peachBgLight = Color(0xFFFFF3E0);
+  static const Color peachFgLight = iosOrange;
+  static const Color peachBgDark = Color(0xFF332614);
+  static const Color peachFgDark = iosOrangeDark;
+}
+
+/// Design system Light & Dark theme bergaya iOS 18 Native HIG untuk Notify.
 class AppTheme {
   const AppTheme._();
 
-  // Brand & semantic colors (kontras >= 4.5:1 untuk teks utama)
-  static const Color _primaryLight = Color(0xFF3B5BDB);
-  static const Color _primaryDark = Color(0xFF748FFC);
-  static const Color _surfaceLight = Color(0xFFF8F9FA);
-  static const Color _surfaceDark = Color(0xFF141619);
-  static const Color _cardDark = Color(0xFF1D2025);
-
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primaryLight,
+      seedColor: AppPalette.iosBlue,
       brightness: Brightness.light,
-      primary: _primaryLight,
-      surface: _surfaceLight,
+      primary: AppPalette.iosBlue,
+      surface: AppPalette.cardBgLight,
     );
 
     return _buildTheme(
       colorScheme: colorScheme,
-      scaffoldBackground: _surfaceLight,
-      cardBackground: Colors.white,
+      scaffoldBackground: AppPalette.groupedBgLight,
+      cardBackground: AppPalette.cardBgLight,
+      separatorColor: AppPalette.separatorLight,
     );
   }
 
   static ThemeData get dark {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primaryDark,
+      seedColor: AppPalette.iosBlueDark,
       brightness: Brightness.dark,
-      primary: _primaryDark,
-      surface: _surfaceDark,
+      primary: AppPalette.iosBlueDark,
+      surface: AppPalette.cardBgDark,
     );
 
     return _buildTheme(
       colorScheme: colorScheme,
-      scaffoldBackground: _surfaceDark,
-      cardBackground: _cardDark,
+      scaffoldBackground: AppPalette.groupedBgDark,
+      cardBackground: AppPalette.cardBgDark,
+      separatorColor: AppPalette.separatorDark,
     );
   }
 
@@ -65,21 +107,31 @@ class AppTheme {
     required ColorScheme colorScheme,
     required Color scaffoldBackground,
     required Color cardBackground,
+    required Color separatorColor,
   }) {
-    final baseTextTheme = Typography.material2021().englishLike;
+    final baseTextTheme = (colorScheme.brightness == Brightness.dark
+            ? Typography.material2021().white
+            : Typography.material2021().black)
+        .apply(
+      bodyColor: colorScheme.onSurface,
+      displayColor: colorScheme.onSurface,
+    );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackground,
+      splashFactory: InkSparkle.splashFactory,
+      dividerTheme: DividerThemeData(
+        color: separatorColor.withValues(alpha: 0.6),
+        thickness: 0.5,
+        space: 0.5,
+      ),
       cardTheme: CardThemeData(
         color: cardBackground,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
         ),
       ),
       appBarTheme: AppBarTheme(
@@ -87,59 +139,75 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: baseTextTheme.titleLarge?.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.3,
+        ),
       ),
       textTheme: baseTextTheme.copyWith(
-        bodyLarge: const TextStyle(fontSize: 16, height: 1.5),
-        bodyMedium: const TextStyle(fontSize: 14, height: 1.5),
-        titleLarge: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          height: 1.3,
+        bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+          fontSize: 16,
+          height: 1.45,
+          letterSpacing: -0.2,
         ),
-        headlineSmall: const TextStyle(
-          fontSize: 24,
+        bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+          fontSize: 14.5,
+          height: 1.4,
+          letterSpacing: -0.15,
+        ),
+        titleLarge: baseTextTheme.titleLarge?.copyWith(
+          fontSize: 20,
           fontWeight: FontWeight.w700,
           height: 1.25,
+          letterSpacing: -0.4,
+        ),
+        headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          height: 1.15,
+          letterSpacing: -0.6,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 44),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            vertical: 10,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 44),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            vertical: 10,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(44, 44),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: cardBackground,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
-        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: separatorColor),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: separatorColor.withValues(alpha: 0.7)),
         ),
       ),
     );

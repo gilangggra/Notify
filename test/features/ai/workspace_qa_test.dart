@@ -150,10 +150,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Sumber Catatan:'), findsOneWidget);
-      expect(find.text('Rencana Rilis'), findsOneWidget);
+      expect(find.text('Rencana Rilis'), findsWidgets);
 
       // Ketuk sumber sitasi untuk langsung membuka halaman Rencana Rilis
-      await tester.tap(find.text('Rencana Rilis'));
+      await tester.tap(find.text('Rencana Rilis').last);
       await tester.pumpAndSettle();
 
       expect(

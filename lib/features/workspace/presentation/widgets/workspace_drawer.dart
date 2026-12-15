@@ -32,149 +32,21 @@ class WorkspaceDrawer extends ConsumerWidget {
   final VoidCallback? onOpenTemplates;
   final VoidCallback? onOpenAiSettings;
 
-  void _showThemePickerDialog(BuildContext context, WidgetRef ref) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Consumer(
-        builder: (dialogContext, dialogRef, _) {
-          final currentMode = dialogRef.watch(themeModeProvider);
-          Widget buildOption({
-            required ThemeMode mode,
-            required String label,
-            required IconData icon,
-          }) {
-            final selected = currentMode == mode;
-            return ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              trailing: selected ? const Icon(Icons.check) : null,
-              onTap: () {
-                dialogRef.read(themeModeProvider.notifier).setThemeMode(mode);
-                Navigator.of(dialogContext).pop();
-              },
-            );
-          }
-
-          return AlertDialog(
-            title: const Text('Pilih Tema Aplikasi'),
-            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                buildOption(
-                  mode: ThemeMode.system,
-                  label: 'Ikuti Sistem',
-                  icon: Icons.brightness_auto_outlined,
-                ),
-                buildOption(
-                  mode: ThemeMode.light,
-                  label: 'Terang (Light)',
-                  icon: Icons.light_mode_outlined,
-                ),
-                buildOption(
-                  mode: ThemeMode.dark,
-                  label: 'Gelap (Dark)',
-                  icon: Icons.dark_mode_outlined,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _showCreateWorkspaceDialog(
-    BuildContext context,
-    WorkspaceController controller,
-  ) async {
-    final name = await showTextPromptDialog(
-      context: context,
-      title: 'Workspace Baru',
-      labelText: 'Nama workspace',
-      hintText: 'Contoh: Tim Produk, Kuliah',
-      confirmLabel: 'Buat',
-    );
-    if (name == null) return;
-    await controller.createWorkspace(name);
-  }
+  void _showThemePickerDialog(BuildContext context, WidgetRef ref) =>
+      showThemePickerDialog(context, ref);
 
   void _showWorkspaceSwitcherSheet(
     BuildContext context,
     WidgetRef drawerRef,
     WorkspaceModel? active,
-  ) {
-    final controller = drawerRef.read(workspaceControllerProvider.notifier);
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => Consumer(
-        builder: (sheetContext, sheetRef, _) {
-          final workspaces =
-              sheetRef.watch(userWorkspacesProvider).value ?? const [];
-          return SafeArea(
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Pilih Workspace',
-                            style: Theme.of(sheetContext).textTheme.titleLarge,
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () {
-                            Navigator.of(sheetContext).pop();
-                            _showCreateWorkspaceDialog(context, controller);
-                          },
-                          icon: const Icon(Icons.add),
-                          label: const Text('Baru'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  ...workspaces.map(
-                    (ws) => ListTile(
-                      leading: const Icon(Icons.workspaces_outlined),
-                      title: Text(ws.name),
-                      trailing: active?.id == ws.id
-                          ? const Icon(Icons.check)
-                          : null,
-                      onTap: () {
-                        controller.switchWorkspace(ws.id);
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  ) =>
+      showWorkspaceSwitcherSheet(context, drawerRef, active);
 
   void _showMembersSheet(
     BuildContext context,
     WorkspaceModel workspace,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => WorkspaceMembersSheet(workspace: workspace),
-    );
-  }
+  ) =>
+      showWorkspaceMembersSheet(context, workspace);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -573,4 +445,151 @@ class WorkspaceDrawer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Menampilkan dialog pemilih tema Light / Dark / System.
+void showThemePickerDialog(BuildContext context, WidgetRef ref) {
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Consumer(
+      builder: (dialogContext, dialogRef, _) {
+        final currentMode = dialogRef.watch(themeModeProvider);
+        Widget buildOption({
+          required ThemeMode mode,
+          required String label,
+          required IconData icon,
+        }) {
+          final selected = currentMode == mode;
+          return ListTile(
+            leading: Icon(icon),
+            title: Text(label),
+            trailing: selected ? const Icon(Icons.check) : null,
+            onTap: () {
+              dialogRef.read(themeModeProvider.notifier).setThemeMode(mode);
+              Navigator.of(dialogContext).pop();
+            },
+          );
+        }
+
+        return AlertDialog(
+          title: const Text('Pilih Tema Aplikasi'),
+          contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              buildOption(
+                mode: ThemeMode.system,
+                label: 'Ikuti Sistem',
+                icon: Icons.brightness_auto_outlined,
+              ),
+              buildOption(
+                mode: ThemeMode.light,
+                label: 'Terang (Light)',
+                icon: Icons.light_mode_outlined,
+              ),
+              buildOption(
+                mode: ThemeMode.dark,
+                label: 'Gelap (Dark)',
+                icon: Icons.dark_mode_outlined,
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+Future<void> _showCreateWorkspaceDialogHelper(
+  BuildContext context,
+  WorkspaceController controller,
+) async {
+  final name = await showTextPromptDialog(
+    context: context,
+    title: 'Workspace Baru',
+    labelText: 'Nama workspace',
+    hintText: 'Contoh: Tim Produk, Kuliah',
+    confirmLabel: 'Buat',
+  );
+  if (name == null) return;
+  await controller.createWorkspace(name);
+}
+
+/// Menampilkan bottom sheet pemilih / pembuat Workspace aktif.
+void showWorkspaceSwitcherSheet(
+  BuildContext context,
+  WidgetRef ref,
+  WorkspaceModel? active,
+) {
+  final controller = ref.read(workspaceControllerProvider.notifier);
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => Consumer(
+      builder: (sheetContext, sheetRef, _) {
+        final workspaces =
+            sheetRef.watch(userWorkspacesProvider).value ?? const [];
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Pilih Workspace',
+                          style: Theme.of(sheetContext).textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _showCreateWorkspaceDialogHelper(context, controller);
+                        },
+                        icon: const Icon(Icons.add),
+                        label: const Text('Baru'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ...workspaces.map(
+                  (ws) => ListTile(
+                    leading: const Icon(Icons.workspaces_outlined),
+                    title: Text(ws.name),
+                    trailing: active?.id == ws.id
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () {
+                      controller.switchWorkspace(ws.id);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Menampilkan bottom sheet kelola anggota & RBAC workspace.
+void showWorkspaceMembersSheet(
+  BuildContext context,
+  WorkspaceModel workspace,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+  );
 }

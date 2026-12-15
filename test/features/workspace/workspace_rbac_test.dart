@@ -135,13 +135,18 @@ void main() {
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('My Workspace'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('My Workspace'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Pilih Workspace'), findsOneWidget);
 
       // Buat workspace kedua
-      await tester.tap(find.text('Baru'));
+      await tester.tap(find.text('Baru').last);
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -151,7 +156,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Buat'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Kantor'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Kantor'),
+        ),
+        findsOneWidget,
+      );
 
       // Buka sheet Anggota Workspace & undang member
       await tester.tap(find.byTooltip('Anggota workspace'));

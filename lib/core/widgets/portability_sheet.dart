@@ -377,6 +377,31 @@ Future<void> showWorkspaceImportSheet({
         },
       ),
       ListTile(
+        leading: const Icon(Icons.paste_outlined),
+        title: const Text('Tempel Teks Markdown'),
+        subtitle: const Text('Buat halaman baru dari teks Markdown'),
+        onTap: () async {
+          Navigator.of(sheetContext).pop();
+          final text = await showTextPromptDialog(
+            context: context,
+            title: 'Import Markdown',
+            labelText: 'Teks Markdown',
+            hintText: '# Judul Catatan\n\nIsi catatan...',
+            confirmLabel: 'Import',
+            keyboardType: TextInputType.multiline,
+            maxLines: 8,
+            minLines: 4,
+          );
+          if (text != null && text.trim().isNotEmpty && context.mounted) {
+            await _importMarkdownText(
+              hostContext: context,
+              ref: ref,
+              rawMarkdown: text,
+            );
+          }
+        },
+      ),
+      ListTile(
         leading: const Icon(Icons.table_chart_outlined),
         title: const Text('Import File CSV (.csv)'),
         subtitle: const Text('Buat database baru dari file .csv'),
