@@ -8,6 +8,26 @@ import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
+/// Tab navigasi utama di layar beranda mobile Notify.
+enum WorkspaceTab {
+  home,
+  pages,
+  databases,
+  settings,
+}
+
+class _ActiveWorkspaceTabNotifier extends Notifier<WorkspaceTab> {
+  @override
+  WorkspaceTab build() => WorkspaceTab.home;
+
+  void select(WorkspaceTab tab) => state = tab;
+}
+
+final activeWorkspaceTabProvider =
+    NotifierProvider<_ActiveWorkspaceTabNotifier, WorkspaceTab>(
+  _ActiveWorkspaceTabNotifier.new,
+);
+
 /// State kata kunci pencarian halaman di sidebar/drawer.
 class _SearchQueryNotifier extends Notifier<String> {
   @override
@@ -72,6 +92,7 @@ class WorkspaceController extends AsyncNotifier<void> {
     if (created != null) {
       ref.read(selectedDatabaseIdProvider.notifier).select(null);
       ref.read(selectedPageIdProvider.notifier).select(created.id);
+      ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.pages);
     }
     return created;
   }

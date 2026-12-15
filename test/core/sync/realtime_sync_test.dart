@@ -284,6 +284,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
+      // Pindah ke tab Pages untuk melihat AppBar Presence & banner di PageEditorView
+      expect(find.byTooltip('Anggota online (2)'), findsOneWidget);
+      await tester.tap(find.text('Pages').last);
+      await tester.pumpAndSettle();
+
       // Indikator AppBar dan banner Presence di PageEditorView tampil
       expect(find.text('2 online'), findsOneWidget);
       expect(find.textContaining('Online di halaman ini: budi'), findsOneWidget);

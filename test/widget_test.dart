@@ -21,9 +21,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Notify Workspace'), findsOneWidget);
-    expect(find.text('Mulai Workspace Anda'), findsOneWidget);
+    expect(find.text('Kegiatan Hari Ini'), findsOneWidget);
+    expect(find.text('AI mode'), findsOneWidget);
+    expect(find.text('Quick Actions'), findsOneWidget);
     expect(find.text('Buat Halaman Pertama'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Pages'), findsWidgets);
+    expect(find.text('Databases'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 10));
