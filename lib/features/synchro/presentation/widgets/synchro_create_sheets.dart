@@ -63,7 +63,7 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Create Task',
-    barrierColor: Colors.black.withValues(alpha: 0.42),
+    barrierColor: Colors.black.withValues(alpha: 0.45),
     transitionDuration: const Duration(milliseconds: 220),
     transitionBuilder: (dialogContext, animation, _, child) {
       final curved = CurvedAnimation(
@@ -104,18 +104,23 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                 14,
                 MediaQuery.of(dialogContext).viewInsets.bottom + 14,
               ),
-              child: ConstrainedBox(
+              child: Container(
                 constraints: const BoxConstraints(
                   maxWidth: 500,
                   maxHeight: 680,
                 ),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor, width: 1),
+                  boxShadow: AppShadows.modal(isDark),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Material(
                   color: cardBg,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(color: borderColor, width: 1),
-                  ),
                   elevation: 0,
+                  surfaceTintColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -818,6 +823,7 @@ Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setState) => SafeArea(
         child: SingleChildScrollView(
@@ -860,6 +866,7 @@ Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
                   Expanded(
                     child: DropdownButtonFormField<SynchroPriority>(
                       initialValue: priority,
+                      dropdownColor: AppTheme.cardBackgroundOf(sheetContext),
                       decoration: const InputDecoration(
                         labelText: 'Priority',
                         isDense: true,
@@ -971,6 +978,7 @@ Future<SynchroMeetingModel?> showScheduleSynchroMeetingSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setState) => SafeArea(
         child: SingleChildScrollView(

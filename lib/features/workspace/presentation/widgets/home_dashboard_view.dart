@@ -183,6 +183,13 @@ class HomeDashboardView extends ConsumerWidget {
         ref.watch(synchroMeetingsProvider).value ?? const <SynchroMeetingModel>[];
     final activities =
         ref.watch(synchroActivitiesProvider).value ?? const <SynchroActivityModel>[];
+    final commentCounts =
+        ref.watch(synchroCommentCountsProvider).value ?? const <String, int>{};
+    final attachmentCounts =
+        ref.watch(synchroAttachmentCountsProvider).value ??
+            const <String, int>{};
+    final members =
+        ref.watch(activeWorkspaceMembersProvider).value ?? const [];
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
     final todaySummary = ref.watch(todayActivitiesProvider).value ??
         TodayActivitiesSummary(
@@ -314,6 +321,7 @@ class HomeDashboardView extends ConsumerWidget {
                     context: context,
                     isScrollControlled: true,
                     showDragHandle: true,
+                    backgroundColor: cardBg,
                     builder: (_) =>
                         WorkspaceMembersSheet(workspace: workspace),
                   ),
@@ -423,11 +431,23 @@ class HomeDashboardView extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
 
-        // 4. Kegiatan Hari Ini & Today Projects Carousel (buka Detail Modal persisted)
+        // 4. 4-KPI Stat Grid (tap membuka My Tasks sesuai filter status)
+        SynchroKpiGrid(
+          projectsCount: projects.length,
+          tasks: tasks,
+          summary: todaySummary,
+          onTapKpiFilter: (filter) =>
+              _openMyTasks(ref, initialFilter: filter),
+        ),
+        const SizedBox(height: 12),
+
+        // 5. Kegiatan Hari Ini & Today Projects Carousel (buka Detail Modal persisted)
         SynchroTodayProjectsSection(
           summary: todaySummary,
           projects: projects,
           tasks: tasks,
+          commentCounts: commentCounts,
+          attachmentCounts: attachmentCounts,
           canEdit: role.canEdit,
           onOpenAgendaSheet: () =>
               _showTodayActivitiesSheet(context, ref, todaySummary, tasks),
@@ -437,16 +457,6 @@ class HomeDashboardView extends ConsumerWidget {
               showSynchroProjectDetailModal(context: context, project: project),
           onTapTask: (task) =>
               showSynchroTaskDetailModal(context: context, task: task),
-        ),
-        const SizedBox(height: 12),
-
-        // 5. 4-KPI Stat Grid (tap membuka My Tasks sesuai filter status)
-        SynchroKpiGrid(
-          projectsCount: projects.length,
-          tasks: tasks,
-          summary: todaySummary,
-          onTapKpiFilter: (filter) =>
-              _openMyTasks(ref, initialFilter: filter),
         ),
         const SizedBox(height: 12),
 
@@ -470,7 +480,34 @@ class HomeDashboardView extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
 
-        // 8. Upcoming Meeting Scheduler Card
+        // 8. Team Members Card
+        SynchroTeamCard(
+          members: [
+            (
+              name: greetingName,
+              role: role.label,
+            ),
+            for (final m in members)
+              (
+                name: m.email.split('@').first,
+                role: m.role.label,
+              ),
+          ],
+          canEdit: workspace != null && role.canEdit,
+          onInvite: () {
+            if (workspace == null) return;
+            showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              showDragHandle: true,
+              backgroundColor: cardBg,
+              builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+
+        // 9. Upcoming Meeting Scheduler Card
         SynchroUpcomingMeetingsCard(
           meetings: meetings,
           canEdit: role.canEdit,
@@ -481,7 +518,7 @@ class HomeDashboardView extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
 
-        // 9. Activity Feed & Inbox Card
+        // 10. Activity Feed & Inbox Card
         SynchroRecentActivityFeedCard(
           activities: activities,
           onOpenInbox: () => showSynchroInboxSheet(context: context, ref: ref),

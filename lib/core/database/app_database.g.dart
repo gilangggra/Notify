@@ -6346,6 +6346,17 @@ class $SynchroTaskCommentsTable extends SynchroTaskComments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _parentCommentIdMeta = const VerificationMeta(
+    'parentCommentId',
+  );
+  @override
+  late final GeneratedColumn<String> parentCommentId = GeneratedColumn<String>(
+    'parent_comment_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _authorNameMeta = const VerificationMeta(
     'authorName',
   );
@@ -6445,6 +6456,7 @@ class $SynchroTaskCommentsTable extends SynchroTaskComments
     workspaceId,
     targetType,
     targetId,
+    parentCommentId,
     authorName,
     authorEmail,
     content,
@@ -6497,6 +6509,15 @@ class $SynchroTaskCommentsTable extends SynchroTaskComments
       );
     } else if (isInserting) {
       context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('parent_comment_id')) {
+      context.handle(
+        _parentCommentIdMeta,
+        parentCommentId.isAcceptableOrUnknown(
+          data['parent_comment_id']!,
+          _parentCommentIdMeta,
+        ),
+      );
     }
     if (data.containsKey('author_name')) {
       context.handle(
@@ -6588,6 +6609,10 @@ class $SynchroTaskCommentsTable extends SynchroTaskComments
         DriftSqlType.string,
         data['${effectivePrefix}target_id'],
       )!,
+      parentCommentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_comment_id'],
+      ),
       authorName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}author_name'],
@@ -6635,6 +6660,7 @@ class SynchroTaskComment extends DataClass
   final String workspaceId;
   final String targetType;
   final String targetId;
+  final String? parentCommentId;
   final String authorName;
   final String authorEmail;
   final String content;
@@ -6648,6 +6674,7 @@ class SynchroTaskComment extends DataClass
     required this.workspaceId,
     required this.targetType,
     required this.targetId,
+    this.parentCommentId,
     required this.authorName,
     required this.authorEmail,
     required this.content,
@@ -6664,6 +6691,9 @@ class SynchroTaskComment extends DataClass
     map['workspace_id'] = Variable<String>(workspaceId);
     map['target_type'] = Variable<String>(targetType);
     map['target_id'] = Variable<String>(targetId);
+    if (!nullToAbsent || parentCommentId != null) {
+      map['parent_comment_id'] = Variable<String>(parentCommentId);
+    }
     map['author_name'] = Variable<String>(authorName);
     map['author_email'] = Variable<String>(authorEmail);
     map['content'] = Variable<String>(content);
@@ -6685,6 +6715,9 @@ class SynchroTaskComment extends DataClass
       workspaceId: Value(workspaceId),
       targetType: Value(targetType),
       targetId: Value(targetId),
+      parentCommentId: parentCommentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentCommentId),
       authorName: Value(authorName),
       authorEmail: Value(authorEmail),
       content: Value(content),
@@ -6710,6 +6743,7 @@ class SynchroTaskComment extends DataClass
       workspaceId: serializer.fromJson<String>(json['workspaceId']),
       targetType: serializer.fromJson<String>(json['targetType']),
       targetId: serializer.fromJson<String>(json['targetId']),
+      parentCommentId: serializer.fromJson<String?>(json['parentCommentId']),
       authorName: serializer.fromJson<String>(json['authorName']),
       authorEmail: serializer.fromJson<String>(json['authorEmail']),
       content: serializer.fromJson<String>(json['content']),
@@ -6728,6 +6762,7 @@ class SynchroTaskComment extends DataClass
       'workspaceId': serializer.toJson<String>(workspaceId),
       'targetType': serializer.toJson<String>(targetType),
       'targetId': serializer.toJson<String>(targetId),
+      'parentCommentId': serializer.toJson<String?>(parentCommentId),
       'authorName': serializer.toJson<String>(authorName),
       'authorEmail': serializer.toJson<String>(authorEmail),
       'content': serializer.toJson<String>(content),
@@ -6744,6 +6779,7 @@ class SynchroTaskComment extends DataClass
     String? workspaceId,
     String? targetType,
     String? targetId,
+    Value<String?> parentCommentId = const Value.absent(),
     String? authorName,
     String? authorEmail,
     String? content,
@@ -6757,6 +6793,9 @@ class SynchroTaskComment extends DataClass
     workspaceId: workspaceId ?? this.workspaceId,
     targetType: targetType ?? this.targetType,
     targetId: targetId ?? this.targetId,
+    parentCommentId: parentCommentId.present
+        ? parentCommentId.value
+        : this.parentCommentId,
     authorName: authorName ?? this.authorName,
     authorEmail: authorEmail ?? this.authorEmail,
     content: content ?? this.content,
@@ -6780,6 +6819,9 @@ class SynchroTaskComment extends DataClass
           ? data.targetType.value
           : this.targetType,
       targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      parentCommentId: data.parentCommentId.present
+          ? data.parentCommentId.value
+          : this.parentCommentId,
       authorName: data.authorName.present
           ? data.authorName.value
           : this.authorName,
@@ -6808,6 +6850,7 @@ class SynchroTaskComment extends DataClass
           ..write('workspaceId: $workspaceId, ')
           ..write('targetType: $targetType, ')
           ..write('targetId: $targetId, ')
+          ..write('parentCommentId: $parentCommentId, ')
           ..write('authorName: $authorName, ')
           ..write('authorEmail: $authorEmail, ')
           ..write('content: $content, ')
@@ -6826,6 +6869,7 @@ class SynchroTaskComment extends DataClass
     workspaceId,
     targetType,
     targetId,
+    parentCommentId,
     authorName,
     authorEmail,
     content,
@@ -6843,6 +6887,7 @@ class SynchroTaskComment extends DataClass
           other.workspaceId == this.workspaceId &&
           other.targetType == this.targetType &&
           other.targetId == this.targetId &&
+          other.parentCommentId == this.parentCommentId &&
           other.authorName == this.authorName &&
           other.authorEmail == this.authorEmail &&
           other.content == this.content &&
@@ -6858,6 +6903,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
   final Value<String> workspaceId;
   final Value<String> targetType;
   final Value<String> targetId;
+  final Value<String?> parentCommentId;
   final Value<String> authorName;
   final Value<String> authorEmail;
   final Value<String> content;
@@ -6872,6 +6918,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
     this.workspaceId = const Value.absent(),
     this.targetType = const Value.absent(),
     this.targetId = const Value.absent(),
+    this.parentCommentId = const Value.absent(),
     this.authorName = const Value.absent(),
     this.authorEmail = const Value.absent(),
     this.content = const Value.absent(),
@@ -6887,6 +6934,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
     required String workspaceId,
     required String targetType,
     required String targetId,
+    this.parentCommentId = const Value.absent(),
     required String authorName,
     required String authorEmail,
     required String content,
@@ -6909,6 +6957,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
     Expression<String>? workspaceId,
     Expression<String>? targetType,
     Expression<String>? targetId,
+    Expression<String>? parentCommentId,
     Expression<String>? authorName,
     Expression<String>? authorEmail,
     Expression<String>? content,
@@ -6924,6 +6973,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
       if (workspaceId != null) 'workspace_id': workspaceId,
       if (targetType != null) 'target_type': targetType,
       if (targetId != null) 'target_id': targetId,
+      if (parentCommentId != null) 'parent_comment_id': parentCommentId,
       if (authorName != null) 'author_name': authorName,
       if (authorEmail != null) 'author_email': authorEmail,
       if (content != null) 'content': content,
@@ -6941,6 +6991,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
     Value<String>? workspaceId,
     Value<String>? targetType,
     Value<String>? targetId,
+    Value<String?>? parentCommentId,
     Value<String>? authorName,
     Value<String>? authorEmail,
     Value<String>? content,
@@ -6956,6 +7007,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
       workspaceId: workspaceId ?? this.workspaceId,
       targetType: targetType ?? this.targetType,
       targetId: targetId ?? this.targetId,
+      parentCommentId: parentCommentId ?? this.parentCommentId,
       authorName: authorName ?? this.authorName,
       authorEmail: authorEmail ?? this.authorEmail,
       content: content ?? this.content,
@@ -6982,6 +7034,9 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
     }
     if (targetId.present) {
       map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (parentCommentId.present) {
+      map['parent_comment_id'] = Variable<String>(parentCommentId.value);
     }
     if (authorName.present) {
       map['author_name'] = Variable<String>(authorName.value);
@@ -7020,6 +7075,7 @@ class SynchroTaskCommentsCompanion extends UpdateCompanion<SynchroTaskComment> {
           ..write('workspaceId: $workspaceId, ')
           ..write('targetType: $targetType, ')
           ..write('targetId: $targetId, ')
+          ..write('parentCommentId: $parentCommentId, ')
           ..write('authorName: $authorName, ')
           ..write('authorEmail: $authorEmail, ')
           ..write('content: $content, ')
@@ -11969,6 +12025,7 @@ typedef $$SynchroTaskCommentsTableCreateCompanionBuilder =
       required String workspaceId,
       required String targetType,
       required String targetId,
+      Value<String?> parentCommentId,
       required String authorName,
       required String authorEmail,
       required String content,
@@ -11985,6 +12042,7 @@ typedef $$SynchroTaskCommentsTableUpdateCompanionBuilder =
       Value<String> workspaceId,
       Value<String> targetType,
       Value<String> targetId,
+      Value<String?> parentCommentId,
       Value<String> authorName,
       Value<String> authorEmail,
       Value<String> content,
@@ -12022,6 +12080,11 @@ class $$SynchroTaskCommentsTableFilterComposer
 
   ColumnFilters<String> get targetId => $composableBuilder(
     column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentCommentId => $composableBuilder(
+    column: $table.parentCommentId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12095,6 +12158,11 @@ class $$SynchroTaskCommentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get parentCommentId => $composableBuilder(
+    column: $table.parentCommentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get authorName => $composableBuilder(
     column: $table.authorName,
     builder: (column) => ColumnOrderings(column),
@@ -12160,6 +12228,11 @@ class $$SynchroTaskCommentsTableAnnotationComposer
 
   GeneratedColumn<String> get targetId =>
       $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get parentCommentId => $composableBuilder(
+    column: $table.parentCommentId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get authorName => $composableBuilder(
     column: $table.authorName,
@@ -12243,6 +12316,7 @@ class $$SynchroTaskCommentsTableTableManager
                 Value<String> workspaceId = const Value.absent(),
                 Value<String> targetType = const Value.absent(),
                 Value<String> targetId = const Value.absent(),
+                Value<String?> parentCommentId = const Value.absent(),
                 Value<String> authorName = const Value.absent(),
                 Value<String> authorEmail = const Value.absent(),
                 Value<String> content = const Value.absent(),
@@ -12257,6 +12331,7 @@ class $$SynchroTaskCommentsTableTableManager
                 workspaceId: workspaceId,
                 targetType: targetType,
                 targetId: targetId,
+                parentCommentId: parentCommentId,
                 authorName: authorName,
                 authorEmail: authorEmail,
                 content: content,
@@ -12273,6 +12348,7 @@ class $$SynchroTaskCommentsTableTableManager
                 required String workspaceId,
                 required String targetType,
                 required String targetId,
+                Value<String?> parentCommentId = const Value.absent(),
                 required String authorName,
                 required String authorEmail,
                 required String content,
@@ -12287,6 +12363,7 @@ class $$SynchroTaskCommentsTableTableManager
                 workspaceId: workspaceId,
                 targetType: targetType,
                 targetId: targetId,
+                parentCommentId: parentCommentId,
                 authorName: authorName,
                 authorEmail: authorEmail,
                 content: content,

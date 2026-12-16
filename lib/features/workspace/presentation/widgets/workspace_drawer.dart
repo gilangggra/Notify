@@ -386,6 +386,7 @@ class WorkspaceDrawer extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: AppTheme.cardBackgroundOf(context),
       builder: (_) => WorkspaceMembersSheet(workspace: workspace),
     );
   }
@@ -397,6 +398,9 @@ Future<void> showThemePickerDialog(BuildContext context, WidgetRef ref) async {
   final selected = await showDialog<ThemeMode>(
     context: context,
     builder: (context) => SimpleDialog(
+      backgroundColor: AppTheme.cardBackgroundOf(context),
+      surfaceTintColor: Colors.transparent,
+      shape: AppTheme.dialogShapeOf(context),
       title: const Text('Pilih Tema Aplikasi'),
       children: [
         for (final entry in const [
@@ -437,6 +441,7 @@ void showWorkspaceSwitcherSheet(
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (sheetContext) => Consumer(
       builder: (sheetContext, ref, _) {
         final workspacesAsync = ref.watch(userWorkspacesProvider);

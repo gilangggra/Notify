@@ -163,6 +163,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                         context: context,
                         isScrollControlled: true,
                         showDragHandle: true,
+                        backgroundColor: cardBg,
                         builder: (_) =>
                             WorkspaceMembersSheet(workspace: workspace),
                       ),
@@ -481,6 +482,7 @@ Future<void> showSynchroInboxSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setState) {
         final theme = Theme.of(sheetContext);

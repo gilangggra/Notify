@@ -47,6 +47,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      backgroundColor: AppTheme.cardBackgroundOf(context),
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final presence = ref.watch(realtimeSyncCoordinatorProvider);
@@ -118,6 +119,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: AppTheme.cardBackgroundOf(context),
       builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -657,6 +659,7 @@ class _SettingsTabBody extends ConsumerWidget {
                     context: context,
                     isScrollControlled: true,
                     showDragHandle: true,
+                    backgroundColor: cardBg,
                     builder: (_) => WorkspaceMembersSheet(workspace: workspace),
                   ),
                 ),

@@ -82,6 +82,7 @@ class SynchroRepository {
         workspaceId: row.workspaceId,
         targetType: row.targetType,
         targetId: row.targetId,
+        parentCommentId: row.parentCommentId,
         authorName: row.authorName,
         authorEmail: row.authorEmail,
         content: row.content,
@@ -605,6 +606,7 @@ class SynchroRepository {
     required String targetType,
     required String targetId,
     required String targetTitle,
+    String? parentCommentId,
     required String authorName,
     required String authorEmail,
     required String content,
@@ -623,6 +625,7 @@ class SynchroRepository {
             workspaceId: workspaceId,
             targetType: targetType,
             targetId: targetId,
+            parentCommentId: Value(parentCommentId),
             authorName: authorName,
             authorEmail: authorEmail,
             content: clean.isEmpty ? 'Melampirkan file' : clean,
@@ -631,6 +634,20 @@ class SynchroRepository {
             createdAt: now,
           ),
         );
+
+    if (attachmentName != null && attachmentName.trim().isNotEmpty) {
+      await _db.into(_db.synchroAttachments).insert(
+            SynchroAttachmentsCompanion.insert(
+              id: _uuid.v4(),
+              targetType: targetType,
+              targetId: targetId,
+              workspaceId: workspaceId,
+              fileName: attachmentName.trim(),
+              fileSize: attachmentSize ?? '',
+              createdAt: now,
+            ),
+          );
+    }
 
     final hasMention = clean.contains('@');
     await logActivity(
@@ -659,7 +676,8 @@ class SynchroRepository {
   }
 
   Future<void> deleteComment(String id) async {
-    await (_db.delete(_db.synchroTaskComments)..where((t) => t.id.equals(id)))
+    await (_db.delete(_db.synchroTaskComments)
+          ..where((t) => t.id.equals(id) | t.parentCommentId.equals(id)))
         .go();
   }
 

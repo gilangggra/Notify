@@ -16,6 +16,7 @@ Future<void> showWorkspaceQaSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (_) => _WorkspaceQaSheet(
       hostContext: context,
       hostRef: ref,

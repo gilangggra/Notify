@@ -143,6 +143,28 @@ class AppTheme {
 
   static const String fontFamily = 'Poppins';
 
+  /// Warna surface kartu/popup Synchro sesuai kecerahan tema aktif.
+  static Color cardBackgroundOf(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? AppPalette.synchroCardDark
+        : AppPalette.synchroCardLight;
+  }
+
+  /// Warna garis tepi hairline Synchro sesuai kecerahan tema aktif.
+  static Color borderColorOf(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? AppPalette.synchroBorderDark
+        : AppPalette.synchroBorderLight;
+  }
+
+  /// Shape dialog standar Synchro dengan sudut [AppRadius.lg] dan border 1px.
+  static ShapeBorder dialogShapeOf(BuildContext context) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      side: BorderSide(color: borderColorOf(context), width: 1),
+    );
+  }
+
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppPalette.synchroBlack,
@@ -201,10 +223,22 @@ class AppTheme {
       displayColor: colorScheme.onSurface,
     );
 
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final modalShadowColor = Colors.black.withValues(alpha: isDark ? 0.5 : 0.16);
+    final dialogShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      side: BorderSide(color: borderColor, width: 1),
+    );
+    final menuShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      side: BorderSide(color: borderColor, width: 1),
+    );
+
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
       colorScheme: colorScheme,
+      canvasColor: cardBackground,
       scaffoldBackgroundColor: scaffoldBackground,
       splashFactory: InkSparkle.splashFactory,
       dividerTheme: DividerThemeData(
@@ -218,6 +252,48 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           side: BorderSide(color: borderColor, width: 1),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBackground,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: modalShadowColor,
+        shape: dialogShape,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardBackground,
+        modalBackgroundColor: cardBackground,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
+        dragHandleColor: borderColor,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
+          side: BorderSide(color: borderColor, width: 1),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: cardBackground,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: modalShadowColor,
+        shape: menuShape,
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: cardBackground,
+        surfaceTintColor: Colors.transparent,
+        shape: dialogShape,
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: cardBackground,
+        shape: dialogShape,
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(cardBackground),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(menuShape),
         ),
       ),
       appBarTheme: AppBarTheme(
