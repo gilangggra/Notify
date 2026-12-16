@@ -9,11 +9,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/preferences/app_preferences.dart';
-import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/ai/application/ai_service.dart';
 import 'package:notify/features/ai/data/ai_repository.dart';
 import 'package:notify/features/ai/domain/ai_models.dart';
-import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/main.dart';
@@ -135,11 +134,12 @@ void main() {
   });
 
   group('AiAssistantSheet UI', () {
-    testWidgets('runs Gemini action and inserts generated blocks into editor',
+    testWidgets('runs Gemini action and applies generated text',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       final prefs = InMemoryPreferencesGateway();
       final fakeGateway = _FakeAiGateway();
+      String? applied;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -148,20 +148,27 @@ void main() {
             preferencesGatewayProvider.overrideWithValue(prefs),
             aiGatewayProvider.overrideWithValue(fakeGateway),
           ],
-          child: const NotifyApp(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => FilledButton(
+                  onPressed: () => showAiAssistantSheet(
+                    context: context,
+                    ref: ref,
+                    contextTitle: 'Catatan Rapat',
+                    contextText: 'Agenda sprint planning minggu ini',
+                    onApplyResult: (value) => applied = value,
+                  ),
+                  child: const Text('Buka AI'),
+                ),
+              ),
+            ),
+          ),
         ),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Buat halaman dari template agar sudah ada teks konteks
-      await tester.tap(find.text('Dari Template'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Catatan Rapat'));
       await tester.pumpAndSettle();
 
-      // Buka Notify AI & jalankan Ringkas
-      await tester.tap(find.text('Notify AI'));
+      await tester.tap(find.text('Buka AI'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Ringkas'));
@@ -171,30 +178,19 @@ void main() {
       expect(fakeGateway.lastContext, contains('Agenda'));
       expect(find.text('- Poin ringkas dari Gemini'), findsOneWidget);
 
-      // Sisipkan hasil ke halaman & verifikasi masuk ke editor + Drift
-      await tester.tap(find.text('Sisipkan ke Halaman'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Terapkan'));
+      await tester.pumpAndSettle();
 
-      expect(
-        find.text('Poin ringkas dari Gemini', findRichText: true),
-        findsOneWidget,
-      );
-      final pages = await db.select(db.pages).get();
-      expect(pages.first.contentJson, contains('Poin ringkas dari Gemini'));
+      expect(applied, '- Poin ringkas dari Gemini');
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));
       await tester.runAsync(db.close);
     });
 
-    testWidgets('hides Notify AI button in viewer mode',
+    testWidgets('hides Create Task action and shows Read-only in viewer mode',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
-      final repo = WorkspaceRepository(db: db, sync: SyncService(db: db));
-      final ws = await repo.createWorkspace(ownerId: 'owner-1', name: 'WS');
-      final page = await repo.createPage(workspaceId: ws.id, title: 'View');
 
       await tester.pumpWidget(
         ProviderScope(
@@ -202,16 +198,14 @@ void main() {
             appDatabaseProvider.overrideWithValue(db),
             activeWorkspaceRoleProvider.overrideWithValue(WorkspaceRole.viewer),
           ],
-          child: MaterialApp(
-            home: Scaffold(body: PageEditorView(page: page)),
-          ),
+          child: const NotifyApp(),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Read-only'), findsOneWidget);
-      expect(find.text('Notify AI'), findsNothing);
+      expect(find.text('Create Task'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

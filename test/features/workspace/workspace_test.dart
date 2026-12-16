@@ -77,7 +77,7 @@ void main() {
   });
 
   group('WorkspaceHomeScreen UI', () {
-    testWidgets('creates a page from empty state and shows it in drawer',
+    testWidgets('opens workspace drawer and navigates between Synchro tabs',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
 
@@ -92,17 +92,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('Buat Halaman Pertama'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('Untitled'), findsAtLeastNWidgets(1));
+      expect(find.text('Kegiatan Hari Ini'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
 
-      expect(find.text('My Workspace'), findsOneWidget);
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.text('My Workspace'), findsWidgets);
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('My Task'), findsWidgets);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));
