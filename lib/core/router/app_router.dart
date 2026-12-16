@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/screens/login_screen.dart';
-import 'package:notify/features/workspace/presentation/screens/shared_page_screen.dart';
 import 'package:notify/features/workspace/presentation/screens/workspace_home_screen.dart';
 
 /// Provider router utama aplikasi dengan auth redirect guard.
@@ -45,13 +44,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/login',
         name: 'login',
         builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/shared/:token',
-        name: 'shared',
-        builder: (context, state) => SharedPageScreen(
-          token: state.pathParameters['token'] ?? '',
-        ),
       ),
     ],
   );
