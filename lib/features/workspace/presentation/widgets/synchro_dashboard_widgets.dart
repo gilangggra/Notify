@@ -1,33 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
-import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
-import 'package:notify/features/workspace/domain/workspace_models.dart';
-import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
 
-/// 1. Quick Actions 2x2 bergaya Synchro: akses langsung buat Tugas, Proyek, Rapat, atau Halaman.
+/// 1. Quick Actions 2x2 bergaya Synchro: akses langsung buat Tugas, Proyek, Rapat, atau AI Assistant.
 class SynchroQuickActionsSection extends StatelessWidget {
   const SynchroQuickActionsSection({
     super.key,
-    required this.isEmptyWorkspace,
     required this.canEdit,
-    required this.onCreatePage,
     required this.onCreateTask,
-    required this.onOpenTemplates,
+    required this.onCreateProject,
     required this.onScheduleMeeting,
-    required this.onOpenImport,
+    required this.onOpenAiAssistant,
   });
 
-  final bool isEmptyWorkspace;
   final bool canEdit;
-  final VoidCallback onCreatePage;
   final VoidCallback onCreateTask;
-  final VoidCallback onOpenTemplates;
+  final VoidCallback onCreateProject;
   final VoidCallback onScheduleMeeting;
-  final VoidCallback onOpenImport;
+  final VoidCallback onOpenAiAssistant;
 
   @override
   Widget build(BuildContext context) {
@@ -63,22 +56,17 @@ class SynchroQuickActionsSection extends StatelessWidget {
             if (canEdit)
               Expanded(
                 child: _SynchroActionTile(
-                  icon: isEmptyWorkspace
-                      ? Icons.note_add_outlined
-                      : Icons.add_task_rounded,
-                  label:
-                      isEmptyWorkspace ? 'Buat Halaman Pertama' : 'Create Task',
-                  onTap: isEmptyWorkspace ? onCreatePage : onCreateTask,
+                  icon: Icons.add_task_rounded,
+                  label: 'Create Task',
+                  onTap: onCreateTask,
                 ),
               ),
             if (canEdit) const SizedBox(width: 8),
             Expanded(
               child: _SynchroActionTile(
-                icon: isEmptyWorkspace
-                    ? Icons.auto_awesome_mosaic_outlined
-                    : Icons.event_available_outlined,
-                label: isEmptyWorkspace ? 'Dari Template' : 'Add Meeting',
-                onTap: isEmptyWorkspace ? onOpenTemplates : onScheduleMeeting,
+                icon: Icons.create_new_folder_outlined,
+                label: canEdit ? 'New Project' : 'AI Assistant',
+                onTap: canEdit ? onCreateProject : onOpenAiAssistant,
               ),
             ),
           ],
@@ -86,35 +74,25 @@ class SynchroQuickActionsSection extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(
-              child: _SynchroActionTile(
-                icon: isEmptyWorkspace
-                    ? Icons.add_task_rounded
-                    : Icons.note_add_outlined,
-                label: isEmptyWorkspace ? 'Create Task' : 'Halaman Baru',
-                onTap: isEmptyWorkspace
-                    ? (canEdit ? onCreateTask : onOpenTemplates)
-                    : (canEdit ? onCreatePage : onOpenTemplates),
+            if (canEdit) ...[
+              Expanded(
+                child: _SynchroActionTile(
+                  icon: Icons.event_available_outlined,
+                  label: 'Add Meeting',
+                  onTap: onScheduleMeeting,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: _SynchroActionTile(
-                icon: Icons.upload_file_outlined,
-                label: 'Import',
-                onTap: onOpenImport,
+                icon: Icons.auto_awesome_outlined,
+                label: 'AI Assistant',
+                onTap: onOpenAiAssistant,
               ),
             ),
           ],
         ),
-        if (!canEdit && isEmptyWorkspace)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Belum ada halaman yang tersedia di workspace ini.',
-              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
-            ),
-          ),
       ],
     );
   }
@@ -200,27 +178,21 @@ class SynchroTodayProjectsSection extends StatelessWidget {
     required this.summary,
     required this.projects,
     required this.tasks,
-    required this.pages,
-    required this.favoriteIds,
     required this.canEdit,
     required this.onOpenAgendaSheet,
     required this.onCreateProject,
     required this.onTapProject,
     required this.onTapTask,
-    required this.onTapPage,
   });
 
   final TodayActivitiesSummary summary;
   final List<SynchroProjectModel> projects;
   final List<SynchroTaskModel> tasks;
-  final List<PageNode> pages;
-  final Set<String> favoriteIds;
   final bool canEdit;
   final VoidCallback onOpenAgendaSheet;
   final VoidCallback onCreateProject;
   final ValueChanged<SynchroProjectModel> onTapProject;
   final ValueChanged<SynchroTaskModel> onTapTask;
-  final ValueChanged<PageNode> onTapPage;
 
   @override
   Widget build(BuildContext context) {
@@ -239,12 +211,11 @@ class SynchroTodayProjectsSection extends StatelessWidget {
 
     final progressText = summary.totalCount > 0
         ? '${summary.completedCount}/${summary.totalCount} Selesai'
-        : '${projects.length + pages.length} Item';
+        : '${projects.length + tasks.length} Item';
     final previewAgenda = summary.items.isNotEmpty
         ? 'Agenda: ${summary.items.first.title}'
         : 'Belum ada tugas/agenda untuk hari ini';
 
-    // Prioritaskan Proyek Synchro nyata, lalu Tugas hari ini, lalu Catatan Halaman
     final cards = <Widget>[
       for (final project in projects.take(5))
         _SynchroProjectCarouselCard(
@@ -271,32 +242,6 @@ class SynchroTodayProjectsSection extends StatelessWidget {
           isFavorite: false,
           icon: Icons.check_box_outlined,
           onTap: () => onTapTask(task),
-        ),
-      for (var i = 0; i < pages.take(4).length; i++)
-        _SynchroProjectCarouselCard(
-          title: pages[i].title,
-          subtitle: extractPlainTextFromContentJson(pages[i].contentJson)
-                  .replaceAll(RegExp(r'\s+'), ' ')
-                  .trim()
-                  .isEmpty
-              ? 'Ketuk untuk lihat detail & komentar'
-              : extractPlainTextFromContentJson(pages[i].contentJson)
-                  .replaceAll(RegExp(r'\s+'), ' ')
-                  .trim(),
-          priorityLabel:
-              favoriteIds.contains(pages[i].id) ? 'Urgent' : 'Medium',
-          progressPct: summary.totalCount > 0 &&
-                  i == 0 &&
-                  projects.isEmpty &&
-                  tasks.isEmpty
-              ? ((summary.completedCount / summary.totalCount) * 100).round()
-              : (favoriteIds.contains(pages[i].id) ? 75 : 40),
-          assignees: const ['G'],
-          isFavorite: favoriteIds.contains(pages[i].id),
-          icon: favoriteIds.contains(pages[i].id)
-              ? Icons.star_rounded
-              : Icons.description_outlined,
-          onTap: () => onTapPage(pages[i]),
         ),
     ];
 
@@ -640,20 +585,18 @@ class SynchroKpiGrid extends StatelessWidget {
     super.key,
     required this.projectsCount,
     required this.tasks,
-    required this.pagesCount,
     required this.summary,
     required this.onTapKpiFilter,
   });
 
   final int projectsCount;
   final List<SynchroTaskModel> tasks;
-  final int pagesCount;
   final TodayActivitiesSummary summary;
   final ValueChanged<SynchroTaskStatus?> onTapKpiFilter;
 
   @override
   Widget build(BuildContext context) {
-    final activeProjects = projectsCount + pagesCount;
+    final activeProjects = projectsCount;
     final totalTasks = tasks.length + summary.totalCount;
     final inProgressCount = tasks
             .where((t) =>
@@ -1656,23 +1599,15 @@ class SynchroUpcomingMeetingsCard extends StatelessWidget {
   }
 }
 
-/// 7. Kartu "Activity" bergaya Synchro: menampilkan ActivityLogs nyata + fallback halaman/database.
+/// 7. Kartu "Activity" bergaya Synchro: menampilkan ActivityLogs nyata.
 class SynchroRecentActivityFeedCard extends StatelessWidget {
   const SynchroRecentActivityFeedCard({
     super.key,
     required this.activities,
-    required this.pages,
-    required this.databases,
-    required this.onTapPage,
-    required this.onTapDatabase,
     required this.onOpenInbox,
   });
 
   final List<SynchroActivityModel> activities;
-  final List<PageNode> pages;
-  final List<DatabaseModel> databases;
-  final ValueChanged<PageNode> onTapPage;
-  final ValueChanged<DatabaseModel> onTapDatabase;
   final VoidCallback onOpenInbox;
 
   @override
@@ -1764,90 +1699,11 @@ class SynchroRecentActivityFeedCard extends StatelessWidget {
               if (i < activities.take(4).length - 1)
                 Divider(height: 1, thickness: 1, color: borderColor),
             ],
-          ] else if (pages.isEmpty && databases.isEmpty)
+          ] else
             Text(
               'Belum ada aktivitas di workspace ini.',
               style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
-            )
-          else ...[
-            for (var i = 0; i < pages.take(3).length; i++) ...[
-              InkWell(
-                onTap: () => onTapPage(pages[i]),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          style: theme.textTheme.bodySmall,
-                          children: [
-                            const TextSpan(text: 'Catatan diperbarui: '),
-                            TextSpan(
-                              text: pages[i].title,
-                              style: TextStyle(
-                                color: linkColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        formatShortIndonesianDate(pages[i].updatedAt),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: mutedInk,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (i < pages.take(3).length - 1 || databases.isNotEmpty)
-                Divider(height: 1, thickness: 1, color: borderColor),
-            ],
-            if (databases.isNotEmpty)
-              InkWell(
-                onTap: () => onTapDatabase(databases.first),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          style: theme.textTheme.bodySmall,
-                          children: [
-                            const TextSpan(text: 'Database aktif: '),
-                            TextSpan(
-                              text: databases.first.title,
-                              style: TextStyle(
-                                color: linkColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${databases.length} tabel database',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: mutedInk,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
+            ),
         ],
       ),
     );

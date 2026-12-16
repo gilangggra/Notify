@@ -6,50 +6,25 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:notify/features/database/data/database_repository.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
-import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
-import 'package:notify/features/workspace/presentation/widgets/page_tree_tile.dart';
+import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
-/// Drawer sidebar mobile untuk navigasi workspace, switcher, anggota, & trash.
+/// Drawer sidebar Synchro (tanpa fitur AppFlowy) untuk navigasi Dashboard, My Task,
+/// Inbox, Projects, Favourite, Tema, Pengaturan AI (Gemini), & Settings.
 class WorkspaceDrawer extends ConsumerWidget {
   const WorkspaceDrawer({
     super.key,
-    required this.onRenamePage,
-    required this.onOpenTrash,
-    this.onOpenImport,
-    this.onOpenTemplates,
     this.onOpenAiSettings,
   });
 
-  final ValueChanged<PageNode> onRenamePage;
-  final VoidCallback onOpenTrash;
-  final VoidCallback? onOpenImport;
-  final VoidCallback? onOpenTemplates;
   final VoidCallback? onOpenAiSettings;
-
-  void _showThemePickerDialog(BuildContext context, WidgetRef ref) =>
-      showThemePickerDialog(context, ref);
-
-  void _showWorkspaceSwitcherSheet(
-    BuildContext context,
-    WidgetRef drawerRef,
-    WorkspaceModel? active,
-  ) =>
-      showWorkspaceSwitcherSheet(context, drawerRef, active);
-
-  void _showMembersSheet(
-    BuildContext context,
-    WorkspaceModel workspace,
-  ) =>
-      showWorkspaceMembersSheet(context, workspace);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,8 +34,6 @@ class WorkspaceDrawer extends ConsumerWidget {
         isDark ? AppPalette.synchroSidebarDark : AppPalette.synchroSidebarLight;
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
-    final borderColor =
-        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final primaryInk =
         isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
     final mutedInk =
@@ -68,20 +41,11 @@ class WorkspaceDrawer extends ConsumerWidget {
 
     final workspaceAsync = ref.watch(activeWorkspaceProvider);
     final role = ref.watch(activeWorkspaceRoleProvider);
-    final pagesAsync = ref.watch(activePagesProvider);
-    final archivedCount =
-        ref.watch(archivedPagesProvider).value?.length ?? 0;
-    final selectedPage = ref.watch(selectedPageProvider);
-    final searchQuery = ref.watch(workspaceSearchQueryProvider);
-    final workspaceService = ref.watch(workspaceServiceProvider);
     final currentUser = ref.watch(currentUserProvider);
-    final databasesAsync = ref.watch(workspaceDatabasesProvider);
-    final selectedDatabaseId = ref.watch(selectedDatabaseIdProvider);
-    final favoriteIds = ref.watch(favoritePageIdsProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final activePages = pagesAsync.value ?? const <PageNode>[];
-    final favoritePages =
-        activePages.where((p) => favoriteIds.contains(p.id)).toList();
+    final projects =
+        ref.watch(synchroProjectsProvider).value ?? const <SynchroProjectModel>[];
+    final favoriteProjects = projects.where((p) => p.isFavorite).toList();
     final synchroTasksCount = ref.watch(synchroTasksProvider).value?.length ?? 0;
     final synchroActivityCount =
         ref.watch(synchroActivitiesProvider).value?.length ?? 0;
@@ -92,7 +56,7 @@ class WorkspaceDrawer extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Synchro Sidebar Top Profile + Workspace Header
+            // Profile + Workspace Switcher Header
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
@@ -107,7 +71,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       onTap: () {
                         final ws = workspaceAsync.value;
-                        _showWorkspaceSwitcherSheet(context, ref, ws);
+                        showWorkspaceSwitcherSheet(context, ref, ws);
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -207,7 +171,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                 children: [
                   ListTile(
                     dense: true,
-                    visualDensity: const VisualDensity(vertical: -2),
+                    visualDensity: const VisualDensity(vertical: -1),
                     leading: const Icon(Icons.dashboard_outlined, size: 19),
                     title: const Text('Dashboard'),
                     onTap: () {
@@ -219,7 +183,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
-                    visualDensity: const VisualDensity(vertical: -2),
+                    visualDensity: const VisualDensity(vertical: -1),
                     leading: const Icon(Icons.check_box_outlined, size: 19),
                     title: const Text('My Task'),
                     trailing: synchroTasksCount > 0
@@ -254,7 +218,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
-                    visualDensity: const VisualDensity(vertical: -2),
+                    visualDensity: const VisualDensity(vertical: -1),
                     leading: const Icon(Icons.inbox_outlined, size: 19),
                     title: const Text('Inbox'),
                     trailing: synchroActivityCount > 0
@@ -274,41 +238,27 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
-                    visualDensity: const VisualDensity(vertical: -2),
+                    visualDensity: const VisualDensity(vertical: -1),
                     leading: const Icon(Icons.folder_outlined, size: 19),
-                    title: const Text('Portfolio'),
+                    title: const Text('Projects'),
+                    trailing: projects.isNotEmpty
+                        ? Text(
+                            '${projects.length}',
+                            style: TextStyle(
+                              color: mutedInk,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        : null,
                     onTap: () {
                       ref
                           .read(activeWorkspaceTabProvider.notifier)
-                          .select(WorkspaceTab.databases);
+                          .select(WorkspaceTab.projects);
                       Navigator.of(context).pop();
                     },
                   ),
-                  const Divider(height: 1),
-                  const SizedBox(height: AppSpacing.xs),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: TextField(
-                      onChanged: (value) {
-                        ref
-                            .read(workspaceSearchQueryProvider.notifier)
-                            .setQuery(value);
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Cari halaman...',
-                        prefixIcon: Icon(Icons.search_rounded, color: mutedInk),
-                        fillColor: cardBg,
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          borderSide: BorderSide(color: borderColor),
-                        ),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (favoritePages.isNotEmpty) ...[
+                  if (favoriteProjects.isNotEmpty) ...[
                     const Divider(height: 1),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -318,13 +268,13 @@ class WorkspaceDrawer extends ConsumerWidget {
                         0,
                       ),
                       child: Text(
-                        'Favorit',
+                        'Favourite',
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                    ...favoritePages.take(4).toList().asMap().entries.map(
+                    ...favoriteProjects.take(5).toList().asMap().entries.map(
                       (entry) {
                         const dotColors = [
                           Color(0xFFEC4899),
@@ -332,13 +282,11 @@ class WorkspaceDrawer extends ConsumerWidget {
                           Color(0xFFF97316),
                           Color(0xFF6366F1),
                         ];
-                        final page = entry.value;
+                        final project = entry.value;
                         final dotColor = dotColors[entry.key % dotColors.length];
                         return ListTile(
                           dense: true,
-                          visualDensity: const VisualDensity(vertical: -2),
-                          selected: selectedDatabaseId == null &&
-                              selectedPage?.id == page.id,
+                          visualDensity: const VisualDensity(vertical: -1),
                           leading: Container(
                             width: 8,
                             height: 8,
@@ -349,226 +297,22 @@ class WorkspaceDrawer extends ConsumerWidget {
                             ),
                           ),
                           title: Text(
-                            page.title,
+                            project.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           onTap: () {
-                            ref
-                                .read(selectedDatabaseIdProvider.notifier)
-                                .select(null);
-                            ref
-                                .read(selectedPageIdProvider.notifier)
-                                .select(page.id);
                             Navigator.of(context).pop();
+                            showSynchroProjectDetailModal(
+                              context: context,
+                              project: project,
+                            );
                           },
                         );
                       },
                     ),
                   ],
                   const Divider(height: 1),
-                  pagesAsync.when(
-                    data: (pages) {
-                      final filtered =
-                          workspaceService.searchPages(pages, searchQuery);
-                      if (filtered.isEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Text(
-                            searchQuery.isEmpty
-                                ? 'Belum ada halaman.'
-                                : 'Halaman tidak ditemukan.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      }
-
-                      final tree = searchQuery.trim().isNotEmpty
-                          ? filtered
-                              .map((p) => PageTreeEntry(page: p))
-                              .toList()
-                          : workspaceService.buildPageTree(filtered);
-
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        itemCount: tree.length,
-                        itemBuilder: (context, index) {
-                          return PageTreeTile(
-                            entry: tree[index],
-                            selectedPageId: selectedDatabaseId == null
-                                ? selectedPage?.id
-                                : null,
-                            onSelectPage: (page) {
-                              ref
-                                  .read(selectedDatabaseIdProvider.notifier)
-                                  .select(null);
-                              ref
-                                  .read(selectedPageIdProvider.notifier)
-                                  .select(page.id);
-                              Navigator.of(context).pop();
-                            },
-                            onCreateSubPage: (parent) async {
-                              if (!role.canEdit) return;
-                              await ref
-                                  .read(workspaceControllerProvider.notifier)
-                                  .createPage(parentId: parent.id);
-                            },
-                            onRenamePage: (page) {
-                              if (!role.canEdit) return;
-                              onRenamePage(page);
-                            },
-                            onArchivePage: (page) {
-                              if (!role.canEdit) return;
-                              ref
-                                  .read(workspaceControllerProvider.notifier)
-                                  .moveToTrash(page.id);
-                            },
-                          );
-                        },
-                      );
-                    },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(
-                      child: Text('Gagal memuat halaman: $error'),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.xs,
-                      AppSpacing.xs,
-                      0,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Databases',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        if (role.canEdit)
-                          IconButton(
-                            tooltip: 'Database baru',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () async {
-                              await ref
-                                  .read(databaseControllerProvider.notifier)
-                                  .createDatabase();
-                              if (context.mounted) Navigator.of(context).pop();
-                            },
-                            icon: const Icon(Icons.add, size: 20),
-                          ),
-                      ],
-                    ),
-                  ),
-                  databasesAsync.when(
-                    data: (databases) {
-                      if (databases.isEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            0,
-                            AppSpacing.md,
-                            AppSpacing.xs,
-                          ),
-                          child: Text(
-                            'Belum ada database.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      }
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: databases.length,
-                        itemBuilder: (context, index) {
-                          final db = databases[index];
-                          final isSelected = selectedDatabaseId == db.id;
-                          return ListTile(
-                            dense: true,
-                            visualDensity: VisualDensity.compact,
-                            selected: isSelected,
-                            leading: const Icon(Icons.table_chart_outlined,
-                                size: 18),
-                            title: Text(
-                              db.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: role.canEdit
-                                ? IconButton(
-                                    tooltip: 'Hapus database',
-                                    onPressed: () {
-                                      ref
-                                          .read(databaseControllerProvider
-                                              .notifier)
-                                          .deleteDatabase(db.id);
-                                    },
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 18),
-                                  )
-                                : null,
-                            onTap: () {
-                              ref
-                                  .read(selectedDatabaseIdProvider.notifier)
-                                  .select(db.id);
-                              Navigator.of(context).pop();
-                            },
-                          );
-                        },
-                      );
-                    },
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, _) => const SizedBox.shrink(),
-                  ),
-                  const Divider(height: 1),
-                  if (role.canEdit && onOpenTemplates != null)
-                    ListTile(
-                      dense: true,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(Icons.auto_awesome_mosaic_outlined),
-                      title: const Text('Template Halaman'),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenTemplates!();
-                      },
-                    ),
-                  if (role.canEdit && onOpenImport != null)
-                    ListTile(
-                      dense: true,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(Icons.upload_file_outlined),
-                      title: const Text('Import (.md / .csv)'),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenImport!();
-                      },
-                    ),
-                  if (role.canEdit)
-                    ListTile(
-                      dense: true,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(Icons.delete_outline),
-                      title: const Text('Trash'),
-                      trailing:
-                          archivedCount > 0 ? Text('$archivedCount') : null,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenTrash();
-                      },
-                    ),
                   ListTile(
                     dense: true,
                     visualDensity: VisualDensity.compact,
@@ -587,7 +331,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                         ThemeMode.system => 'Sistem',
                       },
                     ),
-                    onTap: () => _showThemePickerDialog(context, ref),
+                    onTap: () => showThemePickerDialog(context, ref),
                   ),
                   if (onOpenAiSettings != null)
                     ListTile(
@@ -618,11 +362,10 @@ class WorkspaceDrawer extends ConsumerWidget {
                       visualDensity: VisualDensity.compact,
                       leading: const Icon(Icons.logout_outlined),
                       title: Text(
-                        currentUser.displayName ?? currentUser.email,
+                        'Keluar (${currentUser.email})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: const Text('Keluar'),
                       onTap: () {
                         Navigator.of(context).pop();
                         ref.read(authControllerProvider.notifier).signOut();
@@ -631,137 +374,132 @@ class WorkspaceDrawer extends ConsumerWidget {
                 ],
               ),
             ),
+            if (cardBg != sidebarBg) const SizedBox.shrink(),
           ],
         ),
       ),
     );
   }
+
+  void _showMembersSheet(BuildContext context, WorkspaceModel workspace) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+    );
+  }
 }
 
-/// Menampilkan dialog pemilih tema Light / Dark / System.
-void showThemePickerDialog(BuildContext context, WidgetRef ref) {
-  showDialog<void>(
+/// Dialog pemilih tema aplikasi (Sistem / Terang / Gelap).
+Future<void> showThemePickerDialog(BuildContext context, WidgetRef ref) async {
+  final current = ref.read(themeModeProvider);
+  final selected = await showDialog<ThemeMode>(
     context: context,
-    builder: (dialogContext) => Consumer(
-      builder: (dialogContext, dialogRef, _) {
-        final currentMode = dialogRef.watch(themeModeProvider);
-        Widget buildOption({
-          required ThemeMode mode,
-          required String label,
-          required IconData icon,
-        }) {
-          final selected = currentMode == mode;
-          return ListTile(
-            leading: Icon(icon),
-            title: Text(label),
-            trailing: selected ? const Icon(Icons.check) : null,
-            onTap: () {
-              dialogRef.read(themeModeProvider.notifier).setThemeMode(mode);
-              Navigator.of(dialogContext).pop();
-            },
-          );
-        }
-
-        return AlertDialog(
-          title: const Text('Pilih Tema Aplikasi'),
-          contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              buildOption(
-                mode: ThemeMode.system,
-                label: 'Ikuti Sistem',
-                icon: Icons.brightness_auto_outlined,
-              ),
-              buildOption(
-                mode: ThemeMode.light,
-                label: 'Terang (Light)',
-                icon: Icons.light_mode_outlined,
-              ),
-              buildOption(
-                mode: ThemeMode.dark,
-                label: 'Gelap (Dark)',
-                icon: Icons.dark_mode_outlined,
-              ),
-            ],
+    builder: (context) => SimpleDialog(
+      title: const Text('Pilih Tema Aplikasi'),
+      children: [
+        for (final entry in const [
+          (ThemeMode.system, 'Ikuti Sistem', Icons.brightness_auto_outlined),
+          (ThemeMode.light, 'Terang (Light)', Icons.light_mode_outlined),
+          (ThemeMode.dark, 'Gelap (Dark)', Icons.dark_mode_outlined),
+        ])
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(entry.$1),
+            child: Row(
+              children: [
+                Icon(entry.$3, size: 20),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(entry.$2)),
+                if (current == entry.$1)
+                  Icon(
+                    Icons.check,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+              ],
+            ),
           ),
-        );
-      },
+      ],
     ),
   );
+  if (selected != null) {
+    await ref.read(themeModeProvider.notifier).setThemeMode(selected);
+  }
 }
 
-Future<void> _showCreateWorkspaceDialogHelper(
-  BuildContext context,
-  WorkspaceController controller,
-) async {
-  final name = await showTextPromptDialog(
-    context: context,
-    title: 'Workspace Baru',
-    labelText: 'Nama workspace',
-    hintText: 'Contoh: Tim Produk, Kuliah',
-    confirmLabel: 'Buat',
-  );
-  if (name == null) return;
-  await controller.createWorkspace(name);
-}
-
-/// Menampilkan bottom sheet pemilih / pembuat Workspace aktif.
+/// Bottom sheet pemilih dan pembuat workspace.
 void showWorkspaceSwitcherSheet(
   BuildContext context,
   WidgetRef ref,
   WorkspaceModel? active,
 ) {
-  final controller = ref.read(workspaceControllerProvider.notifier);
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) => Consumer(
-      builder: (sheetContext, sheetRef, _) {
-        final workspaces =
-            sheetRef.watch(userWorkspacesProvider).value ?? const [];
+      builder: (sheetContext, ref, _) {
+        final workspacesAsync = ref.watch(userWorkspacesProvider);
         return SafeArea(
-          child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Pilih Workspace',
-                          style: Theme.of(sheetContext).textTheme.titleLarge,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          _showCreateWorkspaceDialogHelper(context, controller);
-                        },
-                        icon: const Icon(Icons.add),
-                        label: const Text('Baru'),
-                      ),
-                    ],
-                  ),
+                Text(
+                  'Pilih Workspace',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                ...workspaces.map(
-                  (ws) => ListTile(
-                    leading: const Icon(Icons.workspaces_outlined),
-                    title: Text(ws.name),
-                    trailing: active?.id == ws.id
-                        ? const Icon(Icons.check)
-                        : null,
-                    onTap: () {
-                      controller.switchWorkspace(ws.id);
-                      Navigator.of(sheetContext).pop();
-                    },
+                const SizedBox(height: AppSpacing.sm),
+                workspacesAsync.when(
+                  data: (items) => Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      itemBuilder: (_, index) {
+                        final ws = items[index];
+                        final selected = ws.id == active?.id;
+                        return ListTile(
+                          leading: Icon(
+                            selected
+                                ? Icons.check_circle
+                                : Icons.workspaces_outline,
+                          ),
+                          title: Text(ws.name),
+                          onTap: () {
+                            ref
+                                .read(workspaceControllerProvider.notifier)
+                                .switchWorkspace(ws.id);
+                            Navigator.of(sheetContext).pop();
+                          },
+                        );
+                      },
+                    ),
                   ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) => Text('Gagal memuat: $err'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final name = await showTextPromptDialog(
+                      context: sheetContext,
+                      title: 'Workspace Baru',
+                      labelText: 'Nama workspace',
+                      confirmLabel: 'Buat',
+                    );
+                    if (name == null || name.trim().isEmpty) return;
+                    await ref
+                        .read(workspaceControllerProvider.notifier)
+                        .createWorkspace(name.trim());
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Buat Workspace Baru'),
                 ),
               ],
             ),
@@ -769,18 +507,5 @@ void showWorkspaceSwitcherSheet(
         );
       },
     ),
-  );
-}
-
-/// Menampilkan bottom sheet kelola anggota & RBAC workspace.
-void showWorkspaceMembersSheet(
-  BuildContext context,
-  WorkspaceModel workspace,
-) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => WorkspaceMembersSheet(workspace: workspace),
   );
 }
