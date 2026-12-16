@@ -488,10 +488,13 @@ class HomeDashboardView extends ConsumerWidget {
               role: role.label,
             ),
             for (final m in members)
-              (
-                name: m.email.split('@').first,
-                role: m.role.label,
-              ),
+              if (!((user != null && m.userId == user.id) ||
+                  m.email.toLowerCase() ==
+                      (user?.email.toLowerCase() ?? 'local@notify')))
+                (
+                  name: m.email.split('@').first,
+                  role: m.role.label,
+                ),
           ],
           canEdit: workspace != null && role.canEdit,
           onInvite: () {

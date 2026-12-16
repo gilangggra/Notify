@@ -82,9 +82,9 @@ class SynchroQuickActionsSection extends StatelessWidget {
             ],
           ),
         ),
-        Row(
-          children: [
-            if (canEdit)
+        if (canEdit) ...[
+          Row(
+            children: [
               Expanded(
                 child: _SynchroActionTile(
                   icon: Icons.add_task_rounded,
@@ -92,20 +92,19 @@ class SynchroQuickActionsSection extends StatelessWidget {
                   onTap: onCreateTask,
                 ),
               ),
-            if (canEdit) const SizedBox(width: 8),
-            Expanded(
-              child: _SynchroActionTile(
-                icon: Icons.create_new_folder_outlined,
-                label: canEdit ? 'New Project' : 'AI Assistant',
-                onTap: canEdit ? onCreateProject : onOpenAiAssistant,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SynchroActionTile(
+                  icon: Icons.create_new_folder_outlined,
+                  label: 'New Project',
+                  onTap: onCreateProject,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            if (canEdit) ...[
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
               Expanded(
                 child: _SynchroActionTile(
                   icon: Icons.event_available_outlined,
@@ -114,16 +113,21 @@ class SynchroQuickActionsSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: _SynchroActionTile(
-                icon: Icons.auto_awesome_outlined,
-                label: 'AI Assistant',
-                onTap: onOpenAiAssistant,
+              Expanded(
+                child: _SynchroActionTile(
+                  icon: Icons.auto_awesome_outlined,
+                  label: 'AI Assistant',
+                  onTap: onOpenAiAssistant,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ] else
+          _SynchroActionTile(
+            icon: Icons.auto_awesome_outlined,
+            label: 'AI Assistant',
+            onTap: onOpenAiAssistant,
+          ),
       ],
     );
   }
@@ -413,7 +417,7 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                   final cardWidth =
                       (constraints.maxWidth * 0.80).clamp(250.0, 304.0);
                   return SizedBox(
-                    height: 178,
+                    height: 186,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: cards.length,
@@ -629,17 +633,14 @@ class SynchroKpiGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeProjects = projectsCount;
-    final totalTasks = tasks.length + summary.totalCount;
+    final totalTasks = tasks.length;
     final inProgressCount = tasks
-            .where((t) =>
-                t.status == SynchroTaskStatus.inProgress ||
-                t.status == SynchroTaskStatus.review)
-            .length +
-        summary.pendingCount;
-    final completedCount = tasks
-            .where((t) => t.status == SynchroTaskStatus.done)
-            .length +
-        summary.completedCount;
+        .where((t) =>
+            t.status == SynchroTaskStatus.inProgress ||
+            t.status == SynchroTaskStatus.review)
+        .length;
+    final completedCount =
+        tasks.where((t) => t.status == SynchroTaskStatus.done).length;
 
     return Column(
       children: [
@@ -649,7 +650,7 @@ class SynchroKpiGrid extends StatelessWidget {
               child: _SynchroKpiCard(
                 label: 'Total Projects',
                 value: '$activeProjects',
-                caption: 'Proyek & Catatan',
+                caption: 'Proyek Aktif',
                 accentColor: AppPalette.synchroBlueFg,
                 onTap: () => onTapKpiFilter(null),
               ),
@@ -659,7 +660,7 @@ class SynchroKpiGrid extends StatelessWidget {
               child: _SynchroKpiCard(
                 label: 'Total Task',
                 value: '$totalTasks',
-                caption: 'Tasks Created',
+                caption: 'Semua Tugas',
                 accentColor: AppPalette.synchroOrange,
                 onTap: () => onTapKpiFilter(null),
               ),
@@ -673,7 +674,7 @@ class SynchroKpiGrid extends StatelessWidget {
               child: _SynchroKpiCard(
                 label: 'In Progress',
                 value: '$inProgressCount',
-                caption: 'Aktif Dikerjakan',
+                caption: 'Sedang Berjalan',
                 accentColor: AppPalette.synchroPurpleFg,
                 onTap: () => onTapKpiFilter(SynchroTaskStatus.inProgress),
               ),
@@ -683,7 +684,7 @@ class SynchroKpiGrid extends StatelessWidget {
               child: _SynchroKpiCard(
                 label: 'Completed',
                 value: '$completedCount',
-                caption: 'Tasks Selesai',
+                caption: 'Tugas Selesai',
                 accentColor: AppPalette.synchroGreenFg,
                 onTap: () => onTapKpiFilter(SynchroTaskStatus.done),
               ),
@@ -1273,40 +1274,96 @@ class _SynchroMilestoneTrackerCardState
   int _selectedPeriod = 2;
   int _selectedBarIndex = 3;
 
-  List<({String label, int target, int actual})> get _series {
-    final totalDone = widget.tasks
-            .where((t) => t.status == SynchroTaskStatus.done)
-            .length +
-        widget.completedCount;
-    final totalAll = widget.tasks.length + widget.projectsCount;
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agt',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
 
-    return switch (_selectedPeriod) {
-      0 => [
-          (label: 'M1', target: 4 + (totalAll % 3), actual: 2 + totalDone),
-          (label: 'M2', target: 6, actual: 4),
-          (label: 'M3', target: 5, actual: 3),
-          (label: 'M4', target: 8 + totalAll, actual: 5 + totalDone),
-        ],
-      1 => [
-          (label: 'Okt', target: 8, actual: 6),
-          (label: 'Nov', target: 10, actual: 7),
-          (label: 'Des', target: 10 + totalAll, actual: 6 + totalDone),
-        ],
-      3 => [
-          (label: 'Q1', target: 18, actual: 14),
-          (label: 'Q2', target: 24, actual: 20),
-          (label: 'Q3', target: 20, actual: 16),
-          (label: 'Q4', target: 26 + totalAll, actual: 20 + totalDone),
-        ],
-      _ => [
-          (label: 'Jan', target: 7, actual: 5),
-          (label: 'Feb', target: 6, actual: 6),
-          (label: 'Mar', target: 8, actual: 4),
-          (label: 'Apr', target: 10 + totalAll, actual: 7 + totalDone),
-          (label: 'Mei', target: 8, actual: 5),
-          (label: 'Jun', target: 6, actual: 5),
-        ],
-    };
+  List<({String label, int target, int actual})> get _series {
+    final now = DateTime.now();
+
+    ({int target, int actual}) countWhere(bool Function(SynchroTaskModel t) test) {
+      var target = 0;
+      var actual = 0;
+      for (final t in widget.tasks) {
+        if (test(t)) {
+          target++;
+          if (t.status == SynchroTaskStatus.done) {
+            actual++;
+          }
+        }
+      }
+      return (target: target, actual: actual);
+    }
+
+    switch (_selectedPeriod) {
+      case 0:
+        return [
+          for (var w = 0; w < 4; w++)
+            () {
+              final c = countWhere((t) {
+                final d = t.dueDate.toLocal();
+                return d.year == now.year &&
+                    d.month == now.month &&
+                    ((d.day - 1) ~/ 7).clamp(0, 3) == w;
+              });
+              return (label: 'M${w + 1}', target: c.target, actual: c.actual);
+            }(),
+        ];
+      case 1:
+        return [
+          for (var offset = 2; offset >= 0; offset--)
+            () {
+              final refDate = DateTime(now.year, now.month - offset, 1);
+              final c = countWhere((t) {
+                final d = t.dueDate.toLocal();
+                return d.year == refDate.year && d.month == refDate.month;
+              });
+              return (
+                label: _monthNames[refDate.month - 1],
+                target: c.target,
+                actual: c.actual,
+              );
+            }(),
+        ];
+      case 3:
+        return [
+          for (var q = 0; q < 4; q++)
+            () {
+              final c = countWhere((t) {
+                final d = t.dueDate.toLocal();
+                return d.year == now.year && ((d.month - 1) ~/ 3) == q;
+              });
+              return (label: 'Q${q + 1}', target: c.target, actual: c.actual);
+            }(),
+        ];
+      default:
+        return [
+          for (var offset = 5; offset >= 0; offset--)
+            () {
+              final refDate = DateTime(now.year, now.month - offset, 1);
+              final c = countWhere((t) {
+                final d = t.dueDate.toLocal();
+                return d.year == refDate.year && d.month == refDate.month;
+              });
+              return (
+                label: _monthNames[refDate.month - 1],
+                target: c.target,
+                actual: c.actual,
+              );
+            }(),
+        ];
+    }
   }
 
   @override
@@ -1332,7 +1389,7 @@ class _SynchroMilestoneTrackerCardState
     final selectedPoint = data[safeIdx];
     final maxVal = data
         .expand((e) => [e.target, e.actual])
-        .fold<int>(10, (prev, el) => el > prev ? el : prev);
+        .fold<int>(1, (prev, el) => el > prev ? el : prev);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1420,7 +1477,7 @@ class _SynchroMilestoneTrackerCardState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${selectedPoint.label} 2026',
+                      '${selectedPoint.label} ${DateTime.now().year}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -1491,7 +1548,10 @@ class _SynchroMilestoneTrackerCardState
                                   curve: Curves.easeOutCubic,
                                   width: 11,
                                   height: (88 * (data[i].target / maxVal))
-                                      .clamp(10.0, 88.0),
+                                      .clamp(
+                                        data[i].target == 0 ? 4.0 : 10.0,
+                                        88.0,
+                                      ),
                                   decoration: BoxDecoration(
                                     color: safeIdx == i ? primaryInk : barTrack,
                                     borderRadius: const BorderRadius.vertical(
@@ -1505,7 +1565,10 @@ class _SynchroMilestoneTrackerCardState
                                   curve: Curves.easeOutCubic,
                                   width: 11,
                                   height: (88 * (data[i].actual / maxVal))
-                                      .clamp(8.0, 88.0),
+                                      .clamp(
+                                        data[i].actual == 0 ? 4.0 : 8.0,
+                                        88.0,
+                                      ),
                                   decoration: BoxDecoration(
                                     color: safeIdx == i
                                         ? AppPalette.synchroOrangeBright
@@ -1610,96 +1673,116 @@ class SynchroUpcomingMeetingsCard extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
             )
           else
-            for (var i = 0; i < meetings.take(3).length; i++) ...[
-              Container(
-                padding: const EdgeInsets.all(10),
-                margin: EdgeInsets.only(bottom: i < 2 ? 8 : 0),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
-                      : AppPalette.synchroBgLight,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+            ...() {
+              final now = DateTime.now();
+              final todayStart = DateTime(now.year, now.month, now.day);
+              final upcoming = meetings
+                  .where((m) => !m.meetingDate.toLocal().isBefore(todayStart))
+                  .take(3)
+                  .toList();
+              final visibleMeetings =
+                  upcoming.isNotEmpty ? upcoming : meetings.take(3).toList();
+              return [
+                for (var i = 0; i < visibleMeetings.length; i++) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    margin: EdgeInsets.only(
+                      bottom: i < visibleMeetings.length - 1 ? 8 : 0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppPalette.synchroSoftFillDark
+                              .withValues(alpha: 0.45)
+                          : AppPalette.synchroBgLight,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                meetings[i].title,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13.5,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    visibleMeetings[i].title,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${formatShortIndonesianDate(visibleMeetings[i].meetingDate)} • ${visibleMeetings[i].timeRange}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: mutedInk,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${formatShortIndonesianDate(meetings[i].meetingDate)} • ${meetings[i].timeRange}',
-                                style: theme.textTheme.labelSmall?.copyWith(
+                            ),
+                            if (canEdit)
+                              IconButton(
+                                tooltip: 'Hapus meeting',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () =>
+                                    onDeleteMeeting(visibleMeetings[i].id),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 17,
                                   color: mutedInk,
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                        if (canEdit)
-                          IconButton(
-                            tooltip: 'Hapus meeting',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => onDeleteMeeting(meetings[i].id),
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 17,
+                        const SizedBox(height: 8),
+                        Divider(height: 1, thickness: 1, color: borderColor),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            SynchroAvatarStack(
+                              names: visibleMeetings[i].participants.isEmpty
+                                  ? const ['G', 'K']
+                                  : visibleMeetings[i].participants,
+                              size: 20,
+                              maxVisible: 3,
+                            ),
+                            const Spacer(),
+                            Icon(
+                              Icons.people_outline_rounded,
+                              size: 14,
                               color: mutedInk,
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Divider(height: 1, thickness: 1, color: borderColor),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        SynchroAvatarStack(
-                          names: meetings[i].participants.isEmpty
-                              ? const ['G', 'K']
-                              : meetings[i].participants,
-                          size: 20,
-                          maxVisible: 3,
-                        ),
-                        const Spacer(),
-                        Icon(Icons.sms_outlined, size: 13, color: mutedInk),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${meetings[i].participants.length}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: mutedInk,
-                            fontSize: 11,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Icon(Icons.link_rounded, size: 14, color: mutedInk),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${meetings[i].attachmentCount}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: mutedInk,
-                            fontSize: 11,
-                          ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${visibleMeetings[i].participants.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: mutedInk,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Icon(Icons.link_rounded, size: 14, color: mutedInk),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${visibleMeetings[i].attachmentCount}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: mutedInk,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              ];
+            }(),
         ],
       ),
     );
@@ -1877,58 +1960,63 @@ class SynchroTeamCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < members.take(4).length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor:
-                        synchroAssigneeChipColors(members[i].name, isDark).bg,
-                    child: Text(
-                      members[i].name.isEmpty
-                          ? 'U'
-                          : members[i].name.substring(0, 1).toUpperCase(),
-                      style: TextStyle(
-                        color:
-                            synchroAssigneeChipColors(members[i].name, isDark)
-                                .fg,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              onTap: canEdit ? onInvite : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor:
+                          synchroAssigneeChipColors(members[i].name, isDark).bg,
+                      child: Text(
+                        members[i].name.isEmpty
+                            ? 'U'
+                            : members[i].name.substring(0, 1).toUpperCase(),
+                        style: TextStyle(
+                          color:
+                              synchroAssigneeChipColors(members[i].name, isDark)
+                                  .fg,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          members[i].name,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            members[i].name,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          members[i].role,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: mutedInk,
-                            fontSize: 11,
+                          Text(
+                            members[i].role,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: mutedInk,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: mutedInk,
-                  ),
-                ],
+                    if (canEdit)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: mutedInk,
+                      ),
+                  ],
+                ),
               ),
             ),
             if (i < members.take(4).length - 1)
