@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,7 +10,37 @@ import 'package:notify/features/ai/domain/ai_models.dart';
 import 'package:notify/features/ai/domain/workspace_qa_models.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
-import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
+
+String extractPlainTextFromContentJson(String contentJson) {
+  if (contentJson.trim().isEmpty || contentJson == '{}') return '';
+  try {
+    final decoded = jsonDecode(contentJson);
+    final buffer = StringBuffer();
+
+    void visit(Object? node) {
+      if (node is Map) {
+        final insert = node['insert'];
+        if (insert is String) {
+          buffer.write(insert);
+          buffer.write(' ');
+        }
+        for (final entry in node.entries) {
+          if (entry.key == 'insert') continue;
+          visit(entry.value);
+        }
+      } else if (node is List) {
+        for (final item in node) {
+          visit(item);
+        }
+      }
+    }
+
+    visit(decoded);
+    return buffer.toString().trim();
+  } catch (_) {
+    return '';
+  }
+}
 
 /// Kontrak gateway RAG lintas halaman workspace.
 abstract class WorkspaceQaGateway {

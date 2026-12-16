@@ -5,10 +5,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/ai/application/workspace_qa_service.dart';
 import 'package:notify/features/ai/domain/workspace_qa_models.dart';
 import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
-import 'package:notify/features/workspace/domain/workspace_models.dart';
-import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
 /// Membuka bottom sheet Tanya Workspace (AI Q&A berbasis RAG / pgvector).
 Future<void> showWorkspaceQaSheet({
@@ -67,7 +64,7 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
 
     try {
       final workspace = await ref.read(activeWorkspaceProvider.future);
-      final pages = ref.read(activePagesProvider).value ?? const <PageNode>[];
+      final pages = await ref.read(activePagesProvider.future);
       final res = await ref.read(workspaceQaServiceProvider).ask(
             workspaceId: workspace.id,
             question: question,
@@ -95,7 +92,7 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
     });
     try {
       final workspace = await ref.read(activeWorkspaceProvider.future);
-      final pages = ref.read(activePagesProvider).value ?? const <PageNode>[];
+      final pages = await ref.read(activePagesProvider.future);
       final chunks = await ref.read(workspaceQaServiceProvider).indexWorkspace(
             workspaceId: workspace.id,
             pages: pages,
@@ -118,6 +115,7 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final qaService = ref.watch(workspaceQaServiceProvider);
+    ref.watch(activePagesProvider);
     final busy = _loading || _indexing;
 
     return SafeArea(
@@ -298,12 +296,6 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
                         ),
                         trailing: const Icon(Icons.open_in_new, size: 16),
                         onTap: () {
-                          widget.hostRef
-                              .read(selectedDatabaseIdProvider.notifier)
-                              .select(null);
-                          widget.hostRef
-                              .read(selectedPageIdProvider.notifier)
-                              .select(src.pageId);
                           Navigator.of(context).pop();
                         },
                       ),

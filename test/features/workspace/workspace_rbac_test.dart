@@ -1,4 +1,3 @@
-import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,9 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
-import 'package:notify/features/database/data/database_repository.dart';
-import 'package:notify/features/database/presentation/screens/database_view_screen.dart';
-import 'package:notify/features/editor/presentation/widgets/page_editor_view.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
@@ -146,7 +142,7 @@ void main() {
       expect(find.text('Pilih Workspace'), findsOneWidget);
 
       // Buat workspace kedua
-      await tester.tap(find.text('Baru').last);
+      await tester.tap(find.text('Buat Workspace Baru'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -183,71 +179,7 @@ void main() {
       await tester.runAsync(db.close);
     });
 
-    testWidgets('viewer role enforces read-only in PageEditorView and DatabaseViewScreen',
-        (WidgetTester tester) async {
-      final db = AppDatabase(NativeDatabase.memory());
-      final sync = SyncService(db: db);
-      final wsRepo = WorkspaceRepository(db: db, sync: sync);
-      final dbRepo = DatabaseRepository(db: db, sync: sync);
-
-      final ws = await wsRepo.createWorkspace(
-        ownerId: 'owner-1',
-        name: 'Shared WS',
-      );
-      final page = await wsRepo.createPage(
-        workspaceId: ws.id,
-        title: 'Halaman Read Only',
-      );
-      final database = await dbRepo.createDatabase(
-        workspaceId: ws.id,
-        title: 'Tabel Read Only',
-      );
-
-      // 1. Cek PageEditorView dalam mode Viewer
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            activeWorkspaceRoleProvider.overrideWithValue(WorkspaceRole.viewer),
-          ],
-          child: MaterialApp(
-            home: Scaffold(body: PageEditorView(page: page)),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('Read-only'), findsOneWidget);
-      expect(find.byTooltip('Sisipkan database'), findsNothing);
-      final editor = tester.widget<AppFlowyEditor>(find.byType(AppFlowyEditor));
-      expect(editor.editable, isFalse);
-
-      // 2. Cek DatabaseViewScreen dalam mode Viewer
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            activeWorkspaceRoleProvider.overrideWithValue(WorkspaceRole.viewer),
-          ],
-          child: MaterialApp(
-            home: Scaffold(body: DatabaseViewScreen(database: database)),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('Read-only'), findsOneWidget);
-      expect(find.text('Kolom'), findsNothing);
-      expect(find.text('Tambah Baris'), findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(milliseconds: 10));
-      await tester.runAsync(db.close);
-    });
-
-    testWidgets('viewer role hides Buat Halaman Pertama on empty workspace',
+    testWidgets('viewer role enforces read-only and hides mutating quick actions',
         (WidgetTester tester) async {
       final db = AppDatabase(NativeDatabase.memory());
 
@@ -263,11 +195,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(
-        find.text('Belum ada halaman yang tersedia di workspace ini.'),
-        findsOneWidget,
-      );
-      expect(find.text('Buat Halaman Pertama'), findsNothing);
+      expect(find.text('Read-only'), findsOneWidget);
+      expect(find.text('Create Task'), findsNothing);
+      expect(find.text('New Project'), findsNothing);
+      expect(find.text('Add Meeting'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

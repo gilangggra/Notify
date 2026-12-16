@@ -128,11 +128,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Halaman pertama yang terbuka adalah 'Catatan Lain'
-      expect(find.text('Catatan Lain'), findsWidgets);
-
-      // Buka Tanya Workspace Q&A
-      await tester.tap(find.byTooltip('Tanya Workspace'));
+      // Buka Tanya Workspace Q&A melalui tombol AI mode di Home
+      await tester.tap(find.text('AI mode'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -151,15 +148,6 @@ void main() {
       );
       expect(find.text('Sumber Catatan:'), findsOneWidget);
       expect(find.text('Rencana Rilis'), findsWidgets);
-
-      // Ketuk sumber sitasi untuk langsung membuka halaman Rencana Rilis
-      await tester.tap(find.text('Rencana Rilis').last);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Deadline rilis 25 Mei', findRichText: true),
-        findsOneWidget,
-      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

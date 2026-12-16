@@ -2,19 +2,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
-import 'package:notify/features/editor/data/editor_repository.dart';
-import 'package:notify/features/editor/domain/editor_models.dart';
-import 'package:notify/features/editor/presentation/controllers/editor_controller.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
-import 'package:notify/features/workspace/domain/workspace_models.dart';
-import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
-import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
 
 /// Membuka Detail Modal Synchro untuk Tugas (`SynchroTaskModel`) dengan persistensi penuh ke Drift.
 Future<void> showSynchroTaskDetailModal({
@@ -38,20 +31,6 @@ Future<void> showSynchroProjectDetailModal({
   await _openSynchroDetailDialog(
     context: context,
     target: _SynchroModalTarget.project(project),
-    initialTabIndex: initialTabIndex,
-  );
-}
-
-/// Membuka Detail Modal Synchro untuk Halaman catatan (`PageNode`).
-Future<void> showSynchroPageDetailModal({
-  required BuildContext context,
-  required PageNode page,
-  required VoidCallback onOpenInEditor,
-  int initialTabIndex = 1,
-}) async {
-  await _openSynchroDetailDialog(
-    context: context,
-    target: _SynchroModalTarget.page(page, onOpenInEditor),
     initialTabIndex: initialTabIndex,
   );
 }
@@ -100,7 +79,7 @@ Future<void> _openSynchroDetailDialog({
   );
 }
 
-enum _TargetKind { task, project, page }
+enum _TargetKind { task, project }
 
 class _SynchroModalTarget {
   const _SynchroModalTarget._({
@@ -117,8 +96,6 @@ class _SynchroModalTarget {
     required this.dueDate,
     this.timeSlot,
     this.isFavorite = false,
-    this.page,
-    this.onOpenInEditor,
   });
 
   factory _SynchroModalTarget.task(SynchroTaskModel t) => _SynchroModalTarget._(
@@ -152,23 +129,6 @@ class _SynchroModalTarget {
         isFavorite: p.isFavorite,
       );
 
-  factory _SynchroModalTarget.page(PageNode p, VoidCallback onOpen) =>
-      _SynchroModalTarget._(
-        kind: _TargetKind.page,
-        id: p.id,
-        workspaceId: p.workspaceId,
-        title: p.title,
-        description: extractPlainTextFromContentJson(p.contentJson).trim(),
-        status: SynchroTaskStatus.inProgress,
-        priority: SynchroPriority.medium,
-        progress: 50,
-        tags: const ['Page'],
-        assignees: const [],
-        dueDate: p.updatedAt,
-        page: p,
-        onOpenInEditor: onOpen,
-      );
-
   final _TargetKind kind;
   final String id;
   final String workspaceId;
@@ -182,8 +142,6 @@ class _SynchroModalTarget {
   final DateTime dueDate;
   final String? timeSlot;
   final bool isFavorite;
-  final PageNode? page;
-  final VoidCallback? onOpenInEditor;
 }
 
 enum _DetailTab { description, comment, setting }
@@ -453,27 +411,20 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
     if ((raw.isEmpty && _pendingAttachmentName == null) || _submitting) return;
     setState(() => _submitting = true);
     try {
-      if (widget.target.kind == _TargetKind.page) {
-        await ref.read(editorControllerProvider.notifier).addComment(
-              pageId: widget.target.id,
-              content: raw,
-            );
-      } else {
-        final user = ref.read(currentUserProvider);
-        final actorName = ref.read(synchroActorNameProvider);
-        await ref.read(synchroRepositoryProvider).addComment(
-              workspaceId: widget.target.workspaceId,
-              targetType:
-                  widget.target.kind == _TargetKind.project ? 'project' : 'task',
-              targetId: widget.target.id,
-              targetTitle: widget.target.title,
-              authorName: actorName,
-              authorEmail: user?.email ?? 'gilang@notify.app',
-              content: raw,
-              attachmentName: _pendingAttachmentName,
-              attachmentSize: _pendingAttachmentSize,
-            );
-      }
+      final user = ref.read(currentUserProvider);
+      final actorName = ref.read(synchroActorNameProvider);
+      await ref.read(synchroRepositoryProvider).addComment(
+            workspaceId: widget.target.workspaceId,
+            targetType:
+                widget.target.kind == _TargetKind.project ? 'project' : 'task',
+            targetId: widget.target.id,
+            targetTitle: widget.target.title,
+            authorName: actorName,
+            authorEmail: user?.email ?? 'gilang@notify.app',
+            content: raw,
+            attachmentName: _pendingAttachmentName,
+            attachmentSize: _pendingAttachmentSize,
+          );
       if (mounted) {
         _commentController.clear();
         setState(() {
@@ -492,26 +443,19 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
-    final favoriteIds = ref.watch(favoritePageIdsProvider);
-    final isFav = widget.target.kind == _TargetKind.page
-        ? favoriteIds.contains(widget.target.id)
-        : (ref
-                .watch(synchroProjectsProvider)
-                .value
-                ?.where((p) => p.id == widget.target.id)
-                .firstOrNull
-                ?.isFavorite ??
-            widget.target.isFavorite);
+    final isFav = ref
+            .watch(synchroProjectsProvider)
+            .value
+            ?.where((p) => p.id == widget.target.id)
+            .firstOrNull
+            ?.isFavorite ??
+        widget.target.isFavorite;
     final members =
         ref.watch(activeWorkspaceMembersProvider).value ?? const [];
     final currentUser = ref.watch(currentUserProvider);
 
-    final synchroCommentsAsync = widget.target.kind != _TargetKind.page
-        ? ref.watch(synchroTargetCommentsProvider(widget.target.id))
-        : null;
-    final pageCommentsAsync = widget.target.kind == _TargetKind.page
-        ? ref.watch(pageCommentsProvider(widget.target.id))
-        : null;
+    final synchroCommentsAsync =
+        ref.watch(synchroTargetCommentsProvider(widget.target.id));
 
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
@@ -585,7 +529,6 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       switch (widget.target.kind) {
                         _TargetKind.task => Icons.check_box_outlined,
                         _TargetKind.project => Icons.folder_outlined,
-                        _TargetKind.page => Icons.description_outlined,
                       },
                       size: 16,
                       color: primaryInk,
@@ -608,35 +551,15 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       tooltip: isFav ? 'Hapus dari favorit' : 'Favoritkan',
                       visualDensity: VisualDensity.compact,
                       onPressed: () {
-                        if (widget.target.kind == _TargetKind.page) {
-                          ref
-                              .read(favoritePageIdsProvider.notifier)
-                              .toggle(widget.target.id);
-                        } else {
-                          ref.read(synchroRepositoryProvider).updateProject(
-                                id: widget.target.id,
-                                isFavorite: !isFav,
-                              );
-                        }
+                        ref.read(synchroRepositoryProvider).updateProject(
+                              id: widget.target.id,
+                              isFavorite: !isFav,
+                            );
                       },
                       icon: Icon(
                         isFav ? Icons.star_rounded : Icons.star_border_rounded,
                         size: 20,
                         color: isFav ? AppPalette.iosYellow : mutedInk,
-                      ),
-                    ),
-                  if (widget.target.onOpenInEditor != null)
-                    IconButton(
-                      tooltip: 'Buka editor penuh',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        widget.onClose();
-                        widget.target.onOpenInEditor!();
-                      },
-                      icon: Icon(
-                        Icons.open_in_full_rounded,
-                        size: 18,
-                        color: mutedInk,
                       ),
                     ),
                   IconButton(
@@ -679,7 +602,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                     }
                                   : null,
                             ),
-                          if (canEdit && widget.target.kind != _TargetKind.page)
+                          if (canEdit)
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
                               onTap: () => _addAssigneeDialog(
@@ -726,7 +649,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                     }
                                   : null,
                             ),
-                          if (canEdit && widget.target.kind != _TargetKind.page)
+                          if (canEdit)
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
                               onTap: _addTagDialog,
@@ -934,7 +857,6 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       child: switch (_tab) {
                         _DetailTab.description => _DescriptionEditorBody(
                             key: const ValueKey('desc'),
-                            kind: widget.target.kind,
                             controller: _descController,
                             canEdit: canEdit,
                             progress: _progress,
@@ -944,61 +866,32 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                             onProgressChanged: (val) =>
                                 setState(() => _progress = val),
                             onSaveDescription: _saveDescription,
-                            onOpenInEditor: widget.target.onOpenInEditor == null
-                                ? null
-                                : () {
-                                    widget.onClose();
-                                    widget.target.onOpenInEditor!();
-                                  },
                           ),
-                        _DetailTab.comment => widget.target.kind ==
-                                _TargetKind.page
-                            ? _PageCommentsListBody(
-                                key: const ValueKey('page_comments'),
-                                commentsAsync: pageCommentsAsync!,
-                                canEdit: canEdit,
-                                isDark: isDark,
-                                softFill: softFill,
-                                borderColor: borderColor,
-                                primaryInk: primaryInk,
-                                mutedInk: mutedInk,
-                                onReply: (handle) {
-                                  _commentController.text = '@$handle ';
-                                  _commentController.selection =
-                                      TextSelection.collapsed(
-                                    offset: _commentController.text.length,
-                                  );
-                                  _commentFocus.requestFocus();
-                                },
-                                onDelete: (id) => ref
-                                    .read(editorControllerProvider.notifier)
-                                    .deleteComment(id),
-                              )
-                            : _SynchroCommentsListBody(
-                                key: const ValueKey('synchro_comments'),
-                                commentsAsync: synchroCommentsAsync!,
-                                canEdit: canEdit,
-                                isDark: isDark,
-                                cardBg: cardBg,
-                                softFill: softFill,
-                                borderColor: borderColor,
-                                primaryInk: primaryInk,
-                                mutedInk: mutedInk,
-                                onReply: (handle) {
-                                  _commentController.text = '@$handle ';
-                                  _commentController.selection =
-                                      TextSelection.collapsed(
-                                    offset: _commentController.text.length,
-                                  );
-                                  _commentFocus.requestFocus();
-                                },
-                                onLike: (comment) => ref
-                                    .read(synchroRepositoryProvider)
-                                    .toggleCommentLike(comment),
-                                onDelete: (id) => ref
-                                    .read(synchroRepositoryProvider)
-                                    .deleteComment(id),
-                              ),
+                        _DetailTab.comment => _SynchroCommentsListBody(
+                            key: const ValueKey('synchro_comments'),
+                            commentsAsync: synchroCommentsAsync,
+                            canEdit: canEdit,
+                            isDark: isDark,
+                            cardBg: cardBg,
+                            softFill: softFill,
+                            borderColor: borderColor,
+                            primaryInk: primaryInk,
+                            mutedInk: mutedInk,
+                            onReply: (handle) {
+                              _commentController.text = '@$handle ';
+                              _commentController.selection =
+                                  TextSelection.collapsed(
+                                offset: _commentController.text.length,
+                              );
+                              _commentFocus.requestFocus();
+                            },
+                            onLike: (comment) => ref
+                                .read(synchroRepositoryProvider)
+                                .toggleCommentLike(comment),
+                            onDelete: (id) => ref
+                                .read(synchroRepositoryProvider)
+                                .deleteComment(id),
+                          ),
                         _DetailTab.setting => _SettingTabBody(
                             key: const ValueKey('setting'),
                             kind: widget.target.kind,
@@ -1007,12 +900,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                             isDark: isDark,
                             borderColor: borderColor,
                             onToggleFav: () {
-                              if (widget.target.kind == _TargetKind.page) {
-                                ref
-                                    .read(favoritePageIdsProvider.notifier)
-                                    .toggle(widget.target.id);
-                              } else if (widget.target.kind ==
-                                  _TargetKind.project) {
+                              if (widget.target.kind == _TargetKind.project) {
                                 ref
                                     .read(synchroRepositoryProvider)
                                     .updateProject(
@@ -1026,15 +914,10 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                 await ref
                                     .read(synchroRepositoryProvider)
                                     .deleteTask(widget.target.id);
-                              } else if (widget.target.kind ==
-                                  _TargetKind.project) {
+                              } else {
                                 await ref
                                     .read(synchroRepositoryProvider)
                                     .deleteProject(widget.target.id);
-                              } else {
-                                await ref
-                                    .read(workspaceControllerProvider.notifier)
-                                    .moveToTrash(widget.target.id);
                               }
                               if (mounted) widget.onClose();
                             },
@@ -1169,18 +1052,15 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                 filled: true,
                                 fillColor: cardBg,
                                 isDense: true,
-                                suffixIcon: widget.target.kind !=
-                                        _TargetKind.page
-                                    ? IconButton(
-                                        tooltip: 'Lampirkan file',
-                                        onPressed: _pickAttachment,
-                                        icon: Icon(
-                                          Icons.attach_file_rounded,
-                                          size: 17,
-                                          color: mutedInk,
-                                        ),
-                                      )
-                                    : null,
+                                suffixIcon: IconButton(
+                                  tooltip: 'Lampirkan file',
+                                  onPressed: _pickAttachment,
+                                  icon: Icon(
+                                    Icons.attach_file_rounded,
+                                    size: 17,
+                                    color: mutedInk,
+                                  ),
+                                ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 10,
@@ -1269,13 +1149,8 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                           (_commentController.text.trim().isNotEmpty ||
                               _pendingAttachmentName != null)) {
                         await _submitComment();
-                      } else if (_tab == _DetailTab.description &&
-                          widget.target.kind != _TargetKind.page &&
-                          canEdit) {
+                      } else if (_tab == _DetailTab.description && canEdit) {
                         await _saveDescription();
-                      } else if (widget.target.onOpenInEditor != null) {
-                        widget.onClose();
-                        widget.target.onOpenInEditor!();
                       } else {
                         widget.onClose();
                       }
@@ -1286,12 +1161,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                               (_commentController.text.trim().isNotEmpty ||
                                   _pendingAttachmentName != null)
                           ? (_submitting ? 'Saving...' : 'Save')
-                          : (_tab == _DetailTab.description &&
-                                  widget.target.kind != _TargetKind.page
-                              ? 'Save'
-                              : (widget.target.onOpenInEditor != null
-                                  ? 'Buka Editor'
-                                  : 'Save')),
+                          : 'Save',
                     ),
                   ),
                 ],
@@ -1544,7 +1414,6 @@ class _ModalSegmentButton extends StatelessWidget {
 class _DescriptionEditorBody extends StatelessWidget {
   const _DescriptionEditorBody({
     super.key,
-    required this.kind,
     required this.controller,
     required this.canEdit,
     required this.progress,
@@ -1553,10 +1422,8 @@ class _DescriptionEditorBody extends StatelessWidget {
     required this.mutedInk,
     required this.onProgressChanged,
     required this.onSaveDescription,
-    this.onOpenInEditor,
   });
 
-  final _TargetKind kind;
   final TextEditingController controller;
   final bool canEdit;
   final int progress;
@@ -1565,50 +1432,9 @@ class _DescriptionEditorBody extends StatelessWidget {
   final Color mutedInk;
   final ValueChanged<int> onProgressChanged;
   final Future<void> Function() onSaveDescription;
-  final VoidCallback? onOpenInEditor;
 
   @override
   Widget build(BuildContext context) {
-    if (kind == _TargetKind.page) {
-      final plain = controller.text;
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: softFill,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: borderColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              plain.isEmpty
-                  ? 'Halaman ini belum memiliki konten. Ketuk "Buka Editor" untuk menulis.'
-                  : plain,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: plain.isEmpty ? mutedInk : null,
-                  ),
-              maxLines: 6,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (onOpenInEditor != null) ...[
-              const SizedBox(height: 10),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: onOpenInEditor,
-                icon: const Icon(Icons.edit_note_rounded, size: 18),
-                label: const Text('Buka Editor Catatan'),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1895,171 +1721,6 @@ class _SynchroCommentsListBody extends StatelessWidget {
   }
 }
 
-class _PageCommentsListBody extends StatelessWidget {
-  const _PageCommentsListBody({
-    super.key,
-    required this.commentsAsync,
-    required this.canEdit,
-    required this.isDark,
-    required this.softFill,
-    required this.borderColor,
-    required this.primaryInk,
-    required this.mutedInk,
-    required this.onReply,
-    required this.onDelete,
-  });
-
-  final AsyncValue<List<PageCommentModel>> commentsAsync;
-  final bool canEdit;
-  final bool isDark;
-  final Color softFill;
-  final Color borderColor;
-  final Color primaryInk;
-  final Color mutedInk;
-  final ValueChanged<String> onReply;
-  final ValueChanged<String> onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mentionColor =
-        isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg;
-
-    return commentsAsync.when(
-      data: (comments) {
-        if (comments.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: softFill,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: borderColor),
-            ),
-            child: Text(
-              'Belum ada komentar. Mulai diskusi atau ketik @mention di bawah.',
-              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
-            ),
-          );
-        }
-
-        return Column(
-          children: comments.map((comment) {
-            final handle = comment.authorEmail.split('@').first;
-            final words = comment.content.split(' ');
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: AppPalette.synchroPurpleBg,
-                    child: Text(
-                      handle.isEmpty ? 'U' : handle.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(
-                        color: AppPalette.synchroPurpleFg,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                handle,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              formatShortIndonesianDate(comment.createdAt),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedInk,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              for (var i = 0; i < words.length; i++) ...[
-                                TextSpan(
-                                  text: words[i],
-                                  style: words[i].startsWith('@')
-                                      ? TextStyle(
-                                          color: mentionColor,
-                                          fontWeight: FontWeight.w600,
-                                        )
-                                      : null,
-                                ),
-                                if (i < words.length - 1) const TextSpan(text: ' '),
-                              ],
-                            ],
-                          ),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: primaryInk,
-                          ),
-                        ),
-                        if (canEdit) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              InkWell(
-                                onTap: () => onReply(handle),
-                                child: Text(
-                                  'Reply',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: mutedInk,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 6),
-                                child: Text('•',
-                                    style: TextStyle(color: mutedInk)),
-                              ),
-                              InkWell(
-                                onTap: () => onDelete(comment.id),
-                                child: Text(
-                                  'Delete',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: mutedInk,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Text('Gagal memuat komentar: $err'),
-    );
-  }
-}
-
 class _SettingTabBody extends StatelessWidget {
   const _SettingTabBody({
     super.key,
@@ -2108,7 +1769,7 @@ class _SettingTabBody extends StatelessWidget {
                     : AppPalette.synchroRedFg,
               ),
               title: Text(
-                kind == _TargetKind.page ? 'Pindah ke Trash' : 'Hapus',
+                'Hapus',
                 style: TextStyle(
                   color: isDark
                       ? AppPalette.synchroRedFgDark

@@ -13,7 +13,6 @@ import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/domain/auth_model.dart';
-import 'package:notify/features/database/data/database_repository.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/main.dart';
 
@@ -73,13 +72,11 @@ void main() {
     late AppDatabase db;
     late SyncService syncService;
     late WorkspaceRepository workspaceRepo;
-    late DatabaseRepository databaseRepo;
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
       syncService = SyncService(db: db);
       workspaceRepo = WorkspaceRepository(db: db, sync: syncService);
-      databaseRepo = DatabaseRepository(db: db, sync: syncService);
     });
 
     tearDown(() async {
@@ -156,15 +153,11 @@ void main() {
       expect(keptLocal.title, 'Edit Lokal Belum Terkirim');
     });
 
-    test('applies comment & database_row upsert and delete events', () async {
+    test('applies comment upsert and delete events', () async {
       final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
       final page = await workspaceRepo.createPage(
         workspaceId: ws.id,
         title: 'Doc',
-      );
-      final database = await databaseRepo.createDatabase(
-        workspaceId: ws.id,
-        title: 'Tasks',
       );
       final now = DateTime.now().toUtc().toIso8601String();
 
@@ -198,35 +191,6 @@ void main() {
       );
       comments = await db.select(db.pageComments).get();
       expect(comments, isEmpty);
-
-      await syncService.applyRealtimeEvent(
-        RealtimeTableEvent(
-          table: 'database_rows',
-          action: RealtimeEventAction.upsert,
-          record: {
-            'id': 'row-rt-1',
-            'database_id': database.id,
-            'cells': {'title': 'Baris baru dari rekan'},
-            'position': 0,
-            'created_at': now,
-            'updated_at': now,
-          },
-        ),
-      );
-
-      var rows = await db.select(db.databaseRows).get();
-      expect(rows.length, 1);
-      expect(rows.first.cellsJson, contains('Baris baru dari rekan'));
-
-      await syncService.applyRealtimeEvent(
-        const RealtimeTableEvent(
-          table: 'database_rows',
-          action: RealtimeEventAction.delete,
-          record: {'id': 'row-rt-1'},
-        ),
-      );
-      rows = await db.select(db.databaseRows).get();
-      expect(rows, isEmpty);
     });
   });
 
@@ -284,23 +248,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Pindah ke tab Pages lalu buka halaman Catatan Bersama untuk melihat editor & Presence
+      // Indikator Anggota online di HomeHeader tampil & sheet menampilkan daftar anggota
       expect(find.byTooltip('Anggota online (2)'), findsOneWidget);
-      await tester.tap(find.text('Pages').last);
+      await tester.tap(find.byTooltip('Anggota online (2)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Catatan Bersama').last);
-      await tester.pumpAndSettle();
-
-      // Indikator AppBar dan banner Presence di PageEditorView tampil
-      expect(find.text('2 online'), findsOneWidget);
-      expect(find.textContaining('Online di halaman ini: budi'), findsOneWidget);
-
-      // Buka sheet Anggota Online
-      await tester.tap(find.text('2 online'));
-      await tester.pumpAndSettle();
-      expect(find.text('Anggota Online (2)'), findsOneWidget);
+      expect(find.text('Realtime Terhubung (2 online)'), findsOneWidget);
       expect(find.text('budi@notify.app'), findsOneWidget);
-      expect(find.text('Sedang membuka: Catatan Bersama'), findsOneWidget);
+      expect(find.text('Aktif di workspace'), findsWidgets);
 
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -345,10 +299,6 @@ void main() {
       expect(
         jsonDecode(savedPages.first.contentJson),
         equals(remoteContent),
-      );
-      expect(
-        find.text('Teks sinkron real-time dari Budi', findRichText: true),
-        findsOneWidget,
       );
 
       await tester.pumpWidget(const SizedBox());

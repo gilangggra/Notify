@@ -3,15 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
-import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
-import 'package:notify/core/widgets/portability_sheet.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
-import 'package:notify/features/database/data/database_repository.dart';
-import 'package:notify/features/database/domain/database_models.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
@@ -19,13 +15,11 @@ import 'package:notify/features/synchro/presentation/widgets/synchro_create_shee
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
-import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
-import 'package:notify/features/workspace/presentation/widgets/page_template_sheet.dart';
 import 'package:notify/features/workspace/presentation/widgets/synchro_dashboard_widgets.dart';
 import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
-import 'package:notify/features/workspace/presentation/widgets/workspace_drawer.dart';
+import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
 /// Beranda utama mobile bergaya Synchro SaaS lengkap dengan seluruh fungsionalitasnya:
 /// Create Task, New Project, Schedule Meeting, My Tasks, KPI Analytics,
@@ -42,20 +36,6 @@ class HomeDashboardView extends ConsumerWidget {
   final VoidCallback onOpenDrawer;
   final VoidCallback onOpenWorkspaceSwitcher;
   final VoidCallback onOpenPresence;
-
-  void _openPage(WidgetRef ref, String pageId) {
-    ref.read(selectedDatabaseIdProvider.notifier).select(null);
-    ref.read(selectedPageIdProvider.notifier).select(pageId);
-    ref.read(pagesShowingListProvider.notifier).showEditor();
-    ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.pages);
-  }
-
-  void _openDatabase(WidgetRef ref, String databaseId) {
-    ref.read(selectedDatabaseIdProvider.notifier).select(databaseId);
-    ref
-        .read(activeWorkspaceTabProvider.notifier)
-        .select(WorkspaceTab.databases);
-  }
 
   void _openMyTasks(
     WidgetRef ref, {
@@ -174,10 +154,6 @@ class HomeDashboardView extends ConsumerWidget {
                                   task: matched,
                                 );
                               }
-                            } else if (item.pageId != null) {
-                              _openPage(ref, item.pageId!);
-                            } else if (item.databaseId != null) {
-                              _openDatabase(ref, item.databaseId!);
                             }
                           },
                         );
@@ -199,9 +175,6 @@ class HomeDashboardView extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final workspace = ref.watch(activeWorkspaceProvider).value;
     final role = ref.watch(activeWorkspaceRoleProvider);
-    final pages = ref.watch(activePagesProvider).value ?? const <PageNode>[];
-    final databases =
-        ref.watch(workspaceDatabasesProvider).value ?? const <DatabaseModel>[];
     final projects =
         ref.watch(synchroProjectsProvider).value ?? const <SynchroProjectModel>[];
     final tasks =
@@ -210,7 +183,6 @@ class HomeDashboardView extends ConsumerWidget {
         ref.watch(synchroMeetingsProvider).value ?? const <SynchroMeetingModel>[];
     final activities =
         ref.watch(synchroActivitiesProvider).value ?? const <SynchroActivityModel>[];
-    final favoriteIds = ref.watch(favoritePageIdsProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
     final todaySummary = ref.watch(todayActivitiesProvider).value ??
         TodayActivitiesSummary(
@@ -229,19 +201,6 @@ class HomeDashboardView extends ConsumerWidget {
         isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
-
-    final sortedPages = [...pages]
-      ..sort((a, b) {
-        final aFav = favoriteIds.contains(a.id) ? 0 : 1;
-        final bFav = favoriteIds.contains(b.id) ? 0 : 1;
-        if (aFav != bFav) return aFav.compareTo(bFav);
-        return b.updatedAt.compareTo(a.updatedAt);
-      });
-
-    final isCompletelyEmpty = pages.isEmpty &&
-        databases.isEmpty &&
-        projects.isEmpty &&
-        tasks.isEmpty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -351,8 +310,13 @@ class HomeDashboardView extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: SynchroInviteButton(
-                  onPressed: () =>
-                      showWorkspaceMembersSheet(context, workspace),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) =>
+                        WorkspaceMembersSheet(workspace: workspace),
+                  ),
                 ),
               ),
             SynchroHeaderIconButton(
@@ -445,26 +409,17 @@ class HomeDashboardView extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
 
-        // 3. Quick Actions 2x2 Grid (langsung aksi nyata Synchro + kompatibel empty workspace)
+        // 3. Quick Actions 2x2 Grid (langsung aksi nyata Synchro & AI)
         SynchroQuickActionsSection(
-          isEmptyWorkspace: isCompletelyEmpty,
           canEdit: role.canEdit,
-          onCreatePage: () =>
-              ref.read(workspaceControllerProvider.notifier).createPage(),
           onCreateTask: () =>
               showCreateSynchroTaskSheet(context: context, ref: ref),
-          onOpenTemplates: () =>
-              showPageTemplatePickerSheet(context: context, ref: ref),
+          onCreateProject: () =>
+              showCreateSynchroProjectSheet(context: context, ref: ref),
           onScheduleMeeting: () =>
               showScheduleSynchroMeetingSheet(context: context, ref: ref),
-          onOpenImport: role.canEdit
-              ? () => showWorkspaceImportSheet(context: context, ref: ref)
-              : () => showPagePortabilitySheet(
-                    context: context,
-                    ref: ref,
-                    page: pages.isNotEmpty ? pages.first : null,
-                    canEdit: false,
-                  ),
+          onOpenAiAssistant: () =>
+              showAiAssistantSheet(context: context, ref: ref),
         ),
         const SizedBox(height: 12),
 
@@ -473,8 +428,6 @@ class HomeDashboardView extends ConsumerWidget {
           summary: todaySummary,
           projects: projects,
           tasks: tasks,
-          pages: sortedPages,
-          favoriteIds: favoriteIds,
           canEdit: role.canEdit,
           onOpenAgendaSheet: () =>
               _showTodayActivitiesSheet(context, ref, todaySummary, tasks),
@@ -484,11 +437,6 @@ class HomeDashboardView extends ConsumerWidget {
               showSynchroProjectDetailModal(context: context, project: project),
           onTapTask: (task) =>
               showSynchroTaskDetailModal(context: context, task: task),
-          onTapPage: (page) => showSynchroPageDetailModal(
-            context: context,
-            page: page,
-            onOpenInEditor: () => _openPage(ref, page.id),
-          ),
         ),
         const SizedBox(height: 12),
 
@@ -496,7 +444,6 @@ class HomeDashboardView extends ConsumerWidget {
         SynchroKpiGrid(
           projectsCount: projects.length,
           tasks: tasks,
-          pagesCount: pages.length,
           summary: todaySummary,
           onTapKpiFilter: (filter) =>
               _openMyTasks(ref, initialFilter: filter),
@@ -518,7 +465,7 @@ class HomeDashboardView extends ConsumerWidget {
         // 7. Milestone Tracker Dual Bar Chart (Target vs Actual live dari tugas)
         SynchroMilestoneTrackerCard(
           tasks: tasks,
-          projectsCount: projects.length + pages.length,
+          projectsCount: projects.length,
           completedCount: todaySummary.completedCount,
         ),
         const SizedBox(height: 12),
@@ -537,10 +484,6 @@ class HomeDashboardView extends ConsumerWidget {
         // 9. Activity Feed & Inbox Card
         SynchroRecentActivityFeedCard(
           activities: activities,
-          pages: sortedPages,
-          databases: databases,
-          onTapPage: (page) => _openPage(ref, page.id),
-          onTapDatabase: (db) => _openDatabase(ref, db.id),
           onOpenInbox: () => showSynchroInboxSheet(context: context, ref: ref),
         ),
       ],

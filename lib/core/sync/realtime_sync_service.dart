@@ -8,7 +8,6 @@ import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/sync/realtime_models.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
@@ -249,9 +248,8 @@ final realtimeGatewayProvider = Provider<RealtimeGateway?>((ref) {
   return SupabaseRealtimeGateway(Supabase.instance.client);
 });
 
-/// ID halaman yang sedang aktif dibuka (atau `null` bila sedang membuka database).
+/// ID halaman yang sedang aktif dibuka (jika ada).
 final activeViewedPageIdProvider = Provider<String?>((ref) {
-  if (ref.watch(selectedDatabaseProvider) != null) return null;
   return ref.watch(selectedPageProvider)?.id;
 });
 

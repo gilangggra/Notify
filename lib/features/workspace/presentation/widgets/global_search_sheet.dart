@@ -1,50 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
-import 'package:notify/features/database/data/database_repository.dart';
-import 'package:notify/features/database/domain/database_models.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
-import 'package:notify/features/workspace/data/workspace_repository.dart';
-import 'package:notify/features/workspace/domain/workspace_models.dart';
-import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
+import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
+import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 
-/// Mengambil teks polos dari `contentJson` dokumen AppFlowyEditor untuk pencarian konten.
-String extractPlainTextFromContentJson(String contentJson) {
-  if (contentJson.trim().isEmpty || contentJson == '{}') return '';
-  try {
-    final decoded = jsonDecode(contentJson);
-    final buffer = StringBuffer();
-
-    void visit(Object? node) {
-      if (node is Map) {
-        final insert = node['insert'];
-        if (insert is String) {
-          buffer.write(insert);
-          buffer.write(' ');
-        }
-        for (final entry in node.entries) {
-          if (entry.key == 'insert') continue;
-          visit(entry.value);
-        }
-      } else if (node is List) {
-        for (final item in node) {
-          visit(item);
-        }
-      }
-    }
-
-    visit(decoded);
-    return buffer.toString().trim();
-  } catch (_) {
-    return '';
-  }
-}
-
-/// Menampilkan sheet Quick Jump / Pencarian Global lintas halaman (judul + isi) dan database.
+/// Menampilkan sheet Pencarian Global lintas Proyek, Tugas, dan Meeting Synchro.
 Future<void> showGlobalSearchSheet({
   required BuildContext context,
   required WidgetRef ref,
@@ -53,14 +16,14 @@ Future<void> showGlobalSearchSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetContext) => _GlobalSearchSheet(hostRef: ref),
+    builder: (_) => _GlobalSearchSheet(hostContext: context),
   );
 }
 
 class _GlobalSearchSheet extends ConsumerStatefulWidget {
-  const _GlobalSearchSheet({required this.hostRef});
+  const _GlobalSearchSheet({required this.hostContext});
 
-  final WidgetRef hostRef;
+  final BuildContext hostContext;
 
   @override
   ConsumerState<_GlobalSearchSheet> createState() => _GlobalSearchSheetState();
@@ -79,141 +42,179 @@ class _GlobalSearchSheetState extends ConsumerState<_GlobalSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final pages = ref.watch(activePagesProvider).value ?? const <PageNode>[];
-    final databases =
-        ref.watch(workspaceDatabasesProvider).value ?? const <DatabaseModel>[];
-    final favoriteIds = ref.watch(favoritePageIdsProvider);
+    final projects =
+        ref.watch(synchroProjectsProvider).value ?? const <SynchroProjectModel>[];
+    final tasks =
+        ref.watch(synchroTasksProvider).value ?? const <SynchroTaskModel>[];
+    final meetings =
+        ref.watch(synchroMeetingsProvider).value ??
+            const <SynchroMeetingModel>[];
+
     final q = _query.trim().toLowerCase();
-
-    final matchingPages = pages.where((p) {
+    final matchingProjects = projects.where((p) {
       if (q.isEmpty) return true;
-      if (p.title.toLowerCase().contains(q)) return true;
-      return extractPlainTextFromContentJson(p.contentJson)
-          .toLowerCase()
-          .contains(q);
-    }).toList()
-      ..sort((a, b) {
-        final aFav = favoriteIds.contains(a.id) ? 0 : 1;
-        final bFav = favoriteIds.contains(b.id) ? 0 : 1;
-        return aFav.compareTo(bFav);
-      });
+      return p.title.toLowerCase().contains(q) ||
+          p.description.toLowerCase().contains(q) ||
+          p.tags.any((t) => t.toLowerCase().contains(q));
+    }).toList();
 
-    final matchingDatabases = databases.where((d) {
+    final matchingTasks = tasks.where((t) {
       if (q.isEmpty) return true;
-      return d.title.toLowerCase().contains(q);
+      return t.title.toLowerCase().contains(q) ||
+          t.description.toLowerCase().contains(q) ||
+          t.tags.any((tag) => tag.toLowerCase().contains(q));
+    }).toList();
+
+    final matchingMeetings = meetings.where((m) {
+      if (q.isEmpty) return true;
+      return m.title.toLowerCase().contains(q) ||
+          m.timeRange.toLowerCase().contains(q);
     }).toList();
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
-        ),
-        child: SizedBox(
-          height: 360,
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.72,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Pencarian Cepat',
-                style: theme.textTheme.titleLarge,
-              ),
+              Text('Cari di Workspace', style: theme.textTheme.titleLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _queryController,
                 autofocus: true,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
-                  hintText: 'Cari halaman, isi catatan, atau database...',
-                  prefixIcon: Icon(Icons.search),
-                  isDense: true,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Cari proyek, tugas, tag, atau jadwal...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Bersihkan',
+                          onPressed: () {
+                            _queryController.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(Icons.clear),
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(
-                child: (matchingPages.isEmpty && matchingDatabases.isEmpty)
+                child: (matchingProjects.isEmpty &&
+                        matchingTasks.isEmpty &&
+                        matchingMeetings.isEmpty)
                     ? const Center(
-                        child: Text('Tidak ada halaman atau database yang cocok.'),
+                        child: Text(
+                          'Tidak ada proyek, tugas, atau meeting yang cocok.',
+                        ),
                       )
                     : ListView(
                         children: [
-                          if (matchingPages.isNotEmpty) ...[
+                          if (matchingTasks.isNotEmpty) ...[
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                'Halaman',
+                                'Tugas',
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
-                            ...matchingPages.map((page) {
-                              final isFav = favoriteIds.contains(page.id);
-                              final snippet =
-                                  extractPlainTextFromContentJson(page.contentJson);
-                              return ListTile(
-                                dense: true,
-                                leading: Icon(
-                                  isFav
-                                      ? Icons.star
-                                      : Icons.description_outlined,
-                                  color: isFav ? Colors.amber : null,
-                                  size: 20,
-                                ),
-                                title: Text(
-                                  page.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: snippet.isEmpty
-                                    ? null
-                                    : Text(
-                                        snippet,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                onTap: () {
-                                  widget.hostRef
-                                      .read(selectedDatabaseIdProvider.notifier)
-                                      .select(null);
-                                  widget.hostRef
-                                      .read(selectedPageIdProvider.notifier)
-                                      .select(page.id);
-                                  Navigator.of(context).pop();
-                                },
-                              );
-                            }),
-                          ],
-                          if (matchingDatabases.isNotEmpty) ...[
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Text(
-                                'Database',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            ...matchingDatabases.map(
-                              (db) => ListTile(
+                            ...matchingTasks.map(
+                              (task) => ListTile(
                                 dense: true,
                                 leading: const Icon(
-                                  Icons.table_chart_outlined,
+                                  Icons.check_box_outlined,
                                   size: 20,
                                 ),
                                 title: Text(
-                                  db.title,
+                                  task.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                                subtitle: Text(
+                                  '${task.status.label} • ${task.progress}%',
+                                  maxLines: 1,
+                                ),
                                 onTap: () {
-                                  widget.hostRef
-                                      .read(selectedDatabaseIdProvider.notifier)
-                                      .select(db.id);
                                   Navigator.of(context).pop();
+                                  openSynchroTaskDetailScreen(
+                                    widget.hostContext,
+                                    task,
+                                  );
                                 },
+                              ),
+                            ),
+                          ],
+                          if (matchingProjects.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                'Proyek',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            ...matchingProjects.map(
+                              (project) => ListTile(
+                                dense: true,
+                                leading: Icon(
+                                  project.isFavorite
+                                      ? Icons.star
+                                      : Icons.folder_outlined,
+                                  color: project.isFavorite ? Colors.amber : null,
+                                  size: 20,
+                                ),
+                                title: Text(
+                                  project.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${project.status.label} • ${project.progress}%',
+                                  maxLines: 1,
+                                ),
+                                onTap: () {
+                                  Navigator.of(context).pop();
+                                  showSynchroProjectDetailModal(
+                                    context: widget.hostContext,
+                                    project: project,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                          if (matchingMeetings.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                'Meeting',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            ...matchingMeetings.map(
+                              (m) => ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.event_outlined,
+                                  size: 20,
+                                ),
+                                title: Text(
+                                  m.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(m.timeRange),
                               ),
                             ),
                           ],

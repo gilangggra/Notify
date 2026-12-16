@@ -3,18 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:notify/features/auth/data/auth_repository.dart';
-import 'package:notify/features/database/presentation/controllers/database_controller.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
-/// Tab navigasi utama di layar beranda mobile Notify.
+/// Tab navigasi utama di layar beranda mobile Notify (Synchro + AI + Settings).
 enum WorkspaceTab {
   home,
   myTask,
-  pages,
-  databases,
+  projects,
   settings,
 }
 
@@ -119,10 +117,7 @@ class WorkspaceController extends AsyncNotifier<void> {
     state = result.whenData((_) {});
     final created = result.value;
     if (created != null) {
-      ref.read(selectedDatabaseIdProvider.notifier).select(null);
       ref.read(selectedPageIdProvider.notifier).select(created.id);
-      ref.read(pagesShowingListProvider.notifier).showEditor();
-      ref.read(activeWorkspaceTabProvider.notifier).select(WorkspaceTab.pages);
     }
     return created;
   }
@@ -190,7 +185,6 @@ class WorkspaceController extends AsyncNotifier<void> {
   void switchWorkspace(String workspaceId) {
     ref.read(selectedWorkspaceIdProvider.notifier).select(workspaceId);
     ref.read(selectedPageIdProvider.notifier).select(null);
-    ref.read(selectedDatabaseIdProvider.notifier).select(null);
   }
 
   Future<void> renameWorkspace({

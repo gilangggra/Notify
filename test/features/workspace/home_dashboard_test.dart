@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
-import 'package:notify/features/database/data/database_repository.dart';
-import 'package:notify/features/database/domain/database_models.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
@@ -18,102 +14,55 @@ import 'package:notify/main.dart';
 void main() {
   group('TodayActivitiesService', () {
     test(
-        'collects today database events and page checklist items while ignoring past dates',
+        'collects today Synchro tasks and meetings while ignoring past dates',
         () async {
       final db = AppDatabase(NativeDatabase.memory());
       final sync = SyncService(db: db);
       final wsRepo = WorkspaceRepository(db: db, sync: sync);
-      final dbRepo = DatabaseRepository(db: db, sync: sync);
+      final synchroRepo = SynchroRepository(db: db);
 
       final ws = await wsRepo.createWorkspace(
         ownerId: 'user-1',
         name: 'Workspace Kerja',
       );
-      final database = await dbRepo.createDatabase(
-        workspaceId: ws.id,
-        title: 'Jadwal Harian',
-      );
-      final fields = await dbRepo.watchFields(database.id).first;
-      final titleField =
-          fields.firstWhere((f) => f.type == DatabaseFieldType.text);
-      final dateField = await dbRepo.addField(
-        databaseId: database.id,
-        name: 'Tanggal',
-        type: DatabaseFieldType.date,
-      );
-      final doneField = await dbRepo.addField(
-        databaseId: database.id,
-        name: 'Selesai',
-        type: DatabaseFieldType.checkbox,
-      );
 
       final now = DateTime(2026, 12, 15, 9, 0);
-      final todayStr = '2026-12-15';
-      final yesterdayStr = '2026-12-14';
+      final yesterday = DateTime(2026, 12, 14, 9, 0);
 
-      await dbRepo.addRow(
-        databaseId: database.id,
-        cells: {
-          titleField.id: 'Standup Tim',
-          dateField.id: todayStr,
-          doneField.id: true,
-        },
-      );
-      await dbRepo.addRow(
-        databaseId: database.id,
-        cells: {
-          titleField.id: 'Agenda Kemarin',
-          dateField.id: yesterdayStr,
-          doneField.id: false,
-        },
-      );
-
-      final pageContent = jsonEncode({
-        'document': {
-          'type': 'page',
-          'children': [
-            {
-              'type': 'todo_list',
-              'data': {
-                'checked': false,
-                'delta': [
-                  {'insert': 'Kirim Laporan Harian'},
-                ],
-              },
-            },
-            {
-              'type': 'todo_list',
-              'data': {
-                'checked': true,
-                'delta': [
-                  {'insert': 'Sinkronkan Repo'},
-                ],
-              },
-            },
-          ],
-        },
-      });
-      await wsRepo.createPage(
+      await synchroRepo.createTask(
         workspaceId: ws.id,
-        title: 'Catatan Harian',
-        contentJson: pageContent,
+        title: 'Standup Tim',
+        status: SynchroTaskStatus.done,
+        dueDate: now,
+        actorName: 'Gilang',
+      );
+      await synchroRepo.createTask(
+        workspaceId: ws.id,
+        title: 'Agenda Kemarin',
+        dueDate: yesterday,
+        actorName: 'Gilang',
+      );
+      await synchroRepo.createMeeting(
+        workspaceId: ws.id,
+        title: 'Client Feedback',
+        meetingDate: now,
+        timeRange: '01:00 PM',
+        actorName: 'Gilang',
       );
 
-      final pages = await wsRepo.watchPages(ws.id).first;
       final summary = await buildTodayActivitiesSummary(
         db: db,
         workspaceId: ws.id,
-        pages: pages,
         now: now,
       );
 
       expect(summary.dateLabel, '15 Des 2026');
-      expect(summary.totalCount, 3);
-      expect(summary.completedCount, 2);
+      expect(summary.totalCount, 2);
+      expect(summary.completedCount, 1);
       expect(summary.pendingCount, 1);
       expect(
         summary.items.map((item) => item.title).toList(),
-        containsAll(['Standup Tim', 'Kirim Laporan Harian', 'Sinkronkan Repo']),
+        containsAll(['Standup Tim', 'Client Feedback']),
       );
       expect(
         summary.items.any((item) => item.title == 'Agenda Kemarin'),
@@ -131,31 +80,18 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       final sync = SyncService(db: db);
       final wsRepo = WorkspaceRepository(db: db, sync: sync);
+      final synchroRepo = SynchroRepository(db: db);
 
       final ws = await wsRepo.createWorkspace(
         ownerId: WorkspaceRepository.localGuestOwnerId,
         name: 'Workspace Pribadi',
       );
-      final content = jsonEncode({
-        'document': {
-          'type': 'page',
-          'children': [
-            {
-              'type': 'todo_list',
-              'data': {
-                'checked': false,
-                'delta': [
-                  {'insert': 'Review Desain Home UI'},
-                ],
-              },
-            },
-          ],
-        },
-      });
-      await wsRepo.createPage(
+      await synchroRepo.createTask(
         workspaceId: ws.id,
-        title: 'To Do Hari Ini',
-        contentJson: content,
+        title: 'Review Desain Home UI',
+        description: 'Cek komponen Synchro',
+        dueDate: DateTime.now(),
+        actorName: 'Gilang',
       );
 
       await tester.pumpWidget(
@@ -176,8 +112,8 @@ void main() {
       expect(find.textContaining('Review Desain Home UI'), findsWidgets);
       expect(find.text('0/1 Selesai'), findsOneWidget);
 
-      // Buka Detail Modal dari kartu To Do Hari Ini & kirim komentar @mention
-      await tester.tap(find.text('To Do Hari Ini').first);
+      // Buka Detail Modal dari kartu Review Desain Home UI & kirim komentar @mention
+      await tester.tap(find.text('Review Desain Home UI').first);
       await tester.pumpAndSettle();
       expect(find.text('Assignee'), findsOneWidget);
       expect(find.text('Priority'), findsOneWidget);
@@ -199,51 +135,26 @@ void main() {
       await tester.tap(find.text('Lihat Agenda'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Kegiatan Hari Ini ('), findsOneWidget);
-      expect(find.text('To Do Hari Ini'), findsWidgets);
+      expect(find.text('Review Desain Home UI'), findsWidgets);
 
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      // Buka Center (+) Quick Create Sheet dari Bottom Nav
+      // Buka Center (+) Quick Create Sheet dari Bottom Nav (termasuk AI Assistant)
       await tester.tap(find.byTooltip('Buat Baru'));
       await tester.pumpAndSettle();
       expect(find.text('Buat Baru'), findsOneWidget);
-      expect(find.text('Halaman Baru'), findsWidgets);
-      expect(find.text('Database Baru'), findsOneWidget);
+      expect(find.text('AI Assistant (Gemini)'), findsOneWidget);
+      expect(find.text('Tanya Workspace (AI Q&A)'), findsOneWidget);
 
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      // Pindah ke tab Pages, buka editor, lalu kembali via 'Semua Halaman'
-      await tester.tap(find.text('Pages').last);
+      // Pindah ke tab Projects lalu Settings
+      await tester.tap(find.text('Projects'));
       await tester.pumpAndSettle();
-      expect(find.text('SEMUA CATATAN (1)'), findsOneWidget);
-      expect(find.text('To Do Hari Ini'), findsOneWidget);
+      expect(find.text('Belum Ada Proyek'), findsOneWidget);
 
-      await tester.tap(find.text('To Do Hari Ini'));
-      await tester.pumpAndSettle();
-      expect(find.text('Semua Halaman'), findsOneWidget);
-
-      await tester.tap(find.text('Semua Halaman'));
-      await tester.pumpAndSettle();
-      expect(find.text('SEMUA CATATAN (1)'), findsOneWidget);
-
-      // Pindah ke tab Databases lalu buka Settings dari Drawer
-      await tester.tap(find.text('Databases'));
-      await tester.pumpAndSettle();
-      expect(find.text('Belum Ada Database'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Settings'),
-        120,
-        scrollable: find.descendant(
-          of: find.byType(Drawer),
-          matching: find.byType(Scrollable),
-        ).first,
-      );
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Setelan'), findsOneWidget);
@@ -293,7 +204,7 @@ void main() {
 
       // Verifikasi Bottom Navbar tetap terlihat & tab My Task aktif
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Databases'), findsOneWidget);
+      expect(find.text('Projects'), findsOneWidget);
       expect(find.text('Task Calendar'), findsOneWidget);
       expect(find.text('All Task'), findsOneWidget);
       expect(find.text('Kanban'), findsOneWidget);
