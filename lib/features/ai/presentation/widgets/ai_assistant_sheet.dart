@@ -1,4 +1,3 @@
-import 'package:appflowy_editor/appflowy_editor.dart' hide EditorService;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,8 +7,8 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/ai/application/ai_service.dart';
 import 'package:notify/features/ai/domain/ai_models.dart';
-import 'package:notify/features/editor/application/markdown_portability_service.dart';
-import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
+import 'package:notify/features/workspace/data/workspace_repository.dart';
 
 /// Menampilkan dialog pengaturan Gemini API Key opsional (BYOK) di perangkat.
 Future<void> showGeminiApiKeyDialog({
@@ -40,12 +39,13 @@ Future<void> showGeminiApiKeyDialog({
   );
 }
 
-/// Membuka bottom sheet Notify AI (Gemini) untuk halaman aktif.
+/// Membuka bottom sheet Notify AI (Gemini) untuk membantu tugas, ringkasan, & ide.
 Future<void> showAiAssistantSheet({
   required BuildContext context,
   required WidgetRef ref,
-  required String pageTitle,
-  required EditorState editorState,
+  String contextTitle = 'Workspace Synchro',
+  String contextText = '',
+  ValueChanged<String>? onApplyResult,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -54,8 +54,9 @@ Future<void> showAiAssistantSheet({
     builder: (_) => _AiAssistantSheet(
       hostContext: context,
       hostRef: ref,
-      pageTitle: pageTitle,
-      editorState: editorState,
+      contextTitle: contextTitle,
+      contextText: contextText,
+      onApplyResult: onApplyResult,
     ),
   );
 }
@@ -64,14 +65,16 @@ class _AiAssistantSheet extends ConsumerStatefulWidget {
   const _AiAssistantSheet({
     required this.hostContext,
     required this.hostRef,
-    required this.pageTitle,
-    required this.editorState,
+    required this.contextTitle,
+    required this.contextText,
+    this.onApplyResult,
   });
 
   final BuildContext hostContext;
   final WidgetRef hostRef;
-  final String pageTitle;
-  final EditorState editorState;
+  final String contextTitle;
+  final String contextText;
+  final ValueChanged<String>? onApplyResult;
 
   @override
   ConsumerState<_AiAssistantSheet> createState() => _AiAssistantSheetState();
@@ -91,10 +94,6 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
   }
 
   Future<void> _run(AiAction action) async {
-    final contextText = ref
-        .read(markdownPortabilityServiceProvider)
-        .exportDocument(widget.editorState.document);
-
     setState(() {
       _loading = true;
       _error = null;
@@ -103,7 +102,9 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
     try {
       final res = await ref.read(aiServiceProvider).runAction(
             action: action,
-            contextText: contextText,
+            contextText: widget.contextText.isNotEmpty
+                ? widget.contextText
+                : widget.contextTitle,
             customPrompt: _promptController.text,
             targetLanguage: _targetLanguage,
           );
@@ -121,45 +122,24 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
     }
   }
 
-  Future<void> _insertIntoPage() async {
+  Future<void> _createTaskFromResult() async {
     final text = _resultText?.trim() ?? '';
     if (text.isEmpty) return;
-
-    final doc = markdownToDocument(text);
-    final nodes = doc.root.children.toList();
-    if (nodes.isEmpty) return;
-
-    var insertIndex = widget.editorState.document.root.children.length;
-    final tx = widget.editorState.transaction;
-    for (final node in nodes) {
-      tx.insertNode([insertIndex], node);
-      insertIndex++;
-    }
-    await widget.editorState.apply(tx);
-
+    final ws = await widget.hostRef.read(activeWorkspaceProvider.future);
+    final actorName = widget.hostRef.read(synchroActorNameProvider);
+    await widget.hostRef.read(synchroRepositoryProvider).createTask(
+          workspaceId: ws.id,
+          title: '${widget.contextTitle} (AI)',
+          description: text,
+          actorName: actorName,
+        );
     if (!mounted) return;
     Navigator.of(context).pop();
     if (widget.hostContext.mounted) {
       ScaffoldMessenger.of(widget.hostContext).showSnackBar(
-        const SnackBar(content: Text('Hasil AI disisipkan ke halaman')),
+        const SnackBar(content: Text('Tugas baru dibuat dari hasil AI')),
       );
     }
-  }
-
-  Future<void> _createNewPageFromResult() async {
-    final text = _resultText?.trim() ?? '';
-    if (text.isEmpty) return;
-
-    final parsed = ref.read(markdownPortabilityServiceProvider).parseMarkdown(
-          text,
-          fallbackTitle: '${widget.pageTitle} (AI)',
-        );
-    await widget.hostRef.read(workspaceControllerProvider.notifier).createPage(
-          title: parsed.title,
-          contentJson: parsed.contentJson,
-        );
-    if (!mounted) return;
-    Navigator.of(context).pop();
   }
 
   @override
@@ -327,11 +307,15 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: [
-                    FilledButton.icon(
-                      onPressed: _insertIntoPage,
-                      icon: const Icon(Icons.add_circle_outline, size: 18),
-                      label: const Text('Sisipkan ke Halaman'),
-                    ),
+                    if (widget.onApplyResult != null)
+                      FilledButton.icon(
+                        onPressed: () {
+                          widget.onApplyResult!(_resultText!.trim());
+                          Navigator.of(context).pop();
+                        },
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: const Text('Terapkan'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: () async {
                         await Clipboard.setData(
@@ -346,9 +330,9 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                       label: const Text('Salin'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: _createNewPageFromResult,
-                      icon: const Icon(Icons.note_add_outlined, size: 18),
-                      label: const Text('Halaman Baru'),
+                      onPressed: _createTaskFromResult,
+                      icon: const Icon(Icons.add_task_outlined, size: 18),
+                      label: const Text('Buat Task'),
                     ),
                   ],
                 ),
