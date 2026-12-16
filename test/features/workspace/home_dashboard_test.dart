@@ -112,11 +112,14 @@ void main() {
       expect(find.textContaining('Review Desain Home UI'), findsWidgets);
       expect(find.text('0/1 Selesai'), findsOneWidget);
 
-      // Buka Detail Modal dari kartu Review Desain Home UI & kirim komentar @mention
+      // Buka Detail Modal dari kartu Review Desain Home UI & kirim komentar @mention + Reply ber-thread
+      await tester.ensureVisible(find.text('Review Desain Home UI').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Review Desain Home UI').first);
       await tester.pumpAndSettle();
       expect(find.text('Assignee'), findsOneWidget);
       expect(find.text('Priority'), findsOneWidget);
+      expect(find.byTooltip('Salin tautan'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(
           TextField,
@@ -128,10 +131,34 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Cek progres @kiaralaras'), findsOneWidget);
+
+      // Uji Reply ber-thread & banner Membalas
+      await tester.ensureVisible(find.text('Reply').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reply').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Membalas '), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Add a comment... (ketik @mention)',
+        ),
+        'Siap dicek!',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Siap dicek!'), findsOneWidget);
+
       await tester.tap(find.byTooltip('Tutup'));
       await tester.pumpAndSettle();
 
+      // Footer card kini menampilkan jumlah komentar (2)
+      expect(find.text('2'), findsWidgets);
+
       // Buka detail daftar kegiatan hari ini via CTA 'Lihat Agenda'
+      await tester.ensureVisible(find.text('Lihat Agenda'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Lihat Agenda'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Kegiatan Hari Ini ('), findsOneWidget);

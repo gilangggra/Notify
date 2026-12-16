@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:notify/core/theme/app_theme.dart';
+
 /// Menampilkan dialog input teks tunggal dengan lifecycle `TextEditingController`
 /// yang aman (di-dispose saat widget dialog benar-benar unmount setelah animasi tutup).
 Future<String?> showTextPromptDialog({
@@ -75,6 +77,9 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: AppTheme.cardBackgroundOf(context),
+      surfaceTintColor: Colors.transparent,
+      shape: AppTheme.dialogShapeOf(context),
       title: Text(widget.title),
       content: TextField(
         controller: _controller,

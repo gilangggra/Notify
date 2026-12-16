@@ -189,6 +189,7 @@ class SynchroTaskComments extends Table {
   TextColumn get workspaceId => text()();
   TextColumn get targetType => text()(); // 'project' | 'task' | 'page'
   TextColumn get targetId => text()();
+  TextColumn get parentCommentId => text().nullable()();
   TextColumn get authorName => text()();
   TextColumn get authorEmail => text()();
   TextColumn get content => text()();
@@ -273,7 +274,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -305,6 +306,12 @@ class AppDatabase extends _$AppDatabase {
           if (from < 7) {
             await m.createTable(synchroSubtasks);
             await m.createTable(synchroAttachments);
+          }
+          if (from < 8) {
+            await m.addColumn(
+              synchroTaskComments,
+              synchroTaskComments.parentCommentId,
+            );
           }
         },
       );

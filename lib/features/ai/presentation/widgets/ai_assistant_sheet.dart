@@ -51,6 +51,7 @@ Future<void> showAiAssistantSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (_) => _AiAssistantSheet(
       hostContext: context,
       hostRef: ref,
@@ -230,6 +231,7 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                   DropdownButton<String>(
                     value: _targetLanguage,
                     isDense: true,
+                    dropdownColor: AppTheme.cardBackgroundOf(context),
                     items: const [
                       DropdownMenuItem(value: 'Inggris', child: Text('Inggris')),
                       DropdownMenuItem(

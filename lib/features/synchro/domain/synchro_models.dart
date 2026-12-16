@@ -137,6 +137,7 @@ class SynchroCommentModel {
     required this.workspaceId,
     required this.targetType,
     required this.targetId,
+    this.parentCommentId,
     required this.authorName,
     required this.authorEmail,
     required this.content,
@@ -151,6 +152,7 @@ class SynchroCommentModel {
   final String workspaceId;
   final String targetType;
   final String targetId;
+  final String? parentCommentId;
   final String authorName;
   final String authorEmail;
   final String content;

@@ -16,6 +16,7 @@ Future<void> showGlobalSearchSheet({
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: AppTheme.cardBackgroundOf(context),
     builder: (_) => _GlobalSearchSheet(hostContext: context),
   );
 }

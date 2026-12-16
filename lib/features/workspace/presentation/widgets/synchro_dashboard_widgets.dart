@@ -5,6 +5,37 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 
+class _DashedVerticalGridPainter extends CustomPainter {
+  const _DashedVerticalGridPainter({
+    required this.columns,
+    required this.color,
+  });
+
+  final int columns;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (columns <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (var i = 0; i < columns; i++) {
+      final x = size.width * ((i + 0.5) / columns);
+      double y = 0;
+      while (y < size.height) {
+        final endY = (y + 3.5).clamp(0.0, size.height);
+        canvas.drawLine(Offset(x, y), Offset(x, endY), paint);
+        y += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedVerticalGridPainter oldDelegate) =>
+      oldDelegate.columns != columns || oldDelegate.color != color;
+}
+
 /// 1. Quick Actions 2x2 bergaya Synchro: akses langsung buat Tugas, Proyek, Rapat, atau AI Assistant.
 class SynchroQuickActionsSection extends StatelessWidget {
   const SynchroQuickActionsSection({
@@ -178,6 +209,8 @@ class SynchroTodayProjectsSection extends StatelessWidget {
     required this.summary,
     required this.projects,
     required this.tasks,
+    required this.commentCounts,
+    required this.attachmentCounts,
     required this.canEdit,
     required this.onOpenAgendaSheet,
     required this.onCreateProject,
@@ -188,6 +221,8 @@ class SynchroTodayProjectsSection extends StatelessWidget {
   final TodayActivitiesSummary summary;
   final List<SynchroProjectModel> projects;
   final List<SynchroTaskModel> tasks;
+  final Map<String, int> commentCounts;
+  final Map<String, int> attachmentCounts;
   final bool canEdit;
   final VoidCallback onOpenAgendaSheet;
   final VoidCallback onCreateProject;
@@ -223,11 +258,13 @@ class SynchroTodayProjectsSection extends StatelessWidget {
           subtitle: project.description.isEmpty
               ? 'Proyek • ${project.status.label}'
               : project.description,
-          priorityLabel: project.priority.label,
+          priority: project.priority,
           progressPct: project.progress,
           assignees: project.assignees,
           isFavorite: project.isFavorite,
-          icon: Icons.folder_outlined,
+          commentCount: commentCounts[project.id] ?? 0,
+          attachmentCount: attachmentCounts[project.id] ?? 0,
+          icon: Icons.description_outlined,
           onTap: () => onTapProject(project),
         ),
       for (final task in tasks.take(5))
@@ -236,11 +273,14 @@ class SynchroTodayProjectsSection extends StatelessWidget {
           subtitle: task.description.isEmpty
               ? 'Task • ${task.status.label}'
               : task.description,
-          priorityLabel: task.priority.label,
+          priority: task.priority,
           progressPct: task.progress,
           assignees: task.assignees,
           isFavorite: false,
-          icon: Icons.check_box_outlined,
+          commentCount: commentCounts[task.id] ?? 0,
+          attachmentCount: (attachmentCounts[task.id] ?? 0) +
+              (task.attachmentName != null ? 1 : 0),
+          icon: Icons.description_outlined,
           onTap: () => onTapTask(task),
         ),
     ];
@@ -371,9 +411,9 @@ class SynchroTodayProjectsSection extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cardWidth =
-                      (constraints.maxWidth * 0.78).clamp(245.0, 296.0);
+                      (constraints.maxWidth * 0.80).clamp(250.0, 304.0);
                   return SizedBox(
-                    height: 142,
+                    height: 178,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: cards.length,
@@ -397,20 +437,24 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
   const _SynchroProjectCarouselCard({
     required this.title,
     required this.subtitle,
-    required this.priorityLabel,
+    required this.priority,
     required this.progressPct,
     required this.assignees,
     required this.isFavorite,
+    required this.commentCount,
+    required this.attachmentCount,
     required this.icon,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
-  final String priorityLabel;
+  final SynchroPriority priority;
   final int progressPct;
   final List<String> assignees;
   final bool isFavorite;
+  final int commentCount;
+  final int attachmentCount;
   final IconData icon;
   final VoidCallback onTap;
 
@@ -420,8 +464,6 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
-    final softFill =
-        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final primaryInk =
@@ -430,15 +472,13 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
     return Material(
-      color: isDark
-          ? AppPalette.synchroSoftFillDark.withValues(alpha: 0.45)
-          : AppPalette.synchroBgLight,
+      color: cardBg,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(color: borderColor, width: 1),
@@ -447,134 +487,126 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 16,
-                        color: isFavorite ? AppPalette.iosYellow : primaryInk,
-                      ),
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppPalette.synchroSoftFillDark
+                          : AppPalette.synchroBgLight,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: borderColor),
                     ),
-                    const SizedBox(width: 8),
-                    for (var i = 0; i < assignees.take(2).length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 3),
-                        child: CircleAvatar(
-                          radius: 10,
-                          backgroundColor: i == 0
-                              ? AppPalette.synchroBlueFg
-                              : AppPalette.synchroOrange,
-                          child: Text(
-                            assignees[i].isEmpty
-                                ? 'G'
-                                : assignees[i].substring(0, 1).toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: switch (priorityLabel) {
-                          'Urgent' => isDark
-                              ? AppPalette.synchroRedBgDark
-                              : AppPalette.synchroRedBg,
-                          'Medium' => isDark
-                              ? AppPalette.synchroPeachBgDark
-                              : AppPalette.synchroPeachBg,
-                          _ => softFill,
-                        },
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        priorityLabel,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: switch (priorityLabel) {
-                            'Urgent' => isDark
-                                ? AppPalette.synchroRedFgDark
-                                : AppPalette.synchroRedFg,
-                            'Medium' => isDark
-                                ? AppPalette.synchroPeachFgDark
-                                : AppPalette.synchroPeachFg,
-                            _ => mutedInk,
-                          },
-                          fontWeight: FontWeight.w600,
-                          fontSize: 10.5,
-                        ),
-                      ),
+                    child: Icon(
+                      icon,
+                      size: 16,
+                      color: isFavorite ? AppPalette.iosYellow : primaryInk,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  const Spacer(),
+                  Icon(
+                    Icons.more_horiz_rounded,
+                    size: 18,
+                    color: mutedInk,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SynchroPriorityPill(priority: priority, compact: true),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: mutedInk,
+                  fontSize: 11.5,
+                  height: 1.35,
                 ),
-                const SizedBox(height: 3),
-                Flexible(
-                  child: Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: (progressPct.clamp(0, 100)) / 100.0,
+                        minHeight: 4,
+                        backgroundColor: isDark
+                            ? AppPalette.synchroBarTrackDark
+                            : AppPalette.synchroBarTrackLight,
+                        valueColor: AlwaysStoppedAnimation<Color>(primaryInk),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Progress : $progressPct%',
+                    style: theme.textTheme.labelSmall?.copyWith(
                       color: mutedInk,
-                      fontSize: 11.5,
-                      height: 1.35,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: LinearProgressIndicator(
-                          value: (progressPct.clamp(0, 100)) / 100.0,
-                          minHeight: 4,
-                          backgroundColor: isDark
-                              ? AppPalette.synchroBarTrackDark
-                              : AppPalette.synchroBarTrackLight,
-                          valueColor: AlwaysStoppedAnimation<Color>(primaryInk),
-                        ),
-                      ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, thickness: 1, color: borderColor),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  SynchroAvatarStack(
+                    names: assignees,
+                    size: 22,
+                    maxVisible: 3,
+                  ),
+                  const Spacer(),
+                  Icon(Icons.sms_outlined, size: 14, color: primaryInk),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$commentCount',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: primaryInk,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Progress : $progressPct%',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: mutedInk,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(Icons.link_rounded, size: 15, color: primaryInk),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$attachmentCount',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: primaryInk,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
+      ),
     );
   }
 }
@@ -727,6 +759,11 @@ class _SynchroKpiCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  Icon(
+                    Icons.more_horiz_rounded,
+                    size: 14,
+                    color: mutedInk,
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -785,13 +822,14 @@ class SynchroActivityMapCard extends StatefulWidget {
 }
 
 class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
-  static const _ranges = ['Daily', 'Weekly', 'Monthly'];
+  static const _ranges = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
   int _selectedRange = 0;
   int _selectedSlotIndex = 3; // 01:00 PM
 
   List<String> get _slotLabels => switch (_selectedRange) {
         1 => const ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
-        2 => const ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4', 'Akhir', 'Review'],
+        2 => const ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4', 'Akhir', 'Rev'],
+        3 => const ['Jan', 'Mar', 'Mei', 'Jul', 'Sep', 'Nov'],
         _ => const ['09:00', '10:00', '11:00', '01:00 PM', '02:00', '03:00'],
       };
 
@@ -953,6 +991,18 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
 
               return Stack(
                 children: [
+                  Positioned(
+                    left: labelWidth,
+                    right: 0,
+                    top: 0,
+                    bottom: 24,
+                    child: CustomPaint(
+                      painter: _DashedVerticalGridPainter(
+                        columns: slots.length,
+                        color: borderColor.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ),
                   Column(
                     children: [
                       for (var i = 0; i < tracks.length; i++) ...[
@@ -1161,13 +1211,31 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
-                    left: markerLeft,
+                    left: markerLeft - 4,
                     top: 0,
                     bottom: 22,
                     child: IgnorePointer(
-                      child: Container(
-                        width: 1.5,
-                        color: primaryInk.withValues(alpha: 0.7),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: primaryInk,
+                                width: 1.8,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Container(
+                              width: 1.5,
+                              color: primaryInk.withValues(alpha: 0.75),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1553,42 +1621,81 @@ class SynchroUpcomingMeetingsCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(color: borderColor),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            meetings[i].title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                meetings[i].title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${formatShortIndonesianDate(meetings[i].meetingDate)} • ${meetings[i].timeRange}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: mutedInk,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${formatShortIndonesianDate(meetings[i].meetingDate)} • ${meetings[i].timeRange}',
-                            style: theme.textTheme.labelSmall?.copyWith(
+                        ),
+                        if (canEdit)
+                          IconButton(
+                            tooltip: 'Hapus meeting',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => onDeleteMeeting(meetings[i].id),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 17,
                               color: mutedInk,
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
-                    if (canEdit)
-                      IconButton(
-                        tooltip: 'Hapus meeting',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => onDeleteMeeting(meetings[i].id),
-                        icon: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 17,
-                          color: mutedInk,
+                    const SizedBox(height: 8),
+                    Divider(height: 1, thickness: 1, color: borderColor),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        SynchroAvatarStack(
+                          names: meetings[i].participants.isEmpty
+                              ? const ['G', 'K']
+                              : meetings[i].participants,
+                          size: 20,
+                          maxVisible: 3,
                         ),
-                      ),
+                        const Spacer(),
+                        Icon(Icons.sms_outlined, size: 13, color: mutedInk),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${meetings[i].participants.length}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: mutedInk,
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Icon(Icons.link_rounded, size: 14, color: mutedInk),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${meetings[i].attachmentCount}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: mutedInk,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1704,6 +1811,129 @@ class SynchroRecentActivityFeedCard extends StatelessWidget {
               'Belum ada aktivitas di workspace ini.',
               style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 8. Kartu "Team" bergaya Synchro: menampilkan anggota aktif workspace & akses Invite.
+class SynchroTeamCard extends StatelessWidget {
+  const SynchroTeamCard({
+    super.key,
+    required this.members,
+    required this.canEdit,
+    required this.onInvite,
+  });
+
+  final List<({String name, String role})> members;
+  final bool canEdit;
+  final VoidCallback onInvite;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Team',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              const Spacer(),
+              if (canEdit)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: onInvite,
+                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 15),
+                  label: const Text('Invite', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < members.take(4).length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor:
+                        synchroAssigneeChipColors(members[i].name, isDark).bg,
+                    child: Text(
+                      members[i].name.isEmpty
+                          ? 'U'
+                          : members[i].name.substring(0, 1).toUpperCase(),
+                      style: TextStyle(
+                        color:
+                            synchroAssigneeChipColors(members[i].name, isDark)
+                                .fg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          members[i].name,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          members[i].role,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: mutedInk,
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
+                    color: mutedInk,
+                  ),
+                ],
+              ),
+            ),
+            if (i < members.take(4).length - 1)
+              Divider(height: 1, thickness: 1, color: borderColor),
+          ],
         ],
       ),
     );

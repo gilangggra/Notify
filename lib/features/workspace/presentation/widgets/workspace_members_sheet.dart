@@ -103,6 +103,7 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
                     Expanded(
                       child: DropdownButtonFormField<WorkspaceRole>(
                         initialValue: _selectedRole,
+                        dropdownColor: AppTheme.cardBackgroundOf(context),
                         decoration: const InputDecoration(labelText: 'Peran'),
                         items: const [
                           WorkspaceRole.admin,
