@@ -44,69 +44,60 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
   }
 
   void _showPresenceSheet() {
-    showModalBottomSheet<void>(
+    showSynchroPopupDialog<void>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: AppTheme.cardBackgroundOf(context),
-      builder: (context) => Consumer(
-        builder: (context, ref, _) {
+      barrierLabel: 'Anggota Online',
+      maxWidth: 440,
+      maxHeight: 460,
+      builder: (dialogContext) => Consumer(
+        builder: (dialogContext, ref, _) {
           final presence = ref.watch(realtimeSyncCoordinatorProvider);
           final members = presence.onlineMembers;
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 10,
-                        color:
-                            presence.isConnected ? Colors.green : Colors.amber,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        presence.isConnected
-                            ? 'Realtime Terhubung (${members.length} online)'
-                            : 'Realtime Offline / Lokal',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (members.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                      child: Text('Belum ada anggota lain yang aktif.'),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: members.length,
-                        itemBuilder: (context, index) {
-                          final member = members[index];
-                          return ListTile(
-                            leading: CircleAvatar(
-                              child: Text(member.initials),
-                            ),
-                            title: Text(member.email),
-                            subtitle: const Text('Aktif di workspace'),
-                            trailing: const Icon(
-                              Icons.circle,
-                              size: 10,
-                              color: Colors.green,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SynchroPopupHeader(
+                title: presence.isConnected
+                    ? 'Realtime Terhubung (${members.length} online)'
+                    : 'Realtime Offline / Lokal',
+                trailing: Icon(
+                  Icons.circle,
+                  size: 10,
+                  color: presence.isConnected ? Colors.green : Colors.amber,
+                ),
+                onClose: () => Navigator.of(dialogContext).pop(),
               ),
-            ),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: members.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                          child: Text('Belum ada anggota lain yang aktif.'),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: members.length,
+                          itemBuilder: (context, index) {
+                            final member = members[index];
+                            return ListTile(
+                              leading: CircleAvatar(
+                                child: Text(member.initials),
+                              ),
+                              title: Text(member.email),
+                              subtitle: const Text('Aktif di workspace'),
+                              trailing: const Icon(
+                                Icons.circle,
+                                size: 10,
+                                color: Colors.green,
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -115,79 +106,106 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
 
   void _showQuickCreateSheet() {
     final role = ref.read(activeWorkspaceRoleProvider);
-    showModalBottomSheet<void>(
+    showSynchroPopupDialog<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppTheme.cardBackgroundOf(context),
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Buat Baru',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              if (role.canEdit) ...[
-                ListTile(
-                  leading: const Icon(Icons.add_task_rounded),
-                  title: const Text('Create Task'),
-                  subtitle: const Text(
-                    'Buat tugas lengkap dengan status, prioritas & subtask',
-                  ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    showCreateSynchroTaskSheet(context: context, ref: ref);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.create_new_folder_outlined),
-                  title: const Text('New Project'),
-                  subtitle: const Text('Proyek baru pada dashboard Synchro'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    showCreateSynchroProjectSheet(context: context, ref: ref);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.event_available_outlined),
-                  title: const Text('Schedule Meeting'),
-                  subtitle: const Text('Tambahkan jadwal rapat ke kalender'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    showScheduleSynchroMeetingSheet(
-                      context: context,
-                      ref: ref,
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-              ],
-              ListTile(
-                leading: const Icon(Icons.auto_awesome),
-                title: const Text('AI Assistant (Gemini)'),
-                subtitle: const Text('Ringkas, perbaiki, atau buat task dari AI'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  showAiAssistantSheet(context: context, ref: ref);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.psychology_outlined),
-                title: const Text('Tanya Workspace (AI Q&A)'),
-                subtitle: const Text('Tanya jawab cerdas berbasis Gemini AI'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  showWorkspaceQaSheet(context: context, ref: ref);
-                },
-              ),
-            ],
+      barrierLabel: 'Buat Baru',
+      maxWidth: 440,
+      maxHeight: 480,
+      builder: (dialogContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SynchroPopupHeader(
+            title: 'Buat Baru',
+            onClose: () => Navigator.of(dialogContext).pop(),
           ),
-        ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (role.canEdit) ...[
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      leading: const Icon(Icons.add_task_rounded),
+                      title: const Text('Create Task'),
+                      subtitle: const Text(
+                        'Buat tugas lengkap dengan status, prioritas & subtask',
+                      ),
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        showCreateSynchroTaskSheet(context: context, ref: ref);
+                      },
+                    ),
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      leading: const Icon(Icons.create_new_folder_outlined),
+                      title: const Text('New Project'),
+                      subtitle: const Text('Proyek baru pada dashboard Synchro'),
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        showCreateSynchroProjectSheet(
+                          context: context,
+                          ref: ref,
+                        );
+                      },
+                    ),
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      leading: const Icon(Icons.event_available_outlined),
+                      title: const Text('Schedule Meeting'),
+                      subtitle: const Text('Tambahkan jadwal rapat ke kalender'),
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        showScheduleSynchroMeetingSheet(
+                          context: context,
+                          ref: ref,
+                        );
+                      },
+                    ),
+                    const Divider(height: 12),
+                  ],
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    leading: const Icon(Icons.auto_awesome),
+                    title: const Text('AI Assistant (Gemini)'),
+                    subtitle: const Text(
+                      'Ringkas, perbaiki, atau buat task dari AI',
+                    ),
+                    onTap: () {
+                      Navigator.of(dialogContext).pop();
+                      showAiAssistantSheet(context: context, ref: ref);
+                    },
+                  ),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    leading: const Icon(Icons.psychology_outlined),
+                    title: const Text('Tanya Workspace (AI Q&A)'),
+                    subtitle: const Text(
+                      'Tanya jawab cerdas berbasis Gemini AI',
+                    ),
+                    onTap: () {
+                      Navigator.of(dialogContext).pop();
+                      showWorkspaceQaSheet(context: context, ref: ref);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -655,12 +673,9 @@ class _SettingsTabBody extends ConsumerWidget {
                     Icons.chevron_right_rounded,
                     color: secondaryLabel.withValues(alpha: 0.7),
                   ),
-                  onTap: () => showModalBottomSheet<void>(
+                  onTap: () => showWorkspaceMembersPopup(
                     context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    backgroundColor: cardBg,
-                    builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+                    workspace: workspace,
                   ),
                 ),
               ],

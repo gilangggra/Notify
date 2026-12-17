@@ -181,15 +181,37 @@ class _SynchroTaskDetailScreenState
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          task.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: primaryInk,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+        title: Row(
+          children: [
+            Text(
+              'All Task',
+              style: TextStyle(
+                color: mutedInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: mutedInk,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                task.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primaryInk,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
           PopupMenuButton<String>(
@@ -1295,9 +1317,22 @@ class _AttachmentFileCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  fileSize,
-                  style: TextStyle(color: mutedInk, fontSize: 11),
+                Row(
+                  children: [
+                    Text(
+                      fileSize,
+                      style: TextStyle(color: mutedInk, fontSize: 11),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Download file',
+                      style: TextStyle(
+                        color: AppPalette.synchroBlueFg,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

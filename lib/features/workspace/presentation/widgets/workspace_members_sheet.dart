@@ -2,19 +2,42 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
-/// Bottom sheet untuk melihat anggota workspace, mengundang via email, dan
+/// Menampilkan popup anggota workspace & undangan kolaborator (bukan bottom sheet).
+Future<void> showWorkspaceMembersPopup({
+  required BuildContext context,
+  required WorkspaceModel workspace,
+}) {
+  return showSynchroPopupDialog<void>(
+    context: context,
+    barrierLabel: 'Anggota ${workspace.name}',
+    maxWidth: 480,
+    maxHeight: 620,
+    builder: (dialogContext) => WorkspaceMembersSheet(
+      workspace: workspace,
+      isPopup: true,
+      onClose: () => Navigator.of(dialogContext).pop(),
+    ),
+  );
+}
+
+/// Konten popup/panel untuk melihat anggota workspace, mengundang via email, dan
 /// mengubah peran (Owner / Admin / Editor / Viewer).
 class WorkspaceMembersSheet extends ConsumerStatefulWidget {
   const WorkspaceMembersSheet({
     super.key,
     required this.workspace,
+    this.isPopup = false,
+    this.onClose,
   });
 
   final WorkspaceModel workspace;
+  final bool isPopup;
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<WorkspaceMembersSheet> createState() =>
@@ -57,36 +80,50 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
     final membersAsync = ref.watch(activeWorkspaceMembersProvider);
     final myRole = ref.watch(activeWorkspaceRoleProvider);
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Anggota ${widget.workspace.name}',
-                      style: theme.textTheme.titleLarge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.isPopup)
+          SynchroPopupHeader(
+            title: 'Anggota ${widget.workspace.name}',
+            trailing: Chip(
+              label: Text(myRole.label),
+              visualDensity: VisualDensity.compact,
+            ),
+            onClose: widget.onClose ?? () => Navigator.of(context).pop(),
+          ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              widget.isPopup ? AppSpacing.sm : AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!widget.isPopup) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Anggota ${widget.workspace.name}',
+                          style: theme.textTheme.titleLarge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Chip(
+                        label: Text(myRole.label),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
                   ),
-                  Chip(
-                    label: Text(myRole.label),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-              ),
-              const SizedBox(height: AppSpacing.md),
               if (myRole.canManageMembers) ...[
                 TextField(
                   controller: _emailController,
@@ -211,10 +248,11 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => Text('Gagal memuat anggota: $error'),
               ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

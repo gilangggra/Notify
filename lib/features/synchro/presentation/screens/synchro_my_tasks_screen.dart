@@ -56,6 +56,9 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
     final meetings =
         ref.watch(synchroMeetingsProvider).value ??
             const <SynchroMeetingModel>[];
+    final activities =
+        ref.watch(synchroActivitiesProvider).value ??
+            const <SynchroActivityModel>[];
     final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
     final actorName = ref.watch(synchroActorNameProvider);
     final statusFilter = ref.watch(myTaskStatusFilterProvider);
@@ -106,7 +109,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
           ),
           children: [
             if (widget.showCustomHeader) ...[
-              // Top Bar: Avatar + Breadcrumb (Workspace > My Task) + Search/Inbox/Invite/Drawer
+              // Top Bar: Avatar + Breadcrumb (Synchro > My Task) + Search/Inbox/Invite/Drawer
               Row(
                 children: [
                   SynchroHeaderAvatar(
@@ -118,31 +121,34 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     child: InkWell(
                       onTap: widget.onOpenWorkspaceSwitcher,
                       borderRadius: BorderRadius.circular(6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              workspace?.name ?? 'Synchro',
-                              style: TextStyle(
-                                color: primaryInk,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                workspace?.name ?? 'Synchro',
+                                style: TextStyle(
+                                  color: primaryInk,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: mutedInk,
-                          ),
-                        ],
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 15,
+                              color: mutedInk,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   SynchroHeaderIconButton(
                     tooltip: 'Cari global',
                     onPressed: () =>
@@ -155,17 +161,16 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     onPressed: () =>
                         showSynchroInboxSheet(context: context, ref: ref),
                     icon: Icons.notifications_none_rounded,
+                    badgeColor: activities.any((a) => a.isMention)
+                        ? AppPalette.synchroOrange
+                        : null,
                   ),
                   if (workspace != null && canEdit) ...[
                     const SizedBox(width: 6),
                     SynchroInviteButton(
-                      onPressed: () => showModalBottomSheet<void>(
+                      onPressed: () => showWorkspaceMembersPopup(
                         context: context,
-                        isScrollControlled: true,
-                        showDragHandle: true,
-                        backgroundColor: cardBg,
-                        builder: (_) =>
-                            WorkspaceMembersSheet(workspace: workspace),
+                        workspace: workspace,
                       ),
                     ),
                   ],
@@ -234,7 +239,8 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                           foregroundColor:
                               isDark ? AppPalette.synchroBlack : Colors.white,
                           minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -243,7 +249,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                           context: context,
                           ref: ref,
                         ),
-                        icon: const Icon(Icons.add_rounded, size: 16),
+                        icon: const Icon(Icons.add_rounded, size: 15),
                         label: const Text(
                           'Create Task',
                           style: TextStyle(
@@ -257,60 +263,192 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
-            // Search task... + Filter Status Chips
-            TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Search task...',
-                prefixIcon: Icon(Icons.search_rounded, size: 18, color: mutedInk),
-                filled: true,
-                fillColor: cardBg,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  borderSide: BorderSide(color: borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  borderSide: BorderSide(color: primaryInk),
-                ),
-              ),
-            ),
             const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _StatusFilterChip(
-                    label: 'All',
-                    selected: statusFilter == null,
-                    onTap: () => ref
-                        .read(myTaskStatusFilterProvider.notifier)
-                        .select(null),
-                  ),
-                  const SizedBox(width: 6),
-                  for (final st in SynchroTaskStatus.values) ...[
-                    _StatusFilterChip(
-                      label: st.label,
-                      selected: statusFilter == st,
-                      onTap: () => ref
-                          .read(myTaskStatusFilterProvider.notifier)
-                          .select(st),
+
+            // Search bar ramping + Filter Status Popup (mengikuti desain bersih video)
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 38,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      style: const TextStyle(fontSize: 12.5),
+                      decoration: InputDecoration(
+                        hintText: 'Search task...',
+                        hintStyle: TextStyle(color: mutedInk, fontSize: 12.5),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 17,
+                          color: mutedInk,
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Bersihkan pencarian',
+                                padding: EdgeInsets.zero,
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: mutedInk,
+                                ),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: cardBg,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          borderSide: BorderSide(color: primaryInk),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PopupMenuButton<String>(
+                  tooltip: 'Filter status',
+                  onSelected: (value) {
+                    if (value == 'all') {
+                      ref
+                          .read(myTaskStatusFilterProvider.notifier)
+                          .select(null);
+                      return;
+                    }
+                    final st = SynchroTaskStatus.fromValue(value);
+                    ref.read(myTaskStatusFilterProvider.notifier).select(st);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'all',
+                      child: Row(
+                        children: [
+                          Icon(
+                            statusFilter == null
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('Semua Status'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    for (final st in SynchroTaskStatus.values)
+                      PopupMenuItem(
+                        value: st.value,
+                        child: Row(
+                          children: [
+                            Icon(
+                              statusFilter == st
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            SynchroStatusPill(status: st, compact: true),
+                          ],
+                        ),
+                      ),
                   ],
-                ],
-              ),
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: statusFilter != null ? primaryInk : cardBg,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(
+                        color: statusFilter != null ? primaryInk : borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 16,
+                          color: statusFilter != null
+                              ? (isDark ? AppPalette.synchroBlack : Colors.white)
+                              : primaryInk,
+                        ),
+                        if (statusFilter != null) ...[
+                          const SizedBox(width: 5),
+                          Text(
+                            statusFilter.label,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppPalette.synchroBlack
+                                  : Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
+            if (statusFilter != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  onTap: () => ref
+                      .read(myTaskStatusFilterProvider.notifier)
+                      .select(null),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: synchroStatusStyle(statusFilter, isDark).bg,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Filter: ${statusFilter.label}',
+                          style: TextStyle(
+                            color: synchroStatusStyle(statusFilter, isDark).fg,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: synchroStatusStyle(statusFilter, isDark).fg,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
 
             // 1. Task Calendar Card
             SynchroTaskCalendarCard(
@@ -423,69 +561,20 @@ class SynchroMyTasksScreen extends ConsumerWidget {
   }
 }
 
-class _StatusFilterChip extends StatelessWidget {
-  const _StatusFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryInk =
-        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
-    final cardBg =
-        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
-    final borderColor =
-        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
-    final mutedInk =
-        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
-
-    return Material(
-      color: selected ? primaryInk : cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        side: BorderSide(color: selected ? primaryInk : borderColor),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected
-                      ? (isDark ? AppPalette.synchroBlack : Colors.white)
-                      : mutedInk,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Bottom sheet Inbox Synchro yang menampilkan log aktivitas dan filter notifikasi `@mention`.
+/// Popup Inbox Synchro yang menampilkan log aktivitas dan filter notifikasi `@mention`.
 Future<void> showSynchroInboxSheet({
   required BuildContext context,
   required WidgetRef ref,
 }) async {
   var onlyMentions = false;
-  await showModalBottomSheet<void>(
+  await showSynchroPopupDialog<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setState) {
-        final theme = Theme.of(sheetContext);
+    barrierLabel: 'Inbox',
+    maxWidth: 480,
+    maxHeight: 540,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final theme = Theme.of(dialogContext);
         final isDark = theme.brightness == Brightness.dark;
         final activities =
             ref.watch(synchroActivitiesProvider).value ?? const [];
@@ -498,105 +587,121 @@ Future<void> showSynchroInboxSheet({
             ? AppPalette.synchroBorderDark
             : AppPalette.synchroBorderLight;
 
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.md,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'Inbox',
+              onClose: () => Navigator.of(dialogContext).pop(),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Text('Inbox', style: theme.textTheme.titleLarge),
-                    const Spacer(),
-                    ChoiceChip(
-                      label: const Text('Semua'),
-                      selected: !onlyMentions,
-                      onSelected: (_) => setState(() => onlyMentions = false),
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: const Text('@Mentions'),
-                      selected: onlyMentions,
-                      onSelected: (_) => setState(() => onlyMentions = true),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                if (filtered.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                    child: Text(
-                      onlyMentions
-                          ? 'Belum ada mention.'
-                          : 'Belum ada aktivitas masuk di workspace ini.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: mutedInk),
-                    ),
-                  )
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 360),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: borderColor),
-                      itemBuilder: (_, idx) {
-                        final act = filtered[idx];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            radius: 16,
-                            backgroundColor: act.isMention
-                                ? AppPalette.synchroBlueBg
-                                : AppPalette.synchroPeachBg,
-                            child: Icon(
-                              act.isMention
-                                  ? Icons.alternate_email_rounded
-                                  : Icons.bolt_rounded,
-                              size: 16,
-                              color: act.isMention
-                                  ? AppPalette.synchroBlueFg
-                                  : AppPalette.synchroPeachFg,
-                            ),
-                          ),
-                          title: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '${act.actorName} ',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
-                                ),
-                                TextSpan(text: '${act.actionText} '),
-                                TextSpan(
-                                  text: act.targetTitle,
-                                  style: const TextStyle(
-                                    color: AppPalette.synchroBlueFg,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          subtitle: Text(
-                            formatShortIndonesianDate(act.createdAt),
-                            style: theme.textTheme.labelSmall
-                                ?.copyWith(color: mutedInk),
-                          ),
-                        );
-                      },
-                    ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                0,
+              ),
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Semua'),
+                    selected: !onlyMentions,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => onlyMentions = false),
                   ),
-              ],
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('@Mentions'),
+                    selected: onlyMentions,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => onlyMentions = true),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: filtered.isEmpty
+                    ? Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                        child: Text(
+                          onlyMentions
+                              ? 'Belum ada mention.'
+                              : 'Belum ada aktivitas masuk di workspace ini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: mutedInk),
+                        ),
+                      )
+                    : ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 380),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) =>
+                              Divider(height: 1, color: borderColor),
+                          itemBuilder: (_, idx) {
+                            final act = filtered[idx];
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              leading: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: act.isMention
+                                    ? AppPalette.synchroBlueBg
+                                    : AppPalette.synchroPeachBg,
+                                child: Icon(
+                                  act.isMention
+                                      ? Icons.alternate_email_rounded
+                                      : Icons.bolt_rounded,
+                                  size: 16,
+                                  color: act.isMention
+                                      ? AppPalette.synchroBlueFg
+                                      : AppPalette.synchroPeachFg,
+                                ),
+                              ),
+                              title: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${act.actorName} ',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    TextSpan(text: '${act.actionText} '),
+                                    TextSpan(
+                                      text: act.targetTitle,
+                                      style: const TextStyle(
+                                        color: AppPalette.synchroBlueFg,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              subtitle: Text(
+                                formatShortIndonesianDate(act.createdAt),
+                                style: theme.textTheme.labelSmall
+                                    ?.copyWith(color: mutedInk),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ),
+          ],
         );
       },
     ),

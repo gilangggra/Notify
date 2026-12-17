@@ -62,108 +62,100 @@ class HomeDashboardView extends ConsumerWidget {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
-    showModalBottomSheet<void>(
+    showSynchroPopupDialog<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor:
-          isDark ? AppPalette.synchroBgDark : AppPalette.synchroBgLight,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-            AppSpacing.md,
+      barrierLabel: 'Kegiatan Hari Ini',
+      maxWidth: 480,
+      maxHeight: 520,
+      builder: (dialogContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SynchroPopupHeader(
+            title: 'Kegiatan Hari Ini (${summary.dateLabel})',
+            onClose: () => Navigator.of(dialogContext).pop(),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Kegiatan Hari Ini (${summary.dateLabel})',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              if (summary.items.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: const Text(
-                    'Belum ada tugas, meeting, checklist, atau jadwal database untuk hari ini.',
-                  ),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  child: Material(
-                    color: cardBg,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      side: BorderSide(color: borderColor),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: summary.items.length,
-                      separatorBuilder: (_, _) => Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: borderColor,
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: summary.items.isEmpty
+                  ? Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: borderColor),
                       ),
-                      itemBuilder: (_, index) {
-                        final item = summary.items[index];
-                        return ListTile(
-                          leading: Icon(
-                            item.isDone
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            color: item.isDone
-                                ? AppPalette.synchroGreenFg
-                                : primaryInk,
+                      child: const Text(
+                        'Belum ada tugas, meeting, checklist, atau jadwal database untuk hari ini.',
+                      ),
+                    )
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 360),
+                      child: Material(
+                        color: cardBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          side: BorderSide(color: borderColor),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: summary.items.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: borderColor,
                           ),
-                          title: Text(
-                            item.title,
-                            style: item.isDone
-                                ? const TextStyle(
-                                    decoration: TextDecoration.lineThrough,
-                                  )
-                                : null,
-                          ),
-                          subtitle: Text(
-                            item.sourceLabel,
-                            style: TextStyle(color: mutedInk),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: mutedInk,
-                          ),
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            if (item.synchroTaskId != null) {
-                              final matched = tasks
-                                  .where((t) => t.id == item.synchroTaskId)
-                                  .firstOrNull;
-                              if (matched != null) {
-                                showSynchroTaskDetailModal(
-                                  context: context,
-                                  task: matched,
-                                );
-                              }
-                            }
+                          itemBuilder: (_, index) {
+                            final item = summary.items[index];
+                            return ListTile(
+                              leading: Icon(
+                                item.isDone
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                color: item.isDone
+                                    ? AppPalette.synchroGreenFg
+                                    : primaryInk,
+                              ),
+                              title: Text(
+                                item.title,
+                                style: item.isDone
+                                    ? const TextStyle(
+                                        decoration: TextDecoration.lineThrough,
+                                      )
+                                    : null,
+                              ),
+                              subtitle: Text(
+                                item.sourceLabel,
+                                style: TextStyle(color: mutedInk),
+                              ),
+                              trailing: Icon(
+                                Icons.chevron_right_rounded,
+                                color: mutedInk,
+                              ),
+                              onTap: () {
+                                Navigator.of(dialogContext).pop();
+                                if (item.synchroTaskId != null) {
+                                  final matched = tasks
+                                      .where((t) => t.id == item.synchroTaskId)
+                                      .firstOrNull;
+                                  if (matched != null) {
+                                    showSynchroTaskDetailModal(
+                                      context: context,
+                                      task: matched,
+                                    );
+                                  }
+                                }
+                              },
+                            );
                           },
-                        );
-                      },
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -317,13 +309,9 @@ class HomeDashboardView extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: SynchroInviteButton(
-                  onPressed: () => showModalBottomSheet<void>(
+                  onPressed: () => showWorkspaceMembersPopup(
                     context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    backgroundColor: cardBg,
-                    builder: (_) =>
-                        WorkspaceMembersSheet(workspace: workspace),
+                    workspace: workspace,
                   ),
                 ),
               ),
@@ -488,20 +476,20 @@ class HomeDashboardView extends ConsumerWidget {
               role: role.label,
             ),
             for (final m in members)
-              (
-                name: m.email.split('@').first,
-                role: m.role.label,
-              ),
+              if (!((user != null && m.userId == user.id) ||
+                  m.email.toLowerCase() ==
+                      (user?.email.toLowerCase() ?? 'local@notify')))
+                (
+                  name: m.email.split('@').first,
+                  role: m.role.label,
+                ),
           ],
           canEdit: workspace != null && role.canEdit,
           onInvite: () {
             if (workspace == null) return;
-            showModalBottomSheet<void>(
+            showWorkspaceMembersPopup(
               context: context,
-              isScrollControlled: true,
-              showDragHandle: true,
-              backgroundColor: cardBg,
-              builder: (_) => WorkspaceMembersSheet(workspace: workspace),
+              workspace: workspace,
             );
           },
         ),
