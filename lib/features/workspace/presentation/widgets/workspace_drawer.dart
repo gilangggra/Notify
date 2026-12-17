@@ -10,6 +10,7 @@ import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
@@ -382,13 +383,7 @@ class WorkspaceDrawer extends ConsumerWidget {
   }
 
   void _showMembersSheet(BuildContext context, WorkspaceModel workspace) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppTheme.cardBackgroundOf(context),
-      builder: (_) => WorkspaceMembersSheet(workspace: workspace),
-    );
+    showWorkspaceMembersPopup(context: context, workspace: workspace);
   }
 }
 
@@ -432,83 +427,113 @@ Future<void> showThemePickerDialog(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Bottom sheet pemilih dan pembuat workspace.
+/// Popup pemilih dan pembuat workspace.
 void showWorkspaceSwitcherSheet(
   BuildContext context,
   WidgetRef ref,
   WorkspaceModel? active,
 ) {
-  showModalBottomSheet<void>(
+  showSynchroPopupDialog<void>(
     context: context,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
-    builder: (sheetContext) => Consumer(
-      builder: (sheetContext, ref, _) {
+    barrierLabel: 'Pilih Workspace',
+    maxWidth: 440,
+    maxHeight: 520,
+    builder: (dialogContext) => Consumer(
+      builder: (dialogContext, ref, _) {
         final workspacesAsync = ref.watch(userWorkspacesProvider);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Pilih Workspace',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                workspacesAsync.when(
-                  data: (items) => Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: items.length,
-                      itemBuilder: (_, index) {
-                        final ws = items[index];
-                        final selected = ws.id == active?.id;
-                        return ListTile(
-                          leading: Icon(
-                            selected
-                                ? Icons.check_circle
-                                : Icons.workspaces_outline,
-                          ),
-                          title: Text(ws.name),
-                          onTap: () {
-                            ref
-                                .read(workspaceControllerProvider.notifier)
-                                .switchWorkspace(ws.id);
-                            Navigator.of(sheetContext).pop();
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (err, _) => Text('Gagal memuat: $err'),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final name = await showTextPromptDialog(
-                      context: sheetContext,
-                      title: 'Workspace Baru',
-                      labelText: 'Nama workspace',
-                      confirmLabel: 'Buat',
-                    );
-                    if (name == null || name.trim().isEmpty) return;
-                    await ref
-                        .read(workspaceControllerProvider.notifier)
-                        .createWorkspace(name.trim());
-                    if (sheetContext.mounted) {
-                      Navigator.of(sheetContext).pop();
-                    }
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('Buat Workspace Baru'),
-                ),
-              ],
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final primaryInk =
+            isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'Pilih Workspace',
+              onClose: () => Navigator.of(dialogContext).pop(),
             ),
-          ),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    workspacesAsync.when(
+                      data: (items) => Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: items.length,
+                          itemBuilder: (_, index) {
+                            final ws = items[index];
+                            final selected = ws.id == active?.id;
+                            return ListTile(
+                              dense: true,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              leading: Icon(
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.workspaces_outline,
+                                color: selected ? primaryInk : null,
+                              ),
+                              title: Text(
+                                ws.name,
+                                style: TextStyle(
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                              onTap: () {
+                                ref
+                                    .read(workspaceControllerProvider.notifier)
+                                    .switchWorkspace(ws.id);
+                                Navigator.of(dialogContext).pop();
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (err, _) => Text('Gagal memuat: $err'),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primaryInk,
+                        foregroundColor:
+                            isDark ? AppPalette.synchroBlack : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final name = await showTextPromptDialog(
+                          context: dialogContext,
+                          title: 'Workspace Baru',
+                          labelText: 'Nama workspace',
+                          confirmLabel: 'Buat',
+                        );
+                        if (name == null || name.trim().isEmpty) return;
+                        await ref
+                            .read(workspaceControllerProvider.notifier)
+                            .createWorkspace(name.trim());
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop();
+                        }
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Buat Workspace Baru'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     ),

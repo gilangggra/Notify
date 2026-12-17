@@ -43,6 +43,7 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
   static const double _dayColWidth = 104.0;
   static const int _totalDays = 9;
   String? _selectedEventId;
+  int _dayOffset = 0;
 
   DateTime _normalizeDay(DateTime dt) {
     final l = dt.toLocal();
@@ -51,11 +52,17 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
 
   List<DateTime> _buildWindowDays() {
     final today = _normalizeDay(DateTime.now());
-    final anchor = today.subtract(const Duration(days: 2));
+    final anchor = today.subtract(const Duration(days: 2)).add(
+          Duration(days: _dayOffset),
+        );
     return List.generate(
       _totalDays,
       (i) => anchor.add(Duration(days: i)),
     );
+  }
+
+  double _estimatePillWidth(String label) {
+    return (72.0 + label.length * 6.6).clamp(124.0, 206.0);
   }
 
   @override
@@ -64,6 +71,8 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final primaryInk =
@@ -78,12 +87,16 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
 
     // Kumpulkan event task & meeting yang masuk/terdekat di jendela tanggal
     final calendarEntries = <_CalendarPillEntry>[];
-    for (var i = 0; i < widget.tasks.length && calendarEntries.length < 8; i++) {
+    for (var i = 0; i < widget.tasks.length && calendarEntries.length < 10; i++) {
       final task = widget.tasks[i];
       var day = _normalizeDay(task.dueDate);
       if (day.isBefore(firstDay) || day.isAfter(lastDay)) {
-        // Tempatkan secara adaptif jika jatuh di luar window agar tetap terlihat di strip
-        day = days[(i + 1) % days.length];
+        if (_dayOffset == 0) {
+          // Tempatkan secara adaptif jika jatuh di luar window default agar tetap terlihat
+          day = days[(i + 1) % days.length];
+        } else {
+          continue;
+        }
       }
       calendarEntries.add(
         _CalendarPillEntry(
@@ -99,12 +112,16 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
       );
     }
     for (var i = 0;
-        i < widget.meetings.length && calendarEntries.length < 10;
+        i < widget.meetings.length && calendarEntries.length < 12;
         i++) {
       final m = widget.meetings[i];
       var day = _normalizeDay(m.meetingDate);
       if (day.isBefore(firstDay) || day.isAfter(lastDay)) {
-        day = today;
+        if (_dayOffset == 0) {
+          day = today;
+        } else {
+          continue;
+        }
       }
       calendarEntries.add(
         _CalendarPillEntry(
@@ -117,14 +134,49 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
       );
     }
 
-    final laneCount = calendarEntries.isEmpty
-        ? 3
-        : (calendarEntries.length.clamp(3, 5));
+    // Packing lane anti-tumpuk: pastikan pill di baris yang sama tidak saling menabrak horizontal
+    final laneRightEdges = <double>[];
+    final positionedEntries =
+        <({ _CalendarPillEntry entry, int lane, double left, double width })>[];
+    for (final entry in calendarEntries) {
+      final dayIdx = days.indexWhere((d) => d == entry.day);
+      final effectiveIdx = dayIdx >= 0 ? dayIdx : 1;
+      final left = effectiveIdx * _dayColWidth + 8;
+      final width = _estimatePillWidth(entry.label);
+
+      var assignedLane = -1;
+      for (var lane = 0; lane < laneRightEdges.length; lane++) {
+        if (left >= laneRightEdges[lane] + 10) {
+          assignedLane = lane;
+          laneRightEdges[lane] = left + width;
+          break;
+        }
+      }
+      if (assignedLane == -1) {
+        assignedLane = laneRightEdges.length;
+        laneRightEdges.add(left + width);
+      }
+      positionedEntries.add((
+        entry: entry,
+        lane: assignedLane,
+        left: left,
+        width: width,
+      ));
+    }
+
+    final laneCount = laneRightEdges.length.clamp(3, 6);
     const headerHeight = 32.0;
     const laneHeight = 42.0;
-    final bodyHeight = laneCount * laneHeight + 16;
+    final bodyHeight = laneCount * laneHeight + 14;
     final totalCanvasWidth = _dayColWidth * days.length;
     final todayIndex = days.indexWhere((d) => d == today);
+    final selectedEntry = positionedEntries
+        .where((p) => p.entry.id == _selectedEventId)
+        .firstOrNull;
+    final pinDayIndex = selectedEntry != null
+        ? days.indexWhere((d) => d == selectedEntry.entry.day)
+        : todayIndex;
+    final hatchIndex = todayIndex >= 0 ? (todayIndex + 2).clamp(0, days.length - 1) : 4;
 
     return Container(
       decoration: BoxDecoration(
@@ -137,7 +189,7 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 4),
             child: Row(
               children: [
                 Text(
@@ -149,12 +201,47 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
                   ),
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: 'Minggu sebelumnya',
+                  onPressed: () => setState(() => _dayOffset -= 5),
+                  icon: Icon(Icons.chevron_left_rounded, size: 18, color: mutedInk),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(28, 28),
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+                if (_dayOffset != 0)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: primaryInk,
+                      backgroundColor: softFill,
+                      minimumSize: const Size(0, 26),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onPressed: () => setState(() => _dayOffset = 0),
+                    child: const Text(
+                      'Today',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Minggu berikutnya',
+                  onPressed: () => setState(() => _dayOffset += 5),
+                  icon: Icon(Icons.chevron_right_rounded, size: 18, color: mutedInk),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(28, 28),
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
                 PopupMenuButton<String>(
                   tooltip: 'Opsi Task Calendar',
-                  icon: Icon(Icons.more_horiz, size: 20, color: mutedInk),
                   padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 36, minHeight: 36),
                   onSelected: (value) {
                     if (value == 'task') {
                       widget.onCreateTaskOnDate(today);
@@ -184,11 +271,15 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
                       ),
                     ),
                   ],
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: Icon(Icons.more_horiz, size: 20, color: mutedInk),
+                  ),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, thickness: 1, color: borderColor),
           ClipRRect(
             borderRadius: const BorderRadius.vertical(
               bottom: Radius.circular(AppRadius.md),
@@ -208,7 +299,7 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
                           columnCount: days.length,
                           columnWidth: _dayColWidth,
                           headerHeight: headerHeight,
-                          hatchedColumnIndex: todayIndex >= 0 ? todayIndex : 3,
+                          hatchedColumnIndex: hatchIndex,
                           lineColor: borderColor,
                           hatchColor: isDark
                               ? Colors.white.withValues(alpha: 0.05)
@@ -246,33 +337,37 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
                         ],
                       ),
                     ),
-                    // Pin indikator vertikal pada kolom hari ini (gaya referensi 00:01)
-                    if (todayIndex >= 0)
+                    // Pin indikator vertikal pada kolom hari fokus (gaya referensi 00:01–00:02)
+                    if (pinDayIndex >= 0)
                       Positioned(
-                        left: todayIndex * _dayColWidth + (_dayColWidth * 0.45),
-                        top: headerHeight + 4,
-                        bottom: 4,
+                        left: pinDayIndex * _dayColWidth + (_dayColWidth * 0.46),
+                        top: headerHeight + 2,
+                        bottom: 6,
                         child: Column(
                           children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: primaryInk,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
                             Expanded(
                               child: Container(
                                 width: 1.5,
-                                color: primaryInk.withValues(alpha: 0.7),
+                                color: primaryInk.withValues(alpha: 0.75),
+                              ),
+                            ),
+                            Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: primaryInk,
+                                  width: 2,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     // Empty CTA jika belum ada task atau meeting
-                    if (calendarEntries.isEmpty)
+                    if (positionedEntries.isEmpty)
                       Positioned(
                         left: 24,
                         top: headerHeight + 36,
@@ -295,13 +390,14 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
                           ),
                         ),
                       ),
-                    // Pill event Task & Meeting sepanjang timeline
-                    for (var i = 0; i < calendarEntries.length; i++)
+                    // Pill event Task & Meeting sepanjang timeline tanpa tumpang tindih
+                    for (final item in positionedEntries)
                       _buildCalendarPill(
                         context: context,
-                        entry: calendarEntries[i],
-                        days: days,
-                        laneIndex: i % laneCount,
+                        entry: item.entry,
+                        left: item.left,
+                        maxWidth: item.width,
+                        laneIndex: item.lane,
                         headerHeight: headerHeight,
                         laneHeight: laneHeight,
                         cardBg: cardBg,
@@ -322,7 +418,8 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
   Widget _buildCalendarPill({
     required BuildContext context,
     required _CalendarPillEntry entry,
-    required List<DateTime> days,
+    required double left,
+    required double maxWidth,
     required int laneIndex,
     required double headerHeight,
     required double laneHeight,
@@ -331,12 +428,9 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
     required Color primaryInk,
     required bool isDark,
   }) {
-    final dayIdx = days.indexWhere((d) => d == entry.day);
-    final effectiveIdx = dayIdx >= 0 ? dayIdx : 1;
-    final left = effectiveIdx * _dayColWidth + 8;
     final top = headerHeight + 10 + (laneIndex * laneHeight);
     final isSelected = _selectedEventId == entry.id;
-    final useDarkFill = entry.isHighlightedDark;
+    final useDarkFill = entry.isHighlightedDark || isSelected;
 
     final pillBg = useDarkFill
         ? AppPalette.synchroBlack
@@ -344,8 +438,8 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
     final pillFg = useDarkFill
         ? Colors.white
         : primaryInk;
-    final pillBorder = isSelected || (entry.isMeeting && !isDark)
-        ? Border.all(color: primaryInk, width: 1.5)
+    final pillBorder = entry.isMeeting && !useDarkFill
+        ? Border.all(color: primaryInk, width: 1.4)
         : Border.all(color: borderColor, width: 1);
 
     return Positioned(
@@ -365,7 +459,7 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            constraints: const BoxConstraints(maxWidth: 218),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: pillBg,
@@ -555,26 +649,29 @@ class _SynchroAllTasksSectionState
                 letterSpacing: -0.2,
               ),
             ),
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: softFill,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: borderColor, width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final mode in AllTaskViewMode.values)
-                    _ViewModeTabButton(
-                      mode: mode,
-                      isActive: _viewMode == mode,
-                      cardBg: cardBg,
-                      primaryInk: primaryInk,
-                      mutedInk: mutedInk,
-                      onTap: () => setState(() => _viewMode = mode),
-                    ),
-                ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderColor, width: 1),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final mode in AllTaskViewMode.values)
+                      _ViewModeTabButton(
+                        mode: mode,
+                        isActive: _viewMode == mode,
+                        cardBg: cardBg,
+                        primaryInk: primaryInk,
+                        mutedInk: mutedInk,
+                        onTap: () => setState(() => _viewMode = mode),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -633,7 +730,7 @@ class _ViewModeTabButton extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: isActive ? cardBg : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -652,7 +749,7 @@ class _ViewModeTabButton extends StatelessWidget {
           children: [
             Icon(
               mode.icon,
-              size: 14,
+              size: 13.5,
               color: isActive ? primaryInk : mutedInk,
             ),
             const SizedBox(width: 4),
@@ -660,7 +757,7 @@ class _ViewModeTabButton extends StatelessWidget {
               mode.label,
               style: TextStyle(
                 color: isActive ? primaryInk : mutedInk,
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -671,7 +768,7 @@ class _ViewModeTabButton extends StatelessWidget {
   }
 }
 
-class _SynchroKanbanBoard extends ConsumerWidget {
+class _SynchroKanbanBoard extends ConsumerStatefulWidget {
   const _SynchroKanbanBoard({
     super.key,
     required this.tasks,
@@ -688,7 +785,30 @@ class _SynchroKanbanBoard extends ConsumerWidget {
   final ValueChanged<SynchroTaskStatus> onCreateTaskWithStatus;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SynchroKanbanBoard> createState() => _SynchroKanbanBoardState();
+}
+
+enum _ColumnSortMode { newest, priority, dueDate }
+
+class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
+  final Map<SynchroTaskStatus, _ColumnSortMode> _columnSorts = {};
+
+  List<SynchroTaskModel> _sortedColumnTasks(SynchroTaskStatus status) {
+    final list = widget.tasks.where((t) => t.status == status).toList();
+    final sortMode = _columnSorts[status] ?? _ColumnSortMode.newest;
+    switch (sortMode) {
+      case _ColumnSortMode.newest:
+        break;
+      case _ColumnSortMode.priority:
+        list.sort((a, b) => b.priority.index.compareTo(a.priority.index));
+      case _ColumnSortMode.dueDate:
+        list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    }
+    return list;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg =
@@ -709,9 +829,8 @@ class _SynchroKanbanBoard extends ConsumerWidget {
           for (final status in SynchroTaskStatus.values)
             _buildColumn(
               context: context,
-              ref: ref,
               status: status,
-              colTasks: tasks.where((t) => t.status == status).toList(),
+              colTasks: _sortedColumnTasks(status),
               cardBg: cardBg,
               softFill: softFill,
               borderColor: borderColor,
@@ -725,7 +844,6 @@ class _SynchroKanbanBoard extends ConsumerWidget {
 
   Widget _buildColumn({
     required BuildContext context,
-    required WidgetRef ref,
     required SynchroTaskStatus status,
     required List<SynchroTaskModel> colTasks,
     required Color cardBg,
@@ -749,26 +867,78 @@ class _SynchroKanbanBoard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              SynchroStatusPill(
-                status: status,
-                count: colTasks.length,
-                compact: true,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SynchroStatusPill(
+                    status: status,
+                    count: colTasks.length,
+                    compact: true,
+                  ),
+                ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: 'Tambah ke ${status.label}',
-                onPressed: () => onCreateTaskWithStatus(status),
-                icon: Icon(Icons.add_rounded, size: 19, color: mutedInk),
+                onPressed: () => widget.onCreateTaskWithStatus(status),
+                icon: Icon(Icons.add_rounded, size: 18, color: mutedInk),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(28, 28),
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+              const SizedBox(width: 2),
+              PopupMenuButton<String>(
+                tooltip: 'Opsi kolom ${status.label}',
                 padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints(minWidth: 32, minHeight: 32),
+                onSelected: (value) {
+                  if (value == 'add') {
+                    widget.onCreateTaskWithStatus(status);
+                  } else if (value == 'priority') {
+                    setState(
+                      () => _columnSorts[status] = _ColumnSortMode.priority,
+                    );
+                  } else if (value == 'due') {
+                    setState(
+                      () => _columnSorts[status] = _ColumnSortMode.dueDate,
+                    );
+                  } else if (value == 'newest') {
+                    setState(
+                      () => _columnSorts[status] = _ColumnSortMode.newest,
+                    );
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'add',
+                    child: Text('Tambah ke ${status.label}'),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'newest',
+                    child: Text('Urutkan: Terbaru'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'priority',
+                    child: Text('Urutkan: Prioritas Tertinggi'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'due',
+                    child: Text('Urutkan: Deadline Terdekat'),
+                  ),
+                ],
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Icon(Icons.more_horiz, size: 18, color: mutedInk),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (colTasks.isEmpty)
             InkWell(
-              onTap: () => onCreateTaskWithStatus(status),
+              onTap: () => widget.onCreateTaskWithStatus(status),
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -801,10 +971,10 @@ class _SynchroKanbanBoard extends ConsumerWidget {
             for (final task in colTasks) ...[
               _SynchroKanbanTaskCard(
                 task: task,
-                commentCount: commentCounts[task.id] ?? 0,
-                attachmentCount: (attachmentCounts[task.id] ?? 0) +
+                commentCount: widget.commentCounts[task.id] ?? 0,
+                attachmentCount: (widget.attachmentCounts[task.id] ?? 0) +
                     (task.attachmentName != null ? 1 : 0),
-                onTap: () => onTapTask(task),
+                onTap: () => widget.onTapTask(task),
                 onChangeStatus: (nextStatus) {
                   ref.read(synchroRepositoryProvider).updateTask(
                         id: task.id,
@@ -980,10 +1150,9 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                   ),
                   const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Progress :',
+                        'Progress : ',
                         style: TextStyle(
                           color: mutedInk,
                           fontSize: 11,
@@ -998,40 +1167,39 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 4.5,
-                      width: double.infinity,
-                      color: trackColor,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween<double>(
-                            begin: 0,
-                            end: (task.progress.clamp(0, 100)) / 100.0,
-                          ),
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          builder: (_, factor, _) => FractionallySizedBox(
-                            widthFactor: factor,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: barColor,
-                                borderRadius: BorderRadius.circular(999),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            height: 5,
+                            color: trackColor,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  begin: 0,
+                                  end: (task.progress.clamp(0, 100)) / 100.0,
+                                ),
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, factor, _) => FractionallySizedBox(
+                                  widthFactor: factor,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: barColor,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  Divider(height: 1, thickness: 1, color: borderColor),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       SynchroAvatarStack(

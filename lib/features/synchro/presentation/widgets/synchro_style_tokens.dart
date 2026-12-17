@@ -474,3 +474,152 @@ class SynchroInviteButton extends StatelessWidget {
     );
   }
 }
+
+/// Helper seragam untuk menampilkan popup modal Synchro terpusat (bukan bottom sheet)
+/// dengan animasi scale + fade, sudut membulat 18px, dan batas dimensi responsif.
+Future<T?> showSynchroPopupDialog<T>({
+  required BuildContext context,
+  required String barrierLabel,
+  required WidgetBuilder builder,
+  double maxWidth = 480,
+  double maxHeight = 640,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: barrierLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    transitionDuration: const Duration(milliseconds: 220),
+    transitionBuilder: (dialogContext, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+    pageBuilder: (dialogContext, _, _) {
+      final theme = Theme.of(dialogContext);
+      final isDark = theme.brightness == Brightness.dark;
+      final cardBg =
+          isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+      final borderColor =
+          isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+
+      return SafeArea(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(dialogContext).viewInsets.bottom + 16,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                maxHeight: maxHeight,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor, width: 1),
+                  boxShadow: AppShadows.modal(isDark),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  color: cardBg,
+                  elevation: 0,
+                  surfaceTintColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: builder(dialogContext),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Header standar untuk popup modal Synchro: judul di kiri + tombol tutup `X` di kanan.
+class SynchroPopupHeader extends StatelessWidget {
+  const SynchroPopupHeader({
+    super.key,
+    required this.title,
+    required this.onClose,
+    this.trailing,
+  });
+
+  final String title;
+  final VoidCallback onClose;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 13, 12, 11),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (trailing != null) ...[
+                trailing!,
+                const SizedBox(width: 8),
+              ],
+              IconButton(
+                tooltip: 'Tutup',
+                onPressed: onClose,
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: mutedInk,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: softFill,
+                  minimumSize: const Size(30, 30),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(color: borderColor, width: 1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: borderColor),
+      ],
+    );
+  }
+}

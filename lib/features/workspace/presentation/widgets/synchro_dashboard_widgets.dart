@@ -924,58 +924,64 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  'Time-based Activity Map',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14.5,
-                  ),
+              Text(
+                'Time-based Activity Map',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(2.5),
-                decoration: BoxDecoration(
-                  color: softFill,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: borderColor, width: 0.8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < _ranges.length; i++)
-                      GestureDetector(
-                        onTap: () => setState(() => _selectedRange = i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _selectedRange == i
-                                ? cardBg
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                            border: _selectedRange == i
-                                ? Border.all(color: borderColor, width: 0.8)
-                                : null,
-                          ),
-                          child: Text(
-                            _ranges[i],
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10.5,
-                              color: _selectedRange == i ? primaryInk : mutedInk,
-                              fontWeight: _selectedRange == i
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    color: softFill,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderColor, width: 0.8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _ranges.length; i++)
+                        GestureDetector(
+                          onTap: () => setState(() => _selectedRange = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _selectedRange == i
+                                  ? cardBg
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(6),
+                              border: _selectedRange == i
+                                  ? Border.all(color: borderColor, width: 0.8)
+                                  : null,
+                            ),
+                            child: Text(
+                              _ranges[i],
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10.5,
+                                color:
+                                    _selectedRange == i ? primaryInk : mutedInk,
+                                fontWeight: _selectedRange == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

@@ -127,38 +127,10 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Modal Header: Create Task + X
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Create Task',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: 'Tutup',
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              icon: Icon(
-                                Icons.close_rounded,
-                                size: 20,
-                                color: mutedInk,
-                              ),
-                              style: IconButton.styleFrom(
-                                backgroundColor: softFill,
-                                minimumSize: const Size(32, 32),
-                                padding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ],
-                        ),
+                      SynchroPopupHeader(
+                        title: 'Create Task',
+                        onClose: () => Navigator.of(dialogContext).pop(),
                       ),
-                      Divider(height: 1, thickness: 1, color: borderColor),
                       Flexible(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
@@ -182,9 +154,13 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                     horizontal: 12,
                                     vertical: 10,
                                   ),
-                                  border: OutlineInputBorder(
+                                  enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide.none,
+                                    borderSide: BorderSide(color: borderColor),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: BorderSide(color: primaryInk),
                                   ),
                                 ),
                               ),
@@ -591,119 +567,169 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                       Divider(height: 1, thickness: 1, color: borderColor),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                        child: Row(
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          runSpacing: 8,
                           children: [
-                            Text(
-                              'Collaborators',
-                              style: TextStyle(
-                                color: mutedInk,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Collaborators',
+                                  style: TextStyle(
+                                    color: mutedInk,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                SynchroAvatarStack(
+                                  names: selectedAssignees.toList(),
+                                  size: 24,
+                                  maxVisible: 2,
+                                ),
+                                const SizedBox(width: 4),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Tambah Collaborator',
+                                  onSelected: (name) => setState(
+                                    () => selectedAssignees.add(name),
+                                  ),
+                                  itemBuilder: (_) => [
+                                    for (final c in candidateNames)
+                                      PopupMenuItem(
+                                        value: c,
+                                        child: Text(c),
+                                      ),
+                                  ],
+                                  child: Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: softFill,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Icon(
+                                      Icons.add_rounded,
+                                      size: 13,
+                                      color: mutedInk,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            SynchroAvatarStack(
-                              names: selectedAssignees.toList(),
-                              size: 24,
-                              maxVisible: 3,
-                            ),
-                            const Spacer(),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: primaryInk,
-                                side: BorderSide(color: borderColor),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: primaryInk,
+                                    side: BorderSide(color: borderColor),
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(),
+                                  child: const Text(
+                                    'Cancel',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
+                                const SizedBox(width: 8),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: primaryInk,
+                                    foregroundColor: isDark
+                                        ? AppPalette.synchroBlack
+                                        : Colors.white,
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  onPressed: () async {
+                                    final cleanTitle = titleCtrl.text.trim();
+                                    if (cleanTitle.isEmpty) {
+                                      setState(
+                                        () => errorText =
+                                            'Judul tugas wajib diisi.',
+                                      );
+                                      return;
+                                    }
+                                    final repo =
+                                        ref.read(synchroRepositoryProvider);
+                                    final created = await repo.createTask(
+                                      workspaceId: workspace.id,
+                                      projectId: selectedProjectId,
+                                      title: cleanTitle,
+                                      description: descCtrl.text.trim(),
+                                      status: status,
+                                      priority: priority,
+                                      progress:
+                                          status == SynchroTaskStatus.done
+                                              ? 100
+                                              : 0,
+                                      tags: [selectedTag],
+                                      assignees: selectedAssignees.toList(),
+                                      dueDate: dueDate,
+                                      actorName: actorName,
+                                    );
+                                    for (var i = 0;
+                                        i < pendingSubtasks.length;
+                                        i++) {
+                                      await repo.addSubtask(
+                                        taskId: created.id,
+                                        workspaceId: workspace.id,
+                                        title: pendingSubtasks[i],
+                                        sectionTitle:
+                                            sectionTitleCtrl.text.trim(),
+                                        sortOrder: i,
+                                      );
+                                    }
+                                    final initComment = commentCtrl.text.trim();
+                                    if (initComment.isNotEmpty) {
+                                      await repo.addComment(
+                                        workspaceId: workspace.id,
+                                        targetType: 'task',
+                                        targetId: created.id,
+                                        targetTitle: created.title,
+                                        authorName: actorName,
+                                        authorEmail: userEmail,
+                                        content: initComment,
+                                      );
+                                    }
+                                    if (dialogContext.mounted) {
+                                      Navigator.of(dialogContext).pop(created);
+                                    }
+                                  },
+                                  child: const Text(
+                                    'Save',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              child: const Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: primaryInk,
-                                foregroundColor: isDark
-                                    ? AppPalette.synchroBlack
-                                    : Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                              ),
-                              onPressed: () async {
-                                final cleanTitle = titleCtrl.text.trim();
-                                if (cleanTitle.isEmpty) {
-                                  setState(
-                                    () =>
-                                        errorText = 'Judul tugas wajib diisi.',
-                                  );
-                                  return;
-                                }
-                                final repo =
-                                    ref.read(synchroRepositoryProvider);
-                                final created = await repo.createTask(
-                                  workspaceId: workspace.id,
-                                  projectId: selectedProjectId,
-                                  title: cleanTitle,
-                                  description: descCtrl.text.trim(),
-                                  status: status,
-                                  priority: priority,
-                                  progress:
-                                      status == SynchroTaskStatus.done ? 100 : 0,
-                                  tags: [selectedTag],
-                                  assignees: selectedAssignees.toList(),
-                                  dueDate: dueDate,
-                                  actorName: actorName,
-                                );
-                                for (var i = 0;
-                                    i < pendingSubtasks.length;
-                                    i++) {
-                                  await repo.addSubtask(
-                                    taskId: created.id,
-                                    workspaceId: workspace.id,
-                                    title: pendingSubtasks[i],
-                                    sectionTitle: sectionTitleCtrl.text.trim(),
-                                    sortOrder: i,
-                                  );
-                                }
-                                final initComment = commentCtrl.text.trim();
-                                if (initComment.isNotEmpty) {
-                                  await repo.addComment(
-                                    workspaceId: workspace.id,
-                                    targetType: 'task',
-                                    targetId: created.id,
-                                    targetTitle: created.title,
-                                    authorName: actorName,
-                                    authorEmail: userEmail,
-                                    content: initComment,
-                                  );
-                                }
-                                if (dialogContext.mounted) {
-                                  Navigator.of(dialogContext).pop(created);
-                                }
-                              },
-                              child: const Text(
-                                'Save',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
@@ -803,7 +829,7 @@ class _RemovableAssigneeChip extends StatelessWidget {
   }
 }
 
-/// Modal untuk membuat Proyek baru (`+ New Project`) bergaya Synchro.
+/// Popup modal untuk membuat Proyek baru (`+ New Project`) bergaya Synchro.
 Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
   required BuildContext context,
   required WidgetRef ref,
@@ -819,107 +845,143 @@ Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
   DateTime dueDate = DateTime.now().add(const Duration(days: 7));
   String? errorText;
 
-  return showModalBottomSheet<SynchroProjectModel>(
+  return showSynchroPopupDialog<SynchroProjectModel>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setState) => SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-            MediaQuery.of(sheetContext).viewInsets.bottom + AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'New Project',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: titleCtrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: 'Nama proyek',
-                  hintText: 'Misal: Sosro Mobile App',
-                  errorText: errorText,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: descCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Ringkasan proyek',
-                  hintText: 'Tujuan & lingkup utama...',
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<SynchroPriority>(
-                      initialValue: priority,
-                      dropdownColor: AppTheme.cardBackgroundOf(sheetContext),
-                      decoration: const InputDecoration(
-                        labelText: 'Priority',
+    barrierLabel: 'New Project',
+    maxWidth: 480,
+    maxHeight: 560,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final theme = Theme.of(dialogContext);
+        final isDark = theme.brightness == Brightness.dark;
+        final borderColor = isDark
+            ? AppPalette.synchroBorderDark
+            : AppPalette.synchroBorderLight;
+        final primaryInk =
+            isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'New Project',
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: titleCtrl,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: 'Nama proyek',
+                        hintText: 'Misal: Sosro Mobile App',
+                        errorText: errorText,
                         isDense: true,
                       ),
-                      items: SynchroPriority.values
-                          .map(
-                            (p) => DropdownMenuItem(
-                              value: p,
-                              child: Text(p.label),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      controller: descCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Ringkasan proyek',
+                        hintText: 'Tujuan & lingkup utama...',
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<SynchroPriority>(
+                            initialValue: priority,
+                            dropdownColor:
+                                AppTheme.cardBackgroundOf(dialogContext),
+                            decoration: const InputDecoration(
+                              labelText: 'Priority',
+                              isDense: true,
                             ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => priority = v);
-                      },
+                            items: SynchroPriority.values
+                                .map(
+                                  (p) => DropdownMenuItem(
+                                    value: p,
+                                    child: Text(p.label),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => priority = v);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: dialogContext,
+                                initialDate: dueDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (picked != null) {
+                                setState(() => dueDate = picked);
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                            ),
+                            label: Text(formatShortIndonesianDate(dueDate)),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: sheetContext,
-                          initialDate: dueDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) setState(() => dueDate = picked);
-                      },
-                      icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                      label: Text(formatShortIndonesianDate(dueDate)),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      controller: tagCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Tags (pisahkan koma)',
+                        isDense: true,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: tagCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Tags (pisahkan koma)',
-                  isDense: true,
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
+            ),
+            Divider(height: 1, thickness: 1, color: borderColor),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primaryInk,
+                      side: BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(),
                     child: const Text('Cancel'),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primaryInk,
+                      foregroundColor:
+                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                     onPressed: () async {
                       final cleanTitle = titleCtrl.text.trim();
                       if (cleanTitle.isEmpty) {
@@ -933,34 +995,35 @@ Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
                           .map((e) => e.trim())
                           .where((e) => e.isNotEmpty)
                           .toList();
-                      final created =
-                          await ref.read(synchroRepositoryProvider).createProject(
-                                workspaceId: workspace.id,
-                                title: cleanTitle,
-                                description: descCtrl.text,
-                                priority: priority,
-                                tags: tags.isEmpty ? const ['Project'] : tags,
-                                assignees: [actorName],
-                                dueDate: dueDate,
-                                actorName: actorName,
-                              );
-                      if (sheetContext.mounted) {
-                        Navigator.of(sheetContext).pop(created);
+                      final created = await ref
+                          .read(synchroRepositoryProvider)
+                          .createProject(
+                            workspaceId: workspace.id,
+                            title: cleanTitle,
+                            description: descCtrl.text,
+                            priority: priority,
+                            tags: tags.isEmpty ? const ['Project'] : tags,
+                            assignees: [actorName],
+                            dueDate: dueDate,
+                            actorName: actorName,
+                          );
+                      if (dialogContext.mounted) {
+                        Navigator.of(dialogContext).pop(created);
                       }
                     },
                     child: const Text('Create Project'),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
 
-/// Modal untuk menjadwalkan Upcoming Meeting baru.
+/// Popup modal untuk menjadwalkan Upcoming Meeting baru.
 Future<SynchroMeetingModel?> showScheduleSynchroMeetingSheet({
   required BuildContext context,
   required WidgetRef ref,
@@ -974,107 +1037,139 @@ Future<SynchroMeetingModel?> showScheduleSynchroMeetingSheet({
   DateTime meetingDate = DateTime.now();
   String? errorText;
 
-  return showModalBottomSheet<SynchroMeetingModel>(
+  return showSynchroPopupDialog<SynchroMeetingModel>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setState) => SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-            MediaQuery.of(sheetContext).viewInsets.bottom + AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Schedule Meeting',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: titleCtrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: 'Topik meeting',
-                  hintText: 'Misal: Dev Sync Meeting',
-                  errorText: errorText,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: sheetContext,
-                          initialDate: meetingDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) {
-                          setState(() => meetingDate = picked);
-                        }
-                      },
-                      icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                      label: Text(formatShortIndonesianDate(meetingDate)),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: timeCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Jam',
+    barrierLabel: 'Schedule Meeting',
+    maxWidth: 460,
+    maxHeight: 420,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final borderColor = isDark
+            ? AppPalette.synchroBorderDark
+            : AppPalette.synchroBorderLight;
+        final primaryInk =
+            isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'Schedule Meeting',
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: titleCtrl,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: 'Topik meeting',
+                        hintText: 'Misal: Dev Sync Meeting',
+                        errorText: errorText,
                         isDense: true,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: dialogContext,
+                                initialDate: meetingDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (picked != null) {
+                                setState(() => meetingDate = picked);
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                            ),
+                            label: Text(formatShortIndonesianDate(meetingDate)),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: TextField(
+                            controller: timeCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Jam',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
+            ),
+            Divider(height: 1, thickness: 1, color: borderColor),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primaryInk,
+                      side: BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(),
                     child: const Text('Cancel'),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primaryInk,
+                      foregroundColor:
+                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                     onPressed: () async {
                       final clean = titleCtrl.text.trim();
                       if (clean.isEmpty) {
                         setState(() => errorText = 'Topik meeting wajib diisi.');
                         return;
                       }
-                      final created =
-                          await ref.read(synchroRepositoryProvider).createMeeting(
-                                workspaceId: workspace.id,
-                                title: clean,
-                                meetingDate: meetingDate,
-                                timeRange: timeCtrl.text,
-                                participants: [actorName],
-                                actorName: actorName,
-                              );
-                      if (sheetContext.mounted) {
-                        Navigator.of(sheetContext).pop(created);
+                      final created = await ref
+                          .read(synchroRepositoryProvider)
+                          .createMeeting(
+                            workspaceId: workspace.id,
+                            title: clean,
+                            meetingDate: meetingDate,
+                            timeRange: timeCtrl.text,
+                            participants: [actorName],
+                            actorName: actorName,
+                          );
+                      if (dialogContext.mounted) {
+                        Navigator.of(dialogContext).pop(created);
                       }
                     },
                     child: const Text('Save Meeting'),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

@@ -5,26 +5,34 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 
-/// Menampilkan sheet Pencarian Global lintas Proyek, Tugas, dan Meeting Synchro.
+/// Menampilkan popup Pencarian Global lintas Proyek, Tugas, dan Meeting Synchro.
 Future<void> showGlobalSearchSheet({
   required BuildContext context,
   required WidgetRef ref,
 }) {
-  return showModalBottomSheet<void>(
+  return showSynchroPopupDialog<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
-    builder: (_) => _GlobalSearchSheet(hostContext: context),
+    barrierLabel: 'Cari di Workspace',
+    maxWidth: 480,
+    maxHeight: 560,
+    builder: (dialogContext) => _GlobalSearchSheet(
+      hostContext: context,
+      onClose: () => Navigator.of(dialogContext).pop(),
+    ),
   );
 }
 
 class _GlobalSearchSheet extends ConsumerStatefulWidget {
-  const _GlobalSearchSheet({required this.hostContext});
+  const _GlobalSearchSheet({
+    required this.hostContext,
+    required this.onClose,
+  });
 
   final BuildContext hostContext;
+  final VoidCallback onClose;
 
   @override
   ConsumerState<_GlobalSearchSheet> createState() => _GlobalSearchSheetState();
@@ -72,42 +80,48 @@ class _GlobalSearchSheetState extends ConsumerState<_GlobalSearchSheet> {
           m.timeRange.toLowerCase().contains(q);
     }).toList();
 
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.72,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Cari di Workspace', style: theme.textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _queryController,
-                autofocus: true,
-                onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  hintText: 'Cari proyek, tugas, tag, atau jadwal...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _query.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Bersihkan',
-                          onPressed: () {
-                            _queryController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.clear),
-                        )
-                      : null,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SynchroPopupHeader(
+          title: 'Cari di Workspace',
+          onClose: widget.onClose,
+        ),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _queryController,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: 'Cari proyek, tugas, tag, atau jadwal...',
+                    prefixIcon: const Icon(Icons.search),
+                    isDense: true,
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Bersihkan',
+                            onPressed: () {
+                              _queryController.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.clear),
+                          )
+                        : null,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Expanded(
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(
                 child: (matchingProjects.isEmpty &&
                         matchingTasks.isEmpty &&
                         matchingMeetings.isEmpty)
@@ -222,10 +236,11 @@ class _GlobalSearchSheetState extends ConsumerState<_GlobalSearchSheet> {
                         ],
                       ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -342,5 +342,92 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
       await tester.runAsync(db.close);
     });
+
+    testWidgets(
+        'renders My Task cleanly on mobile viewport (390x844) and uses centered popups instead of bottom sheets',
+        (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final db = AppDatabase(NativeDatabase.memory());
+      final sync = SyncService(db: db);
+      final wsRepo = WorkspaceRepository(db: db, sync: sync);
+      final synchroRepo = SynchroRepository(db: db);
+
+      final ws = await wsRepo.createWorkspace(
+        ownerId: WorkspaceRepository.localGuestOwnerId,
+        name: 'Synchro',
+      );
+      await synchroRepo.createTask(
+        workspaceId: ws.id,
+        title: 'Sirien Dashboard',
+        description: 'UI Testing',
+        status: SynchroTaskStatus.inProgress,
+        priority: SynchroPriority.urgent,
+        progress: 25,
+        dueDate: DateTime.now(),
+        actorName: 'Gilang',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+          ],
+          child: const NotifyApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('My Task').last);
+      await tester.pumpAndSettle();
+
+      // Verifikasi halaman My Task & Kanban card tampil rapi tanpa overflow
+      expect(find.text('Task Calendar'), findsOneWidget);
+      expect(find.text('All Task'), findsOneWidget);
+      expect(find.text('Progress : '), findsWidgets);
+      expect(find.text('25%'), findsWidgets);
+
+      // 1. Inbox menggunakan popup (bukan BottomSheet)
+      await tester.tap(find.byTooltip('Inbox aktivitas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Inbox'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      // 2. Invite menggunakan popup (bukan BottomSheet)
+      await tester.tap(find.text('Invite'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anggota Synchro'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      // 3. Global Search menggunakan popup (bukan BottomSheet)
+      await tester.tap(find.byTooltip('Cari global'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cari di Workspace'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      // 4. Create Task dari tombol + di kolom Kanban menggunakan popup (bukan BottomSheet)
+      await tester.ensureVisible(find.byTooltip('Tambah ke To-do'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tambah ke To-do'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Task'), findsWidgets);
+      expect(find.text('Collaborators'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(db.close);
+    });
   });
 }
