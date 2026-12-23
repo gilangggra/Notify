@@ -368,6 +368,13 @@ void main() {
         dueDate: DateTime.now(),
         actorName: 'Gilang',
       );
+      await synchroRepo.createMeeting(
+        workspaceId: ws.id,
+        title: 'Design Review',
+        meetingDate: DateTime.now(),
+        timeRange: '10:00 AM',
+        actorName: 'Gilang',
+      );
 
       await tester.pumpWidget(
         ProviderScope(
@@ -424,6 +431,42 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+
+      // 5. Scroll kembali ke atas lalu Share Board menggunakan popup
+      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Bagikan My Task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bagikan My Task'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      // 6. Tap pill Meeting di Task Calendar membuka Detail Meeting popup & edit judul
+      await tester.ensureVisible(find.text('Design Review'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Design Review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail Meeting'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Design Review'),
+        'Design Sync',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Design Sync'), findsOneWidget);
+
+      // 7. Spreadsheet & Timeline tampil rapi dengan data nyata di viewport mobile
+      await tester.ensureVisible(find.text('Spreadsheet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spreadsheet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Task Name'), findsOneWidget);
+
+      await tester.tap(find.text('Timeline'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sirien Dashboard'), findsWidgets);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

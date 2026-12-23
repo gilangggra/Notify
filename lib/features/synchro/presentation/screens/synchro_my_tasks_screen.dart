@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,6 +101,8 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
               t.tags.any((tag) => tag.toLowerCase().contains(q));
         }).toList();
 
+        final lastUpdatedLabel = _formatRelativeUpdate(tasks);
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -148,14 +151,25 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   SynchroHeaderIconButton(
                     tooltip: 'Cari global',
                     onPressed: () =>
                         showGlobalSearchSheet(context: context, ref: ref),
                     icon: Icons.search_rounded,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
+                  SynchroHeaderIconButton(
+                    tooltip: 'Bagikan My Task',
+                    onPressed: () => _showShareBoardPopup(
+                      context: context,
+                      workspaceName: workspace?.name ?? 'Synchro',
+                      workspaceId: workspace?.id ?? 'local',
+                      tasks: filtered,
+                    ),
+                    icon: Icons.share_outlined,
+                  ),
+                  const SizedBox(width: 4),
                   SynchroHeaderIconButton(
                     tooltip: 'Inbox aktivitas',
                     onPressed: () =>
@@ -166,7 +180,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                         : null,
                   ),
                   if (workspace != null && canEdit) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     SynchroInviteButton(
                       onPressed: () => showWorkspaceMembersPopup(
                         context: context,
@@ -174,7 +188,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                       ),
                     ),
                   ],
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   SynchroHeaderIconButton(
                     tooltip: 'Open navigation menu',
                     onPressed: widget.onOpenDrawer,
@@ -214,7 +228,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      'Aktif',
+                      lastUpdatedLabel,
                       style: TextStyle(
                         color: mutedInk,
                         fontSize: 11.5,
@@ -259,6 +273,61 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                         ),
                       ),
                     ],
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      tooltip: 'Menu My Task',
+                      padding: EdgeInsets.zero,
+                      onSelected: (value) {
+                        if (value == 'meeting') {
+                          showScheduleSynchroMeetingSheet(
+                            context: context,
+                            ref: ref,
+                          );
+                        } else if (value == 'share') {
+                          _showShareBoardPopup(
+                            context: context,
+                            workspaceName: workspace?.name ?? 'Synchro',
+                            workspaceId: workspace?.id ?? 'local',
+                            tasks: filtered,
+                          );
+                        } else if (value == 'reset') {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                          ref
+                              .read(myTaskStatusFilterProvider.notifier)
+                              .select(null);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        if (canEdit)
+                          const PopupMenuItem(
+                            value: 'meeting',
+                            child: Text('Jadwalkan Meeting'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'share',
+                          child: Text('Bagikan Ringkasan Board'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'reset',
+                          child: Text('Reset Pencarian & Filter'),
+                        ),
+                      ],
+                      child: Container(
+                        width: 32,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Icon(
+                          Icons.more_horiz,
+                          size: 18,
+                          color: mutedInk,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -454,7 +523,14 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
             SynchroTaskCalendarCard(
               tasks: filtered,
               meetings: meetings,
+              canEdit: canEdit,
               onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
+              onTapMeeting: (meeting) => showMeetingDetailPopup(
+                context: context,
+                ref: ref,
+                meeting: meeting,
+                canEdit: canEdit,
+              ),
               onCreateTaskOnDate: (day) {
                 if (!canEdit) return;
                 showCreateSynchroTaskSheet(
@@ -475,6 +551,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
             // 2. All Task Multi-View Section (Spreadsheet | Timeline | Kanban)
             SynchroAllTasksSection(
               tasks: filtered,
+              canEdit: canEdit,
               onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
               onCreateTaskWithStatus: (status) {
                 if (!canEdit) return;
@@ -503,6 +580,163 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                 ),
               ),
             ],
+          ],
+        );
+      },
+    );
+  }
+
+  String _formatRelativeUpdate(List<SynchroTaskModel> tasks) {
+    if (tasks.isEmpty) return 'Aktif';
+    var latest = tasks.first.updatedAt;
+    for (final t in tasks) {
+      if (t.updatedAt.isAfter(latest)) latest = t.updatedAt;
+    }
+    final diff = DateTime.now().toUtc().difference(latest.toUtc());
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  Future<void> _showShareBoardPopup({
+    required BuildContext context,
+    required String workspaceName,
+    required String workspaceId,
+    required List<SynchroTaskModel> tasks,
+  }) async {
+    final link = 'synchro://workspace/$workspaceId/my-tasks';
+    final summaryBuffer = StringBuffer()
+      ..writeln('$workspaceName — My Task (${tasks.length} tugas)')
+      ..writeln('---');
+    for (final t in tasks.take(15)) {
+      summaryBuffer.writeln(
+        '• [${t.status.label}] ${t.title} (${t.progress}% • ${formatSynchroDueDate(t.dueDate)})',
+      );
+    }
+
+    await showSynchroPopupDialog<void>(
+      context: context,
+      barrierLabel: 'Bagikan My Task',
+      maxWidth: 440,
+      maxHeight: 400,
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final softFill = isDark
+            ? AppPalette.synchroSoftFillDark
+            : AppPalette.synchroSoftFillLight;
+        final borderColor = isDark
+            ? AppPalette.synchroBorderDark
+            : AppPalette.synchroBorderLight;
+        final primaryInk =
+            isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+        final mutedInk =
+            isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'Bagikan My Task',
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Salin tautan board atau ringkasan daftar tugas untuk dibagikan ke tim.',
+                    style: TextStyle(color: mutedInk, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: softFill,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Text(
+                      link,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: primaryInk,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: primaryInk,
+                            side: BorderSide(color: borderColor),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: summaryBuffer.toString()),
+                            );
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Ringkasan tugas disalin'),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.notes_rounded, size: 16),
+                          label: const Text('Salin Ringkasan'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primaryInk,
+                            foregroundColor: isDark
+                                ? AppPalette.synchroBlack
+                                : Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: link));
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Tautan board disalin'),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.link_rounded, size: 16),
+                          label: const Text('Salin Tautan'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       },

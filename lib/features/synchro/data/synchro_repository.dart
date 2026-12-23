@@ -505,6 +505,28 @@ class SynchroRepository {
     await _recomputeTaskProgressFromSubtasks(subtask.taskId);
   }
 
+  Future<void> updateSubtask({
+    required String id,
+    String? title,
+    String? note,
+    String? sectionTitle,
+  }) async {
+    final cleanTitle = title?.trim();
+    if (cleanTitle != null && cleanTitle.isEmpty) {
+      throw const FormatException('Judul subtask tidak boleh kosong.');
+    }
+    await (_db.update(_db.synchroSubtasks)..where((t) => t.id.equals(id)))
+        .write(
+      SynchroSubtasksCompanion(
+        title: cleanTitle != null ? Value(cleanTitle) : const Value.absent(),
+        note: note != null ? Value(note.trim()) : const Value.absent(),
+        sectionTitle: sectionTitle != null && sectionTitle.trim().isNotEmpty
+            ? Value(sectionTitle.trim())
+            : const Value.absent(),
+      ),
+    );
+  }
+
   Future<void> _recomputeTaskProgressFromSubtasks(String taskId) async {
     final items = await (_db.select(_db.synchroSubtasks)
           ..where((t) => t.taskId.equals(taskId)))
@@ -599,6 +621,33 @@ class SynchroRepository {
 
   Future<void> deleteMeeting(String id) async {
     await (_db.delete(_db.synchroMeetings)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<void> updateMeeting({
+    required String id,
+    String? title,
+    DateTime? meetingDate,
+    String? timeRange,
+    List<String>? participants,
+  }) async {
+    final cleanTitle = title?.trim();
+    if (cleanTitle != null && cleanTitle.isEmpty) {
+      throw const FormatException('Judul meeting tidak boleh kosong.');
+    }
+    await (_db.update(_db.synchroMeetings)..where((t) => t.id.equals(id)))
+        .write(
+      SynchroMeetingsCompanion(
+        title: cleanTitle != null ? Value(cleanTitle) : const Value.absent(),
+        meetingDate:
+            meetingDate != null ? Value(meetingDate) : const Value.absent(),
+        timeRange: timeRange != null && timeRange.trim().isNotEmpty
+            ? Value(timeRange.trim())
+            : const Value.absent(),
+        participantsJson: participants != null
+            ? Value(jsonEncode(participants))
+            : const Value.absent(),
+      ),
+    );
   }
 
   Future<void> addComment({
