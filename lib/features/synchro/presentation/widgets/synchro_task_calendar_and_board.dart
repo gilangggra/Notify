@@ -890,7 +890,7 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
         final isDropHover = candidateData.isNotEmpty;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          width: 274,
+          width: 284,
           margin: const EdgeInsets.only(right: 12),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -908,27 +908,44 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
               Row(
                 children: [
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SynchroStatusPill(
-                        status: status,
-                        count: colTasks.length,
-                        compact: true,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.drag_indicator_rounded,
+                          size: 15,
+                          color: mutedInk.withValues(alpha: 0.65),
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: SynchroStatusPill(
+                            status: status,
+                            compact: true,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: borderColor, width: 0.8),
+                          ),
+                          child: Text(
+                            '${colTasks.length}',
+                            style: TextStyle(
+                              color: primaryInk,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (widget.canEdit)
-                    IconButton(
-                      tooltip: 'Tambah ke ${status.label}',
-                      onPressed: () => widget.onCreateTaskWithStatus(status),
-                      icon: Icon(Icons.add_rounded, size: 18, color: mutedInk),
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        minimumSize: const Size(28, 28),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ),
-                  const SizedBox(width: 2),
                   PopupMenuButton<String>(
                     tooltip: 'Opsi kolom ${status.label}',
                     padding: EdgeInsets.zero,
@@ -976,6 +993,19 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
                       child: Icon(Icons.more_horiz, size: 18, color: mutedInk),
                     ),
                   ),
+                  if (widget.canEdit) ...[
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: 'Tambah ke ${status.label}',
+                      onPressed: () => widget.onCreateTaskWithStatus(status),
+                      icon: Icon(Icons.add_rounded, size: 18, color: mutedInk),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(28, 28),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
@@ -1191,25 +1221,33 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 13,
-                        color: mutedInk,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        formatSynchroDueDate(task.dueDate),
-                        style: TextStyle(
-                          color: mutedInk,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
+                      SynchroPriorityBarsIcon(priority: task.priority),
+                      const SizedBox(width: 6),
+                      Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: borderColor, width: 1),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          formatSynchroDueDate(task.dueDate),
+                          style: TextStyle(
+                            color: mutedInk,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Divider(height: 1, thickness: 1, color: borderColor),
                   const SizedBox(height: 10),
                   Text(
                     subtitle,
@@ -1222,6 +1260,35 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      height: 4.5,
+                      width: double.infinity,
+                      color: trackColor,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            begin: 0,
+                            end: (task.progress.clamp(0, 100)) / 100.0,
+                          ),
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, factor, _) => FractionallySizedBox(
+                            widthFactor: factor,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: barColor,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Text(
@@ -1240,39 +1307,9 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            height: 5,
-                            color: trackColor,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween<double>(
-                                  begin: 0,
-                                  end: (task.progress.clamp(0, 100)) / 100.0,
-                                ),
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeOutCubic,
-                                builder: (_, factor, _) => FractionallySizedBox(
-                                  widthFactor: factor,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: barColor,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       SynchroAvatarStack(
@@ -1282,8 +1319,8 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                       ),
                       const Spacer(),
                       Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        size: 13.5,
+                        Icons.sms_outlined,
+                        size: 14,
                         color: mutedInk,
                       ),
                       const SizedBox(width: 4),
@@ -1297,8 +1334,8 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                       ),
                       const SizedBox(width: 10),
                       Icon(
-                        Icons.attach_file_rounded,
-                        size: 13.5,
+                        Icons.link_rounded,
+                        size: 14.5,
                         color: mutedInk,
                       ),
                       const SizedBox(width: 3),
