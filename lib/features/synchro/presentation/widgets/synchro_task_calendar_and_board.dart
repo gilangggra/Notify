@@ -25,14 +25,18 @@ class SynchroTaskCalendarCard extends StatefulWidget {
     required this.meetings,
     required this.onTapTask,
     required this.onCreateTaskOnDate,
+    this.onTapMeeting,
     this.onScheduleMeeting,
+    this.canEdit = true,
   });
 
   final List<SynchroTaskModel> tasks;
   final List<SynchroMeetingModel> meetings;
   final ValueChanged<SynchroTaskModel> onTapTask;
   final ValueChanged<DateTime> onCreateTaskOnDate;
+  final ValueChanged<SynchroMeetingModel>? onTapMeeting;
   final VoidCallback? onScheduleMeeting;
+  final bool canEdit;
 
   @override
   State<SynchroTaskCalendarCard> createState() =>
@@ -130,6 +134,7 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
           label: m.title,
           isHighlightedDark: false,
           isMeeting: true,
+          meeting: m,
         ),
       );
     }
@@ -453,6 +458,8 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
             setState(() => _selectedEventId = entry.id);
             if (entry.task != null) {
               widget.onTapTask(entry.task!);
+            } else if (entry.meeting != null && widget.onTapMeeting != null) {
+              widget.onTapMeeting!(entry.meeting!);
             } else {
               widget.onScheduleMeeting?.call();
             }
@@ -508,6 +515,7 @@ class _CalendarPillEntry {
     required this.isHighlightedDark,
     required this.isMeeting,
     this.task,
+    this.meeting,
   });
 
   final String id;
@@ -516,6 +524,7 @@ class _CalendarPillEntry {
   final bool isHighlightedDark;
   final bool isMeeting;
   final SynchroTaskModel? task;
+  final SynchroMeetingModel? meeting;
 }
 
 class _TaskCalendarGridPainter extends CustomPainter {
@@ -595,11 +604,13 @@ class SynchroAllTasksSection extends ConsumerStatefulWidget {
     required this.tasks,
     required this.onTapTask,
     required this.onCreateTaskWithStatus,
+    this.canEdit = true,
   });
 
   final List<SynchroTaskModel> tasks;
   final ValueChanged<SynchroTaskModel> onTapTask;
   final ValueChanged<SynchroTaskStatus> onCreateTaskWithStatus;
+  final bool canEdit;
 
   @override
   ConsumerState<SynchroAllTasksSection> createState() =>
@@ -687,12 +698,14 @@ class _SynchroAllTasksSectionState
                 tasks: widget.tasks,
                 commentCounts: commentCounts,
                 attachmentCounts: attachmentCounts,
+                canEdit: widget.canEdit,
                 onTapTask: widget.onTapTask,
                 onCreateTaskWithStatus: widget.onCreateTaskWithStatus,
               ),
             AllTaskViewMode.spreadsheet => _SynchroSpreadsheetView(
                 key: const ValueKey('spreadsheet'),
                 tasks: widget.tasks,
+                canEdit: widget.canEdit,
                 onTapTask: widget.onTapTask,
               ),
             AllTaskViewMode.timeline => _SynchroTaskTimelineView(
@@ -774,6 +787,7 @@ class _SynchroKanbanBoard extends ConsumerStatefulWidget {
     required this.tasks,
     required this.commentCounts,
     required this.attachmentCounts,
+    required this.canEdit,
     required this.onTapTask,
     required this.onCreateTaskWithStatus,
   });
@@ -781,6 +795,7 @@ class _SynchroKanbanBoard extends ConsumerStatefulWidget {
   final List<SynchroTaskModel> tasks;
   final Map<String, int> commentCounts;
   final Map<String, int> attachmentCounts;
+  final bool canEdit;
   final ValueChanged<SynchroTaskModel> onTapTask;
   final ValueChanged<SynchroTaskStatus> onCreateTaskWithStatus;
 
@@ -852,148 +867,203 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
     required Color mutedInk,
     required bool isDark,
   }) {
-    return Container(
-      width: 274,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: softFill,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    void moveTaskToStatus(SynchroTaskModel task, SynchroTaskStatus nextStatus) {
+      if (task.status == nextStatus) return;
+      ref.read(synchroRepositoryProvider).updateTask(
+            id: task.id,
+            status: nextStatus,
+            progress: nextStatus == SynchroTaskStatus.done ? 100 : task.progress,
+            workspaceId: task.workspaceId,
+            actorName: ref.read(synchroActorNameProvider),
+            taskTitleForLog: task.title,
+          );
+    }
+
+    return DragTarget<SynchroTaskModel>(
+      onWillAcceptWithDetails: (details) =>
+          widget.canEdit && details.data.status != status,
+      onAcceptWithDetails: (details) => moveTaskToStatus(details.data, status),
+      builder: (context, candidateData, _) {
+        final isDropHover = candidateData.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 274,
+          margin: const EdgeInsets.only(right: 12),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: softFill,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: isDropHover ? primaryInk : borderColor,
+              width: isDropHover ? 1.8 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SynchroStatusPill(
-                    status: status,
-                    count: colTasks.length,
-                    compact: true,
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SynchroStatusPill(
+                        status: status,
+                        count: colTasks.length,
+                        compact: true,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Tambah ke ${status.label}',
-                onPressed: () => widget.onCreateTaskWithStatus(status),
-                icon: Icon(Icons.add_rounded, size: 18, color: mutedInk),
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(28, 28),
-                  padding: EdgeInsets.zero,
-                ),
-              ),
-              const SizedBox(width: 2),
-              PopupMenuButton<String>(
-                tooltip: 'Opsi kolom ${status.label}',
-                padding: EdgeInsets.zero,
-                onSelected: (value) {
-                  if (value == 'add') {
-                    widget.onCreateTaskWithStatus(status);
-                  } else if (value == 'priority') {
-                    setState(
-                      () => _columnSorts[status] = _ColumnSortMode.priority,
-                    );
-                  } else if (value == 'due') {
-                    setState(
-                      () => _columnSorts[status] = _ColumnSortMode.dueDate,
-                    );
-                  } else if (value == 'newest') {
-                    setState(
-                      () => _columnSorts[status] = _ColumnSortMode.newest,
-                    );
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'add',
-                    child: Text('Tambah ke ${status.label}'),
-                  ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
-                    value: 'newest',
-                    child: Text('Urutkan: Terbaru'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'priority',
-                    child: Text('Urutkan: Prioritas Tertinggi'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'due',
-                    child: Text('Urutkan: Deadline Terdekat'),
+                  if (widget.canEdit)
+                    IconButton(
+                      tooltip: 'Tambah ke ${status.label}',
+                      onPressed: () => widget.onCreateTaskWithStatus(status),
+                      icon: Icon(Icons.add_rounded, size: 18, color: mutedInk),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(28, 28),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                  const SizedBox(width: 2),
+                  PopupMenuButton<String>(
+                    tooltip: 'Opsi kolom ${status.label}',
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) {
+                      if (value == 'add') {
+                        widget.onCreateTaskWithStatus(status);
+                      } else if (value == 'priority') {
+                        setState(
+                          () => _columnSorts[status] = _ColumnSortMode.priority,
+                        );
+                      } else if (value == 'due') {
+                        setState(
+                          () => _columnSorts[status] = _ColumnSortMode.dueDate,
+                        );
+                      } else if (value == 'newest') {
+                        setState(
+                          () => _columnSorts[status] = _ColumnSortMode.newest,
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (widget.canEdit) ...[
+                        PopupMenuItem(
+                          value: 'add',
+                          child: Text('Tambah ke ${status.label}'),
+                        ),
+                        const PopupMenuDivider(),
+                      ],
+                      const PopupMenuItem(
+                        value: 'newest',
+                        child: Text('Urutkan: Terbaru'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'priority',
+                        child: Text('Urutkan: Prioritas Tertinggi'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'due',
+                        child: Text('Urutkan: Deadline Terdekat'),
+                      ),
+                    ],
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Icon(Icons.more_horiz, size: 18, color: mutedInk),
+                    ),
                   ),
                 ],
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: Icon(Icons.more_horiz, size: 18, color: mutedInk),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (colTasks.isEmpty)
-            InkWell(
-              onTap: () => widget.onCreateTaskWithStatus(status),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 20,
-                ),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.add_circle_outline_rounded,
-                      size: 20,
-                      color: mutedInk,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Belum ada tugas di ${status.label}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: mutedInk, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            for (final task in colTasks) ...[
-              _SynchroKanbanTaskCard(
-                task: task,
-                commentCount: widget.commentCounts[task.id] ?? 0,
-                attachmentCount: (widget.attachmentCounts[task.id] ?? 0) +
-                    (task.attachmentName != null ? 1 : 0),
-                onTap: () => widget.onTapTask(task),
-                onChangeStatus: (nextStatus) {
-                  ref.read(synchroRepositoryProvider).updateTask(
-                        id: task.id,
-                        status: nextStatus,
-                        progress: nextStatus == SynchroTaskStatus.done
-                            ? 100
-                            : task.progress,
-                        workspaceId: task.workspaceId,
-                        actorName: ref.read(synchroActorNameProvider),
-                        taskTitleForLog: task.title,
-                      );
-                },
-                onDelete: () =>
-                    ref.read(synchroRepositoryProvider).deleteTask(task.id),
               ),
               const SizedBox(height: 10),
+              if (colTasks.isEmpty)
+                InkWell(
+                  onTap: widget.canEdit
+                      ? () => widget.onCreateTaskWithStatus(status)
+                      : null,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          isDropHover
+                              ? Icons.move_to_inbox_rounded
+                              : Icons.add_circle_outline_rounded,
+                          size: 20,
+                          color: isDropHover ? primaryInk : mutedInk,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          isDropHover
+                              ? 'Lepas untuk pindah ke ${status.label}'
+                              : 'Belum ada tugas di ${status.label}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: isDropHover ? primaryInk : mutedInk,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                for (final task in colTasks) ...[
+                  Builder(
+                    builder: (ctx) {
+                      final cardWidget = _SynchroKanbanTaskCard(
+                        task: task,
+                        commentCount: widget.commentCounts[task.id] ?? 0,
+                        attachmentCount:
+                            (widget.attachmentCounts[task.id] ?? 0) +
+                                (task.attachmentName != null ? 1 : 0),
+                        canEdit: widget.canEdit,
+                        onTap: () => widget.onTapTask(task),
+                        onChangeStatus: (nextStatus) =>
+                            moveTaskToStatus(task, nextStatus),
+                        onDelete: () => ref
+                            .read(synchroRepositoryProvider)
+                            .deleteTask(task.id),
+                      );
+                      if (!widget.canEdit) return cardWidget;
+                      return LongPressDraggable<SynchroTaskModel>(
+                        data: task,
+                        feedback: Material(
+                          color: Colors.transparent,
+                          child: Opacity(
+                            opacity: 0.92,
+                            child: SizedBox(
+                              width: 254,
+                              child: cardWidget,
+                            ),
+                          ),
+                        ),
+                        childWhenDragging: Opacity(
+                          opacity: 0.35,
+                          child: cardWidget,
+                        ),
+                        child: cardWidget,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
             ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1003,6 +1073,7 @@ class _SynchroKanbanTaskCard extends StatefulWidget {
     required this.task,
     required this.commentCount,
     required this.attachmentCount,
+    required this.canEdit,
     required this.onTap,
     required this.onChangeStatus,
     required this.onDelete,
@@ -1011,6 +1082,7 @@ class _SynchroKanbanTaskCard extends StatefulWidget {
   final SynchroTaskModel task;
   final int commentCount;
   final int attachmentCount;
+  final bool canEdit;
   final VoidCallback onTap;
   final ValueChanged<SynchroTaskStatus> onChangeStatus;
   final VoidCallback onDelete;
@@ -1079,43 +1151,44 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Menu tugas',
-                        icon: Icon(
-                          Icons.more_horiz,
-                          size: 18,
-                          color: mutedInk,
-                        ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
-                        ),
-                        onSelected: (value) {
-                          if (value == 'delete') {
-                            widget.onDelete();
-                            return;
-                          }
-                          final matched = SynchroTaskStatus.values
-                              .where((s) => s.value == value)
-                              .firstOrNull;
-                          if (matched != null) {
-                            widget.onChangeStatus(matched);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          for (final s in SynchroTaskStatus.values)
-                            PopupMenuItem(
-                              value: s.value,
-                              child: Text('Pindah ke ${s.label}'),
-                            ),
-                          const PopupMenuDivider(),
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Hapus Tugas'),
+                      if (widget.canEdit)
+                        PopupMenuButton<String>(
+                          tooltip: 'Menu tugas',
+                          icon: Icon(
+                            Icons.more_horiz,
+                            size: 18,
+                            color: mutedInk,
                           ),
-                        ],
-                      ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'delete') {
+                              widget.onDelete();
+                              return;
+                            }
+                            final matched = SynchroTaskStatus.values
+                                .where((s) => s.value == value)
+                                .firstOrNull;
+                            if (matched != null) {
+                              widget.onChangeStatus(matched);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            for (final s in SynchroTaskStatus.values)
+                              PopupMenuItem(
+                                value: s.value,
+                                child: Text('Pindah ke ${s.label}'),
+                              ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Hapus Tugas'),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -1249,15 +1322,51 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
   }
 }
 
-class _SynchroSpreadsheetView extends StatelessWidget {
+class _SynchroSpreadsheetView extends ConsumerStatefulWidget {
   const _SynchroSpreadsheetView({
     super.key,
     required this.tasks,
+    required this.canEdit,
     required this.onTapTask,
   });
 
   final List<SynchroTaskModel> tasks;
+  final bool canEdit;
   final ValueChanged<SynchroTaskModel> onTapTask;
+
+  @override
+  ConsumerState<_SynchroSpreadsheetView> createState() =>
+      _SynchroSpreadsheetViewState();
+}
+
+class _SynchroSpreadsheetViewState
+    extends ConsumerState<_SynchroSpreadsheetView> {
+  int? _sortColumnIndex;
+  bool _sortAscending = true;
+
+  void _onSort(int columnIndex, bool ascending) {
+    setState(() {
+      _sortColumnIndex = columnIndex;
+      _sortAscending = ascending;
+    });
+  }
+
+  List<SynchroTaskModel> _sortedTasks() {
+    final list = [...widget.tasks];
+    if (_sortColumnIndex == null) return list;
+    list.sort((a, b) {
+      final cmp = switch (_sortColumnIndex) {
+        0 => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        1 => a.status.index.compareTo(b.status.index),
+        2 => a.priority.index.compareTo(b.priority.index),
+        3 => a.dueDate.compareTo(b.dueDate),
+        4 => a.progress.compareTo(b.progress),
+        _ => 0,
+      };
+      return _sortAscending ? cmp : -cmp;
+    });
+    return list;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1269,7 +1378,7 @@ class _SynchroSpreadsheetView extends StatelessWidget {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
-    if (tasks.isEmpty) {
+    if (widget.tasks.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
@@ -1286,6 +1395,9 @@ class _SynchroSpreadsheetView extends StatelessWidget {
       );
     }
 
+    final sorted = _sortedTasks();
+    final actorName = ref.read(synchroActorNameProvider);
+
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
@@ -1301,18 +1413,24 @@ class _SynchroSpreadsheetView extends StatelessWidget {
           dataRowMaxHeight: 54,
           columnSpacing: 20,
           showCheckboxColumn: false,
-          columns: const [
-            DataColumn(label: Text('Task Name')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Priority')),
-            DataColumn(label: Text('Due Date')),
-            DataColumn(label: Text('Progress')),
-            DataColumn(label: Text('Assignee')),
+          sortColumnIndex: _sortColumnIndex,
+          sortAscending: _sortAscending,
+          columns: [
+            DataColumn(label: const Text('Task Name'), onSort: _onSort),
+            DataColumn(label: const Text('Status'), onSort: _onSort),
+            DataColumn(label: const Text('Priority'), onSort: _onSort),
+            DataColumn(label: const Text('Due Date'), onSort: _onSort),
+            DataColumn(
+              label: const Text('Progress'),
+              numeric: true,
+              onSort: _onSort,
+            ),
+            const DataColumn(label: Text('Assignee')),
           ],
           rows: [
-            for (final task in tasks)
+            for (final task in sorted)
               DataRow(
-                onSelectChanged: (_) => onTapTask(task),
+                onSelectChanged: (_) => widget.onTapTask(task),
                 cells: [
                   DataCell(
                     Text(
@@ -1320,11 +1438,89 @@ class _SynchroSpreadsheetView extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  DataCell(SynchroStatusPill(status: task.status, compact: true)),
                   DataCell(
-                    SynchroPriorityPill(priority: task.priority, compact: true),
+                    widget.canEdit
+                        ? PopupMenuButton<SynchroTaskStatus>(
+                            tooltip: 'Ubah status',
+                            onSelected: (next) {
+                              ref.read(synchroRepositoryProvider).updateTask(
+                                    id: task.id,
+                                    status: next,
+                                    progress: next == SynchroTaskStatus.done
+                                        ? 100
+                                        : task.progress,
+                                    workspaceId: task.workspaceId,
+                                    actorName: actorName,
+                                    taskTitleForLog: task.title,
+                                  );
+                            },
+                            itemBuilder: (_) => [
+                              for (final s in SynchroTaskStatus.values)
+                                PopupMenuItem(
+                                  value: s,
+                                  child: SynchroStatusPill(
+                                    status: s,
+                                    compact: true,
+                                  ),
+                                ),
+                            ],
+                            child: SynchroStatusPill(
+                              status: task.status,
+                              compact: true,
+                            ),
+                          )
+                        : SynchroStatusPill(status: task.status, compact: true),
                   ),
-                  DataCell(Text(formatSynchroDueDate(task.dueDate))),
+                  DataCell(
+                    widget.canEdit
+                        ? PopupMenuButton<SynchroPriority>(
+                            tooltip: 'Ubah prioritas',
+                            onSelected: (p) {
+                              ref.read(synchroRepositoryProvider).updateTask(
+                                    id: task.id,
+                                    priority: p,
+                                  );
+                            },
+                            itemBuilder: (_) => [
+                              for (final p in SynchroPriority.values)
+                                PopupMenuItem(
+                                  value: p,
+                                  child: SynchroPriorityPill(
+                                    priority: p,
+                                    compact: true,
+                                  ),
+                                ),
+                            ],
+                            child: SynchroPriorityPill(
+                              priority: task.priority,
+                              compact: true,
+                            ),
+                          )
+                        : SynchroPriorityPill(
+                            priority: task.priority,
+                            compact: true,
+                          ),
+                  ),
+                  DataCell(
+                    InkWell(
+                      onTap: widget.canEdit
+                          ? () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: task.dueDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (picked != null) {
+                                await ref
+                                    .read(synchroRepositoryProvider)
+                                    .updateTask(id: task.id, dueDate: picked);
+                              }
+                            }
+                          : null,
+                      child: Text(formatSynchroDueDate(task.dueDate)),
+                    ),
+                  ),
                   DataCell(Text('${task.progress}%')),
                   DataCell(SynchroAvatarStack(names: task.assignees, size: 22)),
                 ],
@@ -1346,6 +1542,11 @@ class _SynchroTaskTimelineView extends StatelessWidget {
   final List<SynchroTaskModel> tasks;
   final ValueChanged<SynchroTaskModel> onTapTask;
 
+  DateTime _norm(DateTime dt) {
+    final l = dt.toLocal();
+    return DateTime(l.year, l.month, l.day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1353,6 +1554,8 @@ class _SynchroTaskTimelineView extends StatelessWidget {
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
@@ -1373,84 +1576,175 @@ class _SynchroTaskTimelineView extends StatelessWidget {
       );
     }
 
+    final today = _norm(DateTime.now());
+    final anchor = today.subtract(const Duration(days: 2));
+    const totalDays = 8;
+    const colWidth = 86.0;
+    final days = List.generate(totalDays, (i) => anchor.add(Duration(days: i)));
+    final totalWidth = colWidth * totalDays;
+
     return Container(
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: borderColor, width: 1),
       ),
-      child: Column(
-        children: [
-          for (var i = 0; i < tasks.length; i++) ...[
-            if (i > 0) Divider(height: 16, thickness: 1, color: borderColor),
-            InkWell(
-              onTap: () => onTapTask(tasks[i]),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: SizedBox(
+          width: totalWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header tanggal horizontal
+              Container(
+                height: 36,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: borderColor, width: 1),
+                  ),
+                ),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 64,
-                      child: Text(
-                        formatSynchroDayMonth(tasks[i].dueDate),
-                        style: TextStyle(
-                          color: mutedInk,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: synchroStatusStyle(tasks[i].status, isDark).bg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tasks[i].title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: synchroStatusStyle(
-                                    tasks[i].status,
-                                    isDark,
-                                  ).fg,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
-                                ),
-                              ),
+                    for (final day in days)
+                      SizedBox(
+                        width: colWidth,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${tasks[i].progress}%',
+                            decoration: day == today
+                                ? BoxDecoration(
+                                    color: primaryInk,
+                                    borderRadius: BorderRadius.circular(6),
+                                  )
+                                : null,
+                            child: Text(
+                              formatSynchroDayMonth(day),
                               style: TextStyle(
-                                color: synchroStatusStyle(
-                                  tasks[i].status,
-                                  isDark,
-                                ).fg,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                                color: day == today
+                                    ? (isDark
+                                        ? AppPalette.synchroBlack
+                                        : Colors.white)
+                                    : mutedInk,
+                                fontSize: 11,
+                                fontWeight: day == today
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ],
+              const SizedBox(height: 8),
+              for (var i = 0; i < tasks.length; i++) ...[
+                Builder(
+                  builder: (context) {
+                    final task = tasks[i];
+                    final taskDay = _norm(task.dueDate);
+                    var idx = days.indexWhere((d) => d == taskDay);
+                    if (idx < 0) {
+                      idx = taskDay.isBefore(days.first) ? 0 : totalDays - 1;
+                    }
+                    final barStart = (idx * colWidth + 6).clamp(
+                      6.0,
+                      totalWidth - 156.0,
+                    );
+                    final style = synchroStatusStyle(task.status, isDark);
+
+                    return SizedBox(
+                      height: 44,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Row(
+                              children: [
+                                for (var c = 0; c < totalDays; c++)
+                                  Container(
+                                    width: colWidth,
+                                    decoration: BoxDecoration(
+                                      border: c > 0
+                                          ? Border(
+                                              left: BorderSide(
+                                                color: borderColor.withValues(
+                                                  alpha: 0.45,
+                                                ),
+                                                width: 0.8,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Positioned(
+                            left: barStart,
+                            top: 4,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => onTapTask(task),
+                                child: Container(
+                                  width: 148,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: style.bg,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: style.fg.withValues(alpha: 0.28),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          task.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: style.fg,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${task.progress}%',
+                                        style: TextStyle(
+                                          color: style.fg,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
       ),
     );
   }

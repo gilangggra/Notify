@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,9 +31,17 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
   final titleCtrl = TextEditingController();
   final descCtrl = TextEditingController();
   final commentCtrl = TextEditingController();
-  final sectionTitleCtrl = TextEditingController(text: 'Our Design Process');
-  final newSubtaskCtrl = TextEditingController();
-  final pendingSubtasks = <String>[];
+  final sectionEntries = <({
+    TextEditingController titleCtrl,
+    TextEditingController subtaskCtrl,
+    List<String> items,
+  })>[
+    (
+      titleCtrl: TextEditingController(text: 'Our Design Process'),
+      subtaskCtrl: TextEditingController(),
+      items: <String>[],
+    ),
+  ];
   bool showSectionBuilder = false;
 
   String? selectedProjectId =
@@ -40,8 +49,12 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
   SynchroTaskStatus status = initialStatus;
   SynchroPriority priority = SynchroPriority.urgent;
   DateTime dueDate = initialDueDate ?? DateTime.now();
-  String selectedTag = 'Dashboard';
+  final selectedTags = <String>{'Dashboard'};
   final selectedAssignees = <String>{actorName};
+  String? pickedAttachmentName;
+  String? pickedAttachmentSize;
+  String? pickedAttachmentPath;
+  String? mentionQuery;
   String? errorText;
 
   const availableTags = [
@@ -58,6 +71,10 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
     'Joe Tesla',
     'Tania',
   }.toList();
+  final mentionHandles = candidateNames
+      .map((n) => n.toLowerCase().replaceAll(' ', ''))
+      .toSet()
+      .toList();
 
   return showGeneralDialog<SynchroTaskModel>(
     context: context,
@@ -276,45 +293,153 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                 icon: Icons.label_outline_rounded,
                                 label: 'Tags',
                                 mutedInk: mutedInk,
-                                child: PopupMenuButton<String>(
-                                  tooltip: 'Pilih Tag',
-                                  onSelected: (v) =>
-                                      setState(() => selectedTag = v),
-                                  itemBuilder: (_) => [
-                                    for (final t in availableTags)
-                                      PopupMenuItem(value: t, child: Text(t)),
-                                  ],
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: softFill,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          selectedTag,
-                                          style: TextStyle(
-                                            color: primaryInk,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w500,
-                                          ),
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    for (final tag in selectedTags)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          size: 15,
-                                          color: mutedInk,
+                                        decoration: BoxDecoration(
+                                          color: softFill,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: borderColor),
                                         ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              tag,
+                                              style: TextStyle(
+                                                color: primaryInk,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                            if (selectedTags.length > 1) ...[
+                                              const SizedBox(width: 4),
+                                              InkWell(
+                                                onTap: () => setState(
+                                                  () => selectedTags.remove(tag),
+                                                ),
+                                                child: Icon(
+                                                  Icons.close,
+                                                  size: 13,
+                                                  color: mutedInk,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    PopupMenuButton<String>(
+                                      tooltip: 'Pilih Tag',
+                                      onSelected: (v) =>
+                                          setState(() => selectedTags.add(v)),
+                                      itemBuilder: (_) => [
+                                        for (final t in availableTags)
+                                          PopupMenuItem(value: t, child: Text(t)),
                                       ],
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: softFill,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.add_rounded,
+                                              size: 14,
+                                              color: mutedInk,
+                                            ),
+                                            const SizedBox(width: 2),
+                                            Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              size: 14,
+                                              color: mutedInk,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (projects.isNotEmpty)
+                                _ModalPropRow(
+                                  icon: Icons.folder_outlined,
+                                  label: 'Project',
+                                  mutedInk: mutedInk,
+                                  child: PopupMenuButton<String>(
+                                    tooltip: 'Pilih Project',
+                                    onSelected: (v) => setState(
+                                      () => selectedProjectId =
+                                          v == '__none__' ? null : v,
+                                    ),
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(
+                                        value: '__none__',
+                                        child: Text('Tanpa Proyek'),
+                                      ),
+                                      const PopupMenuDivider(),
+                                      for (final p in projects)
+                                        PopupMenuItem(
+                                          value: p.id,
+                                          child: Text(p.title),
+                                        ),
+                                    ],
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: softFill,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: borderColor),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              projects
+                                                      .where((p) =>
+                                                          p.id ==
+                                                          selectedProjectId)
+                                                      .firstOrNull
+                                                      ?.title ??
+                                                  'Tanpa Proyek',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: primaryInk,
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 15,
+                                            color: mutedInk,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                               _ModalPropRow(
                                 icon: Icons.outlined_flag_rounded,
                                 label: 'Priority',
@@ -337,6 +462,123 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                     priority: priority,
                                     compact: true,
                                   ),
+                                ),
+                              ),
+                              _ModalPropRow(
+                                icon: Icons.attach_file_rounded,
+                                label: 'Attachment',
+                                mutedInk: mutedInk,
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (pickedAttachmentName != null)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: softFill,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(color: borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.insert_drive_file_outlined,
+                                              size: 13,
+                                              color: primaryInk,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                maxWidth: 150,
+                                              ),
+                                              child: Text(
+                                                pickedAttachmentName!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: primaryInk,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            InkWell(
+                                              onTap: () => setState(() {
+                                                pickedAttachmentName = null;
+                                                pickedAttachmentSize = null;
+                                                pickedAttachmentPath = null;
+                                              }),
+                                              child: Icon(
+                                                Icons.close,
+                                                size: 13,
+                                                color: mutedInk,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(6),
+                                      onTap: () async {
+                                        final res = await FilePicker.platform
+                                            .pickFiles();
+                                        if (res == null || res.files.isEmpty) {
+                                          return;
+                                        }
+                                        final file = res.files.first;
+                                        final sizeKb =
+                                            (file.size / 1024).clamp(1, 999999);
+                                        setState(() {
+                                          pickedAttachmentName = file.name;
+                                          pickedAttachmentSize = sizeKb >= 1024
+                                              ? '${(sizeKb / 1024).toStringAsFixed(1)} MB'
+                                              : '${sizeKb.round()} KB';
+                                          pickedAttachmentPath = file.path;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: softFill,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(color: borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.add_rounded,
+                                              size: 14,
+                                              color: mutedInk,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              pickedAttachmentName == null
+                                                  ? 'Add file'
+                                                  : 'Ganti file',
+                                              style: TextStyle(
+                                                color: mutedInk,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -428,101 +670,204 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                 ),
                               ),
                               if (showSectionBuilder) ...[
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: softFill,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: borderColor),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      TextField(
-                                        controller: sectionTitleCtrl,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        decoration: const InputDecoration(
-                                          labelText: 'Nama Section',
-                                          isDense: true,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextField(
-                                              controller: newSubtaskCtrl,
-                                              style:
-                                                  const TextStyle(fontSize: 12),
-                                              decoration: const InputDecoration(
-                                                hintText: 'Tambah subtask...',
-                                                isDense: true,
-                                              ),
-                                            ),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Tambahkan subtask',
-                                            onPressed: () {
-                                              final clean =
-                                                  newSubtaskCtrl.text.trim();
-                                              if (clean.isEmpty) return;
-                                              setState(() {
-                                                pendingSubtasks.add(clean);
-                                                newSubtaskCtrl.clear();
-                                              });
-                                            },
-                                            icon: const Icon(
-                                              Icons.add_circle_outline,
-                                              size: 20,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      for (var i = 0;
-                                          i < pendingSubtasks.length;
-                                          i++)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 4),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons.check_box_outline_blank,
-                                                size: 15,
-                                                color: mutedInk,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child: Text(
-                                                  pendingSubtasks[i],
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                  ),
+                                for (var sIdx = 0;
+                                    sIdx < sectionEntries.length;
+                                    sIdx++) ...[
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: softFill,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                controller: sectionEntries[sIdx]
+                                                    .titleCtrl,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                  labelText: 'Nama Section',
+                                                  isDense: true,
                                                 ),
                                               ),
-                                              InkWell(
-                                                onTap: () => setState(
-                                                  () => pendingSubtasks
-                                                      .removeAt(i),
+                                            ),
+                                            if (sectionEntries.length > 1)
+                                              IconButton(
+                                                tooltip: 'Hapus section',
+                                                onPressed: () => setState(
+                                                  () => sectionEntries
+                                                      .removeAt(sIdx),
                                                 ),
-                                                child: Icon(
+                                                icon: Icon(
                                                   Icons.close,
-                                                  size: 14,
+                                                  size: 16,
                                                   color: mutedInk,
                                                 ),
                                               ),
-                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                controller: sectionEntries[sIdx]
+                                                    .subtaskCtrl,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                  hintText: 'Tambah subtask...',
+                                                  isDense: true,
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Tambahkan subtask',
+                                              onPressed: () {
+                                                final ctrl =
+                                                    sectionEntries[sIdx]
+                                                        .subtaskCtrl;
+                                                final clean = ctrl.text.trim();
+                                                if (clean.isEmpty) return;
+                                                setState(() {
+                                                  sectionEntries[sIdx]
+                                                      .items
+                                                      .add(clean);
+                                                  ctrl.clear();
+                                                });
+                                              },
+                                              icon: const Icon(
+                                                Icons.add_circle_outline,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        for (var i = 0;
+                                            i <
+                                                sectionEntries[sIdx]
+                                                    .items
+                                                    .length;
+                                            i++)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.check_box_outline_blank,
+                                                  size: 15,
+                                                  color: mutedInk,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    sectionEntries[sIdx]
+                                                        .items[i],
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  onTap: () => setState(
+                                                    () => sectionEntries[sIdx]
+                                                        .items
+                                                        .removeAt(i),
+                                                  ),
+                                                  child: Icon(
+                                                    Icons.close,
+                                                    size: 14,
+                                                    color: mutedInk,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => setState(() {
+                                      sectionEntries.add((
+                                        titleCtrl: TextEditingController(
+                                          text:
+                                              'Section ${sectionEntries.length + 1}',
+                                        ),
+                                        subtaskCtrl: TextEditingController(),
+                                        items: <String>[],
+                                      ));
+                                    }),
+                                    icon: const Icon(Icons.add_rounded, size: 15),
+                                    label: const Text(
+                                      'Add Another Section',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                              if (mentionQuery != null)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: softFill,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      for (final handle in mentionHandles.where(
+                                        (h) => h.contains(mentionQuery!),
+                                      ))
+                                        ActionChip(
+                                          label: Text(
+                                            '@$handle',
+                                            style:
+                                                const TextStyle(fontSize: 11.5),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: () {
+                                            final nextText = commentCtrl.text
+                                                .replaceFirst(
+                                              RegExp(r'@\w*$'),
+                                              '@$handle ',
+                                            );
+                                            commentCtrl.value =
+                                                TextEditingValue(
+                                              text: nextText,
+                                              selection:
+                                                  TextSelection.collapsed(
+                                                offset: nextText.length,
+                                              ),
+                                            );
+                                            setState(() => mentionQuery = null);
+                                          },
                                         ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                              ],
                               const SizedBox(height: 6),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -540,6 +885,14 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                       maxLines: 2,
                                       minLines: 1,
                                       style: const TextStyle(fontSize: 12.5),
+                                      onChanged: (value) {
+                                        final m = RegExp(r'@(\w*)$')
+                                            .firstMatch(value);
+                                        final nextQ = m?.group(1)?.toLowerCase();
+                                        if (nextQ != mentionQuery) {
+                                          setState(() => mentionQuery = nextQ);
+                                        }
+                                      },
                                       decoration: InputDecoration(
                                         hintText: 'Add a comment',
                                         isDense: true,
@@ -688,22 +1041,37 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                           status == SynchroTaskStatus.done
                                               ? 100
                                               : 0,
-                                      tags: [selectedTag],
+                                      tags: selectedTags.toList(),
                                       assignees: selectedAssignees.toList(),
                                       dueDate: dueDate,
+                                      attachmentName: pickedAttachmentName,
+                                      attachmentSize: pickedAttachmentSize,
                                       actorName: actorName,
                                     );
-                                    for (var i = 0;
-                                        i < pendingSubtasks.length;
-                                        i++) {
-                                      await repo.addSubtask(
-                                        taskId: created.id,
+                                    if (pickedAttachmentName != null) {
+                                      await repo.addAttachment(
+                                        targetType: 'task',
+                                        targetId: created.id,
                                         workspaceId: workspace.id,
-                                        title: pendingSubtasks[i],
-                                        sectionTitle:
-                                            sectionTitleCtrl.text.trim(),
-                                        sortOrder: i,
+                                        fileName: pickedAttachmentName!,
+                                        fileSize:
+                                            pickedAttachmentSize ?? '1.0 MB',
+                                        filePath: pickedAttachmentPath,
                                       );
+                                    }
+                                    var sortIdx = 0;
+                                    for (final sec in sectionEntries) {
+                                      final secTitle =
+                                          sec.titleCtrl.text.trim();
+                                      for (final subTitle in sec.items) {
+                                        await repo.addSubtask(
+                                          taskId: created.id,
+                                          workspaceId: workspace.id,
+                                          title: subTitle,
+                                          sectionTitle: secTitle,
+                                          sortOrder: sortIdx++,
+                                        );
+                                      }
                                     }
                                     final initComment = commentCtrl.text.trim();
                                     if (initComment.isNotEmpty) {
@@ -1167,6 +1535,210 @@ Future<SynchroMeetingModel?> showScheduleSynchroMeetingSheet({
                 ],
               ),
             ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Popup modal untuk melihat, mengedit, atau menghapus jadwal Meeting yang diketuk di Task Calendar.
+Future<void> showMeetingDetailPopup({
+  required BuildContext context,
+  required WidgetRef ref,
+  required SynchroMeetingModel meeting,
+  bool canEdit = true,
+}) async {
+  final titleCtrl = TextEditingController(text: meeting.title);
+  final timeCtrl = TextEditingController(text: meeting.timeRange);
+  DateTime meetingDate = meeting.meetingDate;
+  String? errorText;
+
+  await showSynchroPopupDialog<void>(
+    context: context,
+    barrierLabel: meeting.title,
+    maxWidth: 460,
+    maxHeight: 440,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final borderColor = isDark
+            ? AppPalette.synchroBorderDark
+            : AppPalette.synchroBorderLight;
+        final primaryInk =
+            isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+        final mutedInk =
+            isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SynchroPopupHeader(
+              title: 'Detail Meeting',
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: titleCtrl,
+                      readOnly: !canEdit,
+                      decoration: InputDecoration(
+                        labelText: 'Topik meeting',
+                        errorText: errorText,
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: !canEdit
+                                ? null
+                                : () async {
+                                    final picked = await showDatePicker(
+                                      context: dialogContext,
+                                      initialDate: meetingDate,
+                                      firstDate: DateTime(2020),
+                                      lastDate: DateTime(2035),
+                                    );
+                                    if (picked != null) {
+                                      setState(() => meetingDate = picked);
+                                    }
+                                  },
+                            icon: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                            ),
+                            label: Text(formatShortIndonesianDate(meetingDate)),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: TextField(
+                            controller: timeCtrl,
+                            readOnly: !canEdit,
+                            decoration: const InputDecoration(
+                              labelText: 'Jam',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (meeting.participants.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Text(
+                            'Peserta:',
+                            style: TextStyle(color: mutedInk, fontSize: 12),
+                          ),
+                          const SizedBox(width: 8),
+                          SynchroAvatarStack(
+                            names: meeting.participants,
+                            size: 24,
+                            maxVisible: 4,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (canEdit) ...[
+              Divider(height: 1, thickness: 1, color: borderColor),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppPalette.synchroRedFg,
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: () async {
+                        await ref
+                            .read(synchroRepositoryProvider)
+                            .deleteMeeting(meeting.id);
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop();
+                        }
+                      },
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                      label: const Text('Hapus'),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: primaryInk,
+                            side: BorderSide(color: borderColor),
+                            minimumSize: const Size(0, 34),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primaryInk,
+                            foregroundColor:
+                                isDark ? AppPalette.synchroBlack : Colors.white,
+                            minimumSize: const Size(0, 34),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () async {
+                            final clean = titleCtrl.text.trim();
+                            if (clean.isEmpty) {
+                              setState(
+                                () => errorText = 'Topik meeting wajib diisi.',
+                              );
+                              return;
+                            }
+                            await ref
+                                .read(synchroRepositoryProvider)
+                                .updateMeeting(
+                                  id: meeting.id,
+                                  title: clean,
+                                  meetingDate: meetingDate,
+                                  timeRange: timeCtrl.text,
+                                );
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                          },
+                          child: const Text('Save'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         );
       },
