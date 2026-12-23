@@ -6,6 +6,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
@@ -474,74 +475,114 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (pickedAttachmentName != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: softFill,
+                                      Material(
+                                        color: softFill,
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: InkWell(
                                           borderRadius:
                                               BorderRadius.circular(6),
-                                          border: Border.all(color: borderColor),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.insert_drive_file_outlined,
-                                              size: 13,
-                                              color: primaryInk,
+                                          onTap: () =>
+                                              showSynchroAttachmentPreviewPopup(
+                                            context: dialogContext,
+                                            fileName: pickedAttachmentName!,
+                                            fileSize:
+                                                pickedAttachmentSize ?? '1 KB',
+                                            filePath: pickedAttachmentPath,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
                                             ),
-                                            const SizedBox(width: 4),
-                                            ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth: 150,
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: borderColor,
                                               ),
-                                              child: Text(
-                                                pickedAttachmentName!,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: primaryInk,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w500,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.visibility_outlined,
+                                                  size: 13,
+                                                  color: AppPalette
+                                                      .synchroBlueFg,
                                                 ),
-                                              ),
+                                                const SizedBox(width: 4),
+                                                ConstrainedBox(
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                    maxWidth: 150,
+                                                  ),
+                                                  child: Text(
+                                                    pickedAttachmentName!,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: primaryInk,
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      decoration: TextDecoration
+                                                          .underline,
+                                                      decorationColor:
+                                                          mutedInk,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (pickedAttachmentSize !=
+                                                    null) ...[
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    '($pickedAttachmentSize)',
+                                                    style: TextStyle(
+                                                      color: mutedInk,
+                                                      fontSize: 11,
+                                                    ),
+                                                  ),
+                                                ],
+                                                const SizedBox(width: 5),
+                                                InkWell(
+                                                  onTap: () => setState(() {
+                                                    pickedAttachmentName = null;
+                                                    pickedAttachmentSize = null;
+                                                    pickedAttachmentPath = null;
+                                                  }),
+                                                  child: Icon(
+                                                    Icons.close,
+                                                    size: 13,
+                                                    color: mutedInk,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 4),
-                                            InkWell(
-                                              onTap: () => setState(() {
-                                                pickedAttachmentName = null;
-                                                pickedAttachmentSize = null;
-                                                pickedAttachmentPath = null;
-                                              }),
-                                              child: Icon(
-                                                Icons.close,
-                                                size: 13,
-                                                color: mutedInk,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
                                       ),
                                     InkWell(
                                       borderRadius: BorderRadius.circular(6),
                                       onTap: () async {
                                         final res = await FilePicker.platform
-                                            .pickFiles();
+                                            .pickFiles(withData: true);
                                         if (res == null || res.files.isEmpty) {
                                           return;
                                         }
                                         final file = res.files.first;
                                         final sizeKb =
                                             (file.size / 1024).clamp(1, 999999);
+                                        final savedPath =
+                                            await persistPickedAttachmentPath(
+                                          file,
+                                        );
                                         setState(() {
                                           pickedAttachmentName = file.name;
                                           pickedAttachmentSize = sizeKb >= 1024
                                               ? '${(sizeKb / 1024).toStringAsFixed(1)} MB'
                                               : '${sizeKb.round()} KB';
-                                          pickedAttachmentPath = file.path;
+                                          pickedAttachmentPath = savedPath;
                                         });
                                       },
                                       child: Container(
@@ -1044,8 +1085,6 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                       tags: selectedTags.toList(),
                                       assignees: selectedAssignees.toList(),
                                       dueDate: dueDate,
-                                      attachmentName: pickedAttachmentName,
-                                      attachmentSize: pickedAttachmentSize,
                                       actorName: actorName,
                                     );
                                     if (pickedAttachmentName != null) {
