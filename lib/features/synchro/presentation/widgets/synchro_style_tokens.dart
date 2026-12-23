@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 
-/// Warna badge status bergaya Synchro: pill pastel dengan titik warna di kiri.
-({Color bg, Color fg, String label}) synchroStatusStyle(
+/// Warna & ikon badge status bergaya Synchro (To-do, In Progress, In Review, Completed).
+({Color bg, Color fg, String label, IconData icon}) synchroStatusStyle(
   SynchroTaskStatus status,
   bool isDark,
 ) {
@@ -13,21 +13,25 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
         bg: isDark ? AppPalette.synchroSoftFillDark : const Color(0xFFF3F4F6),
         fg: isDark ? const Color(0xFFD4D4D8) : const Color(0xFF52525B),
         label: 'To-do',
+        icon: Icons.adjust_rounded,
       ),
     SynchroTaskStatus.inProgress => (
         bg: isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg,
         fg: isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
         label: 'In Progress',
+        icon: Icons.donut_large_rounded,
       ),
     SynchroTaskStatus.review => (
         bg: isDark ? AppPalette.synchroPeachBgDark : const Color(0xFFFFF7ED),
         fg: isDark ? AppPalette.synchroPeachFgDark : const Color(0xFFD97706),
         label: 'In Review',
+        icon: Icons.wb_sunny_outlined,
       ),
     SynchroTaskStatus.done => (
         bg: isDark ? AppPalette.synchroGreenBgDark : AppPalette.synchroGreenBg,
         fg: isDark ? AppPalette.synchroGreenFgDark : AppPalette.synchroGreenFg,
         label: 'Completed',
+        icon: Icons.task_outlined,
       ),
   };
 }
@@ -56,15 +60,15 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
   };
 }
 
-/// Warna bar progress mengikuti referensi Synchro (coral <= 35%, amber < 100%, hijau 100%).
+/// Warna bar progress mengikuti referensi Synchro Kanban (teal/slate konsisten).
 Color synchroProgressColor(int progress, SynchroTaskStatus status) {
   if (status == SynchroTaskStatus.done || progress >= 100) {
-    return const Color(0xFF22C55E);
+    return const Color(0xFF3E7B74);
   }
-  if (progress <= 35) {
-    return const Color(0xFFF87171);
+  if (progress <= 0) {
+    return const Color(0xFFE5E7EB);
   }
-  return const Color(0xFFF59E0B);
+  return const Color(0xFF3E7B74);
 }
 
 /// Pasangan warna chip Assignee (indigo pastel, hijau mint pastel, amber pastel, peach).
@@ -145,22 +149,23 @@ class SynchroStatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: style.fg,
-              shape: BoxShape.circle,
-            ),
+          Icon(
+            style.icon,
+            size: compact ? 13 : 15,
+            color: style.fg,
           ),
-          const SizedBox(width: 6),
-          Text(
-            style.label,
-            style: TextStyle(
-              color: style.fg,
-              fontSize: compact ? 11.5 : 12.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.1,
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              style.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: style.fg,
+                fontSize: compact ? 11 : 12.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
+              ),
             ),
           ),
           if (count != null) ...[
@@ -220,6 +225,73 @@ class SynchroPriorityPill extends StatelessWidget {
           fontSize: compact ? 11 : 12,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+}
+
+/// Ikon sinyal 3-bar prioritas dalam kotak border seperti pada kartu Kanban referensi
+/// (Urgent = 3 bar merah, Medium = 2 bar biru, Normal = bar abu-abu netral).
+class SynchroPriorityBarsIcon extends StatelessWidget {
+  const SynchroPriorityBarsIcon({
+    super.key,
+    required this.priority,
+  });
+
+  final SynchroPriority priority;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final inactiveColor =
+        isDark ? const Color(0xFF3F3F46) : const Color(0xFFD4D4D8);
+
+    final (activeCount, activeColor) = switch (priority) {
+      SynchroPriority.urgent => (
+          3,
+          isDark ? AppPalette.synchroRedFgDark : AppPalette.synchroRedFg,
+        ),
+      SynchroPriority.medium => (
+          2,
+          isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
+        ),
+      SynchroPriority.normal => (
+          1,
+          isDark ? AppPalette.synchroMutedDark : const Color(0xFF71717A),
+        ),
+    };
+
+    const heights = [5.0, 8.0, 11.0];
+
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 2),
+            Container(
+              width: 2.5,
+              height: heights[i],
+              decoration: BoxDecoration(
+                color: i < activeCount ? activeColor : inactiveColor,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
