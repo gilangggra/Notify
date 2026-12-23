@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +10,7 @@ import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
@@ -82,6 +81,7 @@ class _SynchroTaskDetailScreenState
   String? _replyParentAuthor;
   String? _pendingCommentAttachmentName;
   String? _pendingCommentAttachmentSize;
+  String? _pendingCommentAttachmentPath;
 
   @override
   void initState() {
@@ -103,38 +103,6 @@ class _SynchroTaskDetailScreenState
     _subtaskNoteCtrl.dispose();
     _sectionCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _downloadAttachment({
-    required String fileName,
-    String? filePath,
-  }) async {
-    try {
-      Uint8List bytes;
-      if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
-        bytes = await File(filePath).readAsBytes();
-      } else {
-        bytes = Uint8List.fromList(
-          utf8.encode('Synchro Attachment: $fileName\n'),
-        );
-      }
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Simpan $fileName',
-        fileName: fileName,
-        bytes: bytes,
-      );
-      if (!mounted) return;
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$fileName berhasil disimpan.')),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$fileName siap diakses.')),
-      );
-    }
   }
 
   Future<void> _downloadAllSummary({
@@ -181,15 +149,18 @@ class _SynchroTaskDetailScreenState
   }
 
   Future<void> _pickCommentAttachment() async {
-    final res = await FilePicker.platform.pickFiles();
+    final res = await FilePicker.platform.pickFiles(withData: true);
     if (res == null || res.files.isEmpty || !mounted) return;
     final file = res.files.first;
     final sizeKb = (file.size / 1024).clamp(1, 999999);
+    final savedPath = await persistPickedAttachmentPath(file);
+    if (!mounted) return;
     setState(() {
       _pendingCommentAttachmentName = file.name;
       _pendingCommentAttachmentSize = sizeKb >= 1024
           ? '${(sizeKb / 1024).toStringAsFixed(1)} MB'
           : '${sizeKb.round()} KB';
+      _pendingCommentAttachmentPath = savedPath;
     });
   }
 
@@ -322,20 +293,21 @@ class _SynchroTaskDetailScreenState
   }
 
   Future<void> _pickAndAttachFile(SynchroTaskModel task) async {
-    final res = await FilePicker.platform.pickFiles();
+    final res = await FilePicker.platform.pickFiles(withData: true);
     if (res == null || res.files.isEmpty) return;
     final picked = res.files.first;
     final bytes = picked.size;
     final sizeLabel = bytes >= 1024 * 1024
         ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB'
         : '${(bytes / 1024).clamp(1, 999).round()} KB';
+    final savedPath = await persistPickedAttachmentPath(picked);
     await ref.read(synchroRepositoryProvider).addAttachment(
           targetType: 'task',
           targetId: task.id,
           workspaceId: task.workspaceId,
           fileName: picked.name,
           fileSize: sizeLabel,
-          filePath: picked.path,
+          filePath: savedPath,
         );
   }
 
@@ -481,7 +453,31 @@ class _SynchroTaskDetailScreenState
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
         children: [
-          // Title Row + Priority badge + New Subtask CTA (00:11 - 00:12)
+          // Cover / Image Icon Box (sesuai screenshot detail)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: canEdit ? () => _pickAndAttachFile(task) : null,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 20,
+                  color: mutedInk,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Title Row + Priority badge + New Subtask CTA
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -552,9 +548,9 @@ class _SynchroTaskDetailScreenState
           ),
           const SizedBox(height: 16),
 
-          // Key-Value Properties Table (00:12)
+          // Key-Value Properties Table
           _DetailPropertyRow(
-            icon: Icons.track_changes_outlined,
+            icon: Icons.check_circle_outline_rounded,
             label: 'Status',
             mutedInk: mutedInk,
             child: PopupMenuButton<SynchroTaskStatus>(
@@ -577,7 +573,25 @@ class _SynchroTaskDetailScreenState
                     child: SynchroStatusPill(status: s, compact: true),
                   ),
               ],
-              child: SynchroStatusPill(status: task.status, compact: true),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    synchroStatusStyle(task.status, isDark).icon,
+                    size: 16,
+                    color: primaryInk,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    task.status.label,
+                    style: TextStyle(
+                      color: primaryInk,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           _DetailPropertyRow(
@@ -789,7 +803,7 @@ class _SynchroTaskDetailScreenState
                     controller: _descCtrl,
                     readOnly: !canEdit,
                     maxLines: 3,
-                    minLines: 1,
+                    minLines: 2,
                     style: TextStyle(color: primaryInk, fontSize: 12.5),
                     decoration: InputDecoration(
                       hintText: 'Tulis deskripsi tugas...',
@@ -816,33 +830,22 @@ class _SynchroTaskDetailScreenState
           ),
           const SizedBox(height: 16),
 
-          // Attachment Section (00:12)
+          // Attachment Section
           Row(
             children: [
+              Icon(Icons.link_rounded, size: 16, color: mutedInk),
+              const SizedBox(width: 6),
               Text(
                 'Attachment ($totalAttachments)',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 14.5,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const Spacer(),
-              if (canEdit)
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: primaryInk,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  onPressed: () => _pickAndAttachFile(task),
-                  icon: const Icon(Icons.attach_file_rounded, size: 15),
-                  label: const Text(
-                    'Add file',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
               if (totalAttachments > 0)
-                TextButton(
-                  onPressed: () => _downloadAllSummary(
+                InkWell(
+                  onTap: () => _downloadAllSummary(
                     task: task,
                     attachments: attachments,
                   ),
@@ -852,12 +855,14 @@ class _SynchroTaskDetailScreenState
                       color: AppPalette.synchroBlueFg,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppPalette.synchroBlueFg,
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (totalAttachments == 0)
             InkWell(
               onTap: canEdit ? () => _pickAndAttachFile(task) : null,
@@ -897,7 +902,13 @@ class _SynchroTaskDetailScreenState
                       borderColor: borderColor,
                       primaryInk: primaryInk,
                       mutedInk: mutedInk,
-                      onDownload: () => _downloadAttachment(
+                      onTap: () => showSynchroAttachmentPreviewPopup(
+                        context: context,
+                        fileName: task.attachmentName!,
+                        fileSize: task.attachmentSize ?? '1.2 MB',
+                      ),
+                      onDownload: () => saveSynchroAttachmentCopy(
+                        context: context,
                         fileName: task.attachmentName!,
                       ),
                     ),
@@ -909,7 +920,14 @@ class _SynchroTaskDetailScreenState
                       borderColor: borderColor,
                       primaryInk: primaryInk,
                       mutedInk: mutedInk,
-                      onDownload: () => _downloadAttachment(
+                      onTap: () => showSynchroAttachmentPreviewPopup(
+                        context: context,
+                        fileName: att.fileName,
+                        fileSize: att.fileSize,
+                        filePath: att.filePath,
+                      ),
+                      onDownload: () => saveSynchroAttachmentCopy(
+                        context: context,
                         fileName: att.fileName,
                         filePath: att.filePath,
                       ),
@@ -920,46 +938,76 @@ class _SynchroTaskDetailScreenState
                           : null,
                     ),
                   ],
+                  if (canEdit)
+                    InkWell(
+                      onTap: () => _pickAndAttachFile(task),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: softFill,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Icon(Icons.add_rounded, size: 18, color: mutedInk),
+                      ),
+                    ),
                 ],
               ),
             ),
           const SizedBox(height: 18),
+          Divider(height: 1, thickness: 1, color: borderColor),
+          const SizedBox(height: 14),
 
-          // Underline Tabs: Subtasks | Comments | Activities (00:12)
-          Container(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: borderColor, width: 1)),
-            ),
-            child: Row(
-              children: [
-                _UnderlineTabButton(
-                  label: 'Subtasks',
-                  count: subtasks.length,
-                  isActive: _activeTabIndex == 0,
-                  primaryInk: primaryInk,
-                  mutedInk: mutedInk,
-                  onTap: () => setState(() => _activeTabIndex = 0),
+          // Segmented Pill Tabs: Subtasks | Comments | Activities (sesuai screenshot)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: softFill,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderColor, width: 1),
                 ),
-                _UnderlineTabButton(
-                  label: 'Comments',
-                  count: comments.length,
-                  isActive: _activeTabIndex == 1,
-                  primaryInk: primaryInk,
-                  mutedInk: mutedInk,
-                  onTap: () => setState(() => _activeTabIndex = 1),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _SegmentedDetailTabButton(
+                      label: 'Subtasks',
+                      count: 0,
+                      isActive: _activeTabIndex == 0,
+                      cardBg: cardBg,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() => _activeTabIndex = 0),
+                    ),
+                    _SegmentedDetailTabButton(
+                      label: 'Comments',
+                      count: comments.length,
+                      isActive: _activeTabIndex == 1,
+                      cardBg: cardBg,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() => _activeTabIndex = 1),
+                    ),
+                    _SegmentedDetailTabButton(
+                      label: 'Activities',
+                      count: activities.length,
+                      isActive: _activeTabIndex == 2,
+                      cardBg: cardBg,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() => _activeTabIndex = 2),
+                    ),
+                  ],
                 ),
-                _UnderlineTabButton(
-                  label: 'Activities',
-                  count: activities.length,
-                  isActive: _activeTabIndex == 2,
-                  primaryInk: primaryInk,
-                  mutedInk: mutedInk,
-                  onTap: () => setState(() => _activeTabIndex = 2),
-                ),
-              ],
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
@@ -1011,6 +1059,7 @@ class _SynchroTaskDetailScreenState
     required Color primaryInk,
     required Color mutedInk,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final grouped = <String, List<SynchroSubtaskModel>>{};
     for (final s in subtasks) {
       grouped.putIfAbsent(s.sectionTitle, () => []).add(s);
@@ -1048,102 +1097,183 @@ class _SynchroTaskDetailScreenState
           )
         else
           for (final entry in grouped.entries)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: softFill,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   InkWell(
                     onTap: () =>
                         setState(() => _sectionExpanded = !_sectionExpanded),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            entry.key,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              entry.key,
+                              style: TextStyle(
+                                color: primaryInk,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 78,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: (task.progress.clamp(0, 100)) / 100.0,
+                                minHeight: 4.5,
+                                backgroundColor: isDark
+                                    ? AppPalette.synchroBarTrackDark
+                                    : AppPalette.synchroBarTrackLight,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  synchroProgressColor(
+                                    task.progress,
+                                    task.status,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Progress : ${task.progress}%',
                             style: TextStyle(
-                              color: primaryInk,
-                              fontSize: 14,
+                              color: mutedInk,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ),
-                        Text(
-                          'Progress : ${task.progress}%',
-                          style: TextStyle(
+                          const SizedBox(width: 2),
+                          Icon(
+                            _sectionExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 18,
                             color: mutedInk,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          _sectionExpanded
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: mutedInk,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   if (_sectionExpanded) ...[
                     const SizedBox(height: 10),
                     for (final item in entry.value)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: borderColor),
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Checkbox(
-                              value: item.isDone,
-                              activeColor: primaryInk,
-                              visualDensity: VisualDensity.compact,
-                              onChanged: canEdit
-                                  ? (_) => ref
-                                      .read(synchroRepositoryProvider)
-                                      .toggleSubtask(item)
-                                  : null,
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12, right: 6),
+                              child: Icon(
+                                Icons.drag_indicator_rounded,
+                                size: 17,
+                                color: mutedInk.withValues(alpha: 0.6),
+                              ),
                             ),
                             Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                  8,
+                                  8,
+                                  10,
+                                  10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cardBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: borderColor),
+                                ),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      item.title,
-                                      style: TextStyle(
-                                        color: primaryInk,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        decoration: item.isDone
-                                            ? TextDecoration.lineThrough
-                                            : null,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Checkbox(
+                                          value: item.isDone,
+                                          activeColor: primaryInk,
+                                          visualDensity: VisualDensity.compact,
+                                          onChanged: canEdit
+                                              ? (_) => ref
+                                                  .read(
+                                                    synchroRepositoryProvider,
+                                                  )
+                                                  .toggleSubtask(item)
+                                              : null,
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            item.title,
+                                            style: TextStyle(
+                                              color: primaryInk,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              decoration: item.isDone
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                        if (canEdit) ...[
+                                          IconButton(
+                                            tooltip: 'Edit subtask',
+                                            icon: Icon(
+                                              Icons.edit_outlined,
+                                              size: 15,
+                                              color: mutedInk,
+                                            ),
+                                            constraints: const BoxConstraints(
+                                              minWidth: 28,
+                                              minHeight: 28,
+                                            ),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: () =>
+                                                _editSubtaskPopup(item),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Hapus subtask',
+                                            icon: Icon(
+                                              Icons.close,
+                                              size: 16,
+                                              color: mutedInk,
+                                            ),
+                                            constraints: const BoxConstraints(
+                                              minWidth: 28,
+                                              minHeight: 28,
+                                            ),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: () => ref
+                                                .read(synchroRepositoryProvider)
+                                                .deleteSubtask(item),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                     if (item.note.isNotEmpty) ...[
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'Note: ${item.note}',
-                                        style: TextStyle(
-                                          color: mutedInk,
-                                          fontSize: 11.5,
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        margin: const EdgeInsets.only(left: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 7,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: softFill,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          'Note: ${item.note}',
+                                          style: TextStyle(
+                                            color: mutedInk,
+                                            fontSize: 11.5,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1151,38 +1281,6 @@ class _SynchroTaskDetailScreenState
                                 ),
                               ),
                             ),
-                            if (canEdit) ...[
-                              IconButton(
-                                tooltip: 'Edit subtask',
-                                icon: Icon(
-                                  Icons.edit_outlined,
-                                  size: 15,
-                                  color: mutedInk,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 28,
-                                  minHeight: 28,
-                                ),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => _editSubtaskPopup(item),
-                              ),
-                              IconButton(
-                                tooltip: 'Hapus subtask',
-                                icon: Icon(
-                                  Icons.close,
-                                  size: 16,
-                                  color: mutedInk,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 28,
-                                  minHeight: 28,
-                                ),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => ref
-                                    .read(synchroRepositoryProvider)
-                                    .deleteSubtask(item),
-                              ),
-                            ],
                           ],
                         ),
                       ),
@@ -1358,27 +1456,42 @@ class _SynchroTaskDetailScreenState
             ),
             if (c.attachmentName != null) ...[
               const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isReply ? cardBg : softFill,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: borderColor),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => showSynchroAttachmentPreviewPopup(
+                  context: context,
+                  fileName: c.attachmentName!,
+                  fileSize: c.attachmentSize ?? '',
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.attach_file_rounded, size: 14, color: mutedInk),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        '${c.attachmentName!} (${c.attachmentSize ?? ""})',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: primaryInk, fontSize: 11.5),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isReply ? cardBg : softFill,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.attach_file_rounded, size: 14, color: mutedInk),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${c.attachmentName!} (${c.attachmentSize ?? ""})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppPalette.synchroBlueFg,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1478,32 +1591,63 @@ class _SynchroTaskDetailScreenState
         if (_pendingCommentAttachmentName != null)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: softFill,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: borderColor),
             ),
-            child: Row(
-              children: [
-                Icon(Icons.attach_file_rounded, size: 14, color: primaryInk),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '$_pendingCommentAttachmentName ($_pendingCommentAttachmentSize)',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: primaryInk, fontSize: 12),
-                  ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => showSynchroAttachmentPreviewPopup(
+                context: context,
+                fileName: _pendingCommentAttachmentName!,
+                fileSize: _pendingCommentAttachmentSize ?? '1 KB',
+                filePath: _pendingCommentAttachmentPath,
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.visibility_outlined,
+                      size: 14,
+                      color: AppPalette.synchroBlueFg,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '$_pendingCommentAttachmentName ($_pendingCommentAttachmentSize)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: primaryInk,
+                          fontSize: 12,
+                          decoration: TextDecoration.underline,
+                          decorationColor: mutedInk,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Preview',
+                      style: TextStyle(
+                        color: AppPalette.synchroBlueFg,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => setState(() {
+                        _pendingCommentAttachmentName = null;
+                        _pendingCommentAttachmentSize = null;
+                        _pendingCommentAttachmentPath = null;
+                      }),
+                      child: Icon(Icons.close, size: 15, color: mutedInk),
+                    ),
+                  ],
                 ),
-                InkWell(
-                  onTap: () => setState(() {
-                    _pendingCommentAttachmentName = null;
-                    _pendingCommentAttachmentSize = null;
-                  }),
-                  child: Icon(Icons.close, size: 15, color: mutedInk),
-                ),
-              ],
+              ),
             ),
           ),
         if (_showMentionSuggestions)
@@ -1591,6 +1735,7 @@ class _SynchroTaskDetailScreenState
                   _replyParentAuthor = null;
                   _pendingCommentAttachmentName = null;
                   _pendingCommentAttachmentSize = null;
+                  _pendingCommentAttachmentPath = null;
                 });
               },
               child: const Text('Save'),
@@ -1717,6 +1862,7 @@ class _AttachmentFileCard extends StatelessWidget {
     required this.borderColor,
     required this.primaryInk,
     required this.mutedInk,
+    this.onTap,
     this.onDownload,
     this.onDelete,
   });
@@ -1727,6 +1873,7 @@ class _AttachmentFileCard extends StatelessWidget {
   final Color borderColor;
   final Color primaryInk;
   final Color mutedInk;
+  final VoidCallback? onTap;
   final VoidCallback? onDownload;
   final VoidCallback? onDelete;
 
@@ -1734,90 +1881,107 @@ class _AttachmentFileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPdf = fileName.toLowerCase().endsWith('.pdf');
     return Container(
-      width: 220,
+      width: 244,
       margin: const EdgeInsets.only(right: 10),
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: borderColor, width: 1),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: isPdf ? AppPalette.synchroRedBg : AppPalette.synchroBlack,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              isPdf ? 'PDF' : 'FILE',
-              style: TextStyle(
-                color: isPdf ? AppPalette.synchroRedFg : Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap ?? onDownload,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color:
+                      isPdf ? AppPalette.synchroRedBg : AppPalette.synchroBlack,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  isPdf ? 'PDF' : 'FILE',
                   style: TextStyle(
-                    color: primaryInk,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    color: isPdf ? AppPalette.synchroRedFg : Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Row(
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      fileSize,
-                      style: TextStyle(color: mutedInk, fontSize: 11),
-                    ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: onDownload,
-                      child: Text(
-                        'Download file',
-                        style: TextStyle(
-                          color: AppPalette.synchroBlueFg,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: primaryInk,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          fileSize,
+                          style: TextStyle(color: mutedInk, fontSize: 11),
+                        ),
+                        InkWell(
+                          onTap: onDownload,
+                          child: Text(
+                            'Download file',
+                            style: TextStyle(
+                              color: AppPalette.synchroBlueFg,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              decoration: TextDecoration.underline,
+                              decorationColor: AppPalette.synchroBlueFg,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Hapus lampiran',
+                  icon: Icon(Icons.close, size: 15, color: mutedInk),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: onDelete,
+                ),
+            ],
           ),
-          if (onDelete != null)
-            IconButton(
-              tooltip: 'Hapus lampiran',
-              icon: Icon(Icons.close, size: 15, color: mutedInk),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-              onPressed: onDelete,
-            ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _UnderlineTabButton extends StatelessWidget {
-  const _UnderlineTabButton({
+class _SegmentedDetailTabButton extends StatelessWidget {
+  const _SegmentedDetailTabButton({
     required this.label,
     required this.count,
     required this.isActive,
+    required this.cardBg,
     required this.primaryInk,
     required this.mutedInk,
     required this.onTap,
@@ -1826,23 +1990,30 @@ class _UnderlineTabButton extends StatelessWidget {
   final String label;
   final int count;
   final bool isActive;
+  final Color cardBg;
   final Color primaryInk;
   final Color mutedInk;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: isActive ? primaryInk : Colors.transparent,
-              width: 2,
-            ),
-          ),
+          color: isActive ? cardBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: isActive
+              ? const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : const [],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1851,18 +2022,27 @@ class _UnderlineTabButton extends StatelessWidget {
               label,
               style: TextStyle(
                 color: isActive ? primaryInk : mutedInk,
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
             if (count > 0) ...[
               const SizedBox(width: 5),
-              Text(
-                '$count',
-                style: TextStyle(
-                  color: isActive ? primaryInk : mutedInk,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? mutedInk.withValues(alpha: 0.12)
+                      : cardBg.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    color: primaryInk,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

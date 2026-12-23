@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -358,7 +360,7 @@ void main() {
         ownerId: WorkspaceRepository.localGuestOwnerId,
         name: 'Synchro',
       );
-      await synchroRepo.createTask(
+      final task = await synchroRepo.createTask(
         workspaceId: ws.id,
         title: 'Sirien Dashboard',
         description: 'UI Testing',
@@ -367,6 +369,21 @@ void main() {
         progress: 25,
         dueDate: DateTime.now(),
         actorName: 'Gilang',
+      );
+      final tempDir = Directory.systemTemp.createTempSync('notify_att_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final sampleFile =
+          File('${tempDir.path}${Platform.pathSeparator}design_notes.md');
+      sampleFile.writeAsStringSync('# Design Notes\nWireframe siap ditinjau.');
+      await synchroRepo.addAttachment(
+        targetType: 'task',
+        targetId: task.id,
+        workspaceId: ws.id,
+        fileName: 'design_notes.md',
+        fileSize: '1 KB',
+        filePath: sampleFile.path,
       );
       await synchroRepo.createMeeting(
         workspaceId: ws.id,
@@ -467,6 +484,24 @@ void main() {
       await tester.tap(find.text('Timeline'));
       await tester.pumpAndSettle();
       expect(find.text('Sirien Dashboard'), findsWidgets);
+
+      // 8. Buka Detail Task dan ketuk lampiran untuk langsung melihat isi file bergaya Google Drive
+      await tester.tap(find.text('Sirien Dashboard').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Attachment (1)'), findsOneWidget);
+      await tester.ensureVisible(find.text('design_notes.md'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('design_notes.md'));
+      await tester.pumpAndSettle();
+      expect(find.text('MD · 1 KB'), findsOneWidget);
+      expect(find.textContaining('Wireframe siap ditinjau.'), findsOneWidget);
+      expect(find.byTooltip('Simpan Salinan'), findsOneWidget);
+      expect(find.byTooltip('Opsi lainnya'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));
