@@ -326,3 +326,134 @@ final taskCoverImagesProvider =
     NotifierProvider<TaskCoverImagesNotifier, Map<String, String>>(
   TaskCoverImagesNotifier.new,
 );
+
+/// Preferensi notifikasi lokal & pengingat deadline/meeting/mention.
+class NotificationSettingsModel {
+  const NotificationSettingsModel({
+    this.enabled = true,
+    this.taskRemindersEnabled = true,
+    this.meetingRemindersEnabled = true,
+    this.mentionAlertsEnabled = true,
+    this.leadMinutes = 30,
+  });
+
+  final bool enabled;
+  final bool taskRemindersEnabled;
+  final bool meetingRemindersEnabled;
+  final bool mentionAlertsEnabled;
+
+  /// Berapa menit sebelum deadline/rapat pengingat dikirim (15, 30, 60, 1440).
+  final int leadMinutes;
+
+  String get leadLabel => switch (leadMinutes) {
+        15 => '15 menit sebelumnya',
+        30 => '30 menit sebelumnya',
+        60 => '1 jam sebelumnya',
+        1440 => '1 hari sebelumnya',
+        _ => '$leadMinutes menit sebelumnya',
+      };
+
+  NotificationSettingsModel copyWith({
+    bool? enabled,
+    bool? taskRemindersEnabled,
+    bool? meetingRemindersEnabled,
+    bool? mentionAlertsEnabled,
+    int? leadMinutes,
+  }) {
+    return NotificationSettingsModel(
+      enabled: enabled ?? this.enabled,
+      taskRemindersEnabled: taskRemindersEnabled ?? this.taskRemindersEnabled,
+      meetingRemindersEnabled:
+          meetingRemindersEnabled ?? this.meetingRemindersEnabled,
+      mentionAlertsEnabled: mentionAlertsEnabled ?? this.mentionAlertsEnabled,
+      leadMinutes: leadMinutes ?? this.leadMinutes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'enabled': enabled,
+        'taskRemindersEnabled': taskRemindersEnabled,
+        'meetingRemindersEnabled': meetingRemindersEnabled,
+        'mentionAlertsEnabled': mentionAlertsEnabled,
+        'leadMinutes': leadMinutes,
+      };
+
+  factory NotificationSettingsModel.fromJson(Map<String, dynamic> json) {
+    final rawLead = json['leadMinutes'];
+    final lead = rawLead is int
+        ? rawLead
+        : (rawLead is num ? rawLead.toInt() : 30);
+    return NotificationSettingsModel(
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      taskRemindersEnabled: json['taskRemindersEnabled'] is bool
+          ? json['taskRemindersEnabled'] as bool
+          : true,
+      meetingRemindersEnabled: json['meetingRemindersEnabled'] is bool
+          ? json['meetingRemindersEnabled'] as bool
+          : true,
+      mentionAlertsEnabled: json['mentionAlertsEnabled'] is bool
+          ? json['mentionAlertsEnabled'] as bool
+          : true,
+      leadMinutes: lead > 0 ? lead : 30,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is NotificationSettingsModel &&
+            runtimeType == other.runtimeType &&
+            enabled == other.enabled &&
+            taskRemindersEnabled == other.taskRemindersEnabled &&
+            meetingRemindersEnabled == other.meetingRemindersEnabled &&
+            mentionAlertsEnabled == other.mentionAlertsEnabled &&
+            leadMinutes == other.leadMinutes;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        enabled,
+        taskRemindersEnabled,
+        meetingRemindersEnabled,
+        mentionAlertsEnabled,
+        leadMinutes,
+      );
+}
+
+class NotificationSettingsNotifier extends Notifier<NotificationSettingsModel> {
+  static const String _key = 'notify_notification_settings_v1';
+  bool _updatedByUser = false;
+
+  @override
+  NotificationSettingsModel build() {
+    _updatedByUser = false;
+    unawaited(_load());
+    return const NotificationSettingsModel();
+  }
+
+  Future<void> _load() async {
+    final raw = await ref.read(preferencesGatewayProvider).getString(_key);
+    if (!ref.mounted || _updatedByUser || raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        state = NotificationSettingsModel.fromJson(
+          Map<String, dynamic>.from(decoded),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> update(NotificationSettingsModel next) async {
+    _updatedByUser = true;
+    state = next;
+    await ref
+        .read(preferencesGatewayProvider)
+        .setString(_key, jsonEncode(next.toJson()));
+  }
+}
+
+final notificationSettingsProvider =
+    NotifierProvider<NotificationSettingsNotifier, NotificationSettingsModel>(
+  NotificationSettingsNotifier.new,
+);
