@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
+import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/realtime_models.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
@@ -80,6 +82,12 @@ class _SupabaseRealtimeWorkspaceSubscription
     _listenTable('page_versions');
     _listenTable('database_fields');
     _listenTable('database_rows');
+
+    // Tabel kolaboratif Synchro (RLS Supabase sudah membatasi ke workspace anggota;
+    // tanpa filter kolom agar event DELETE tetap diterima penuh bahkan sebelum REPLICA IDENTITY FULL).
+    for (final synchroTable in SynchroCloudSync.realtimeTables) {
+      _listenTable(synchroTable);
+    }
 
     _channel
       ..onPresenceSync((_) => _emitPresence())
@@ -279,7 +287,9 @@ class RealtimeSyncCoordinator extends Notifier<RealtimeState> {
 
     final eventSub = subscription.events.listen((event) {
       unawaited(
-        syncService.applyRealtimeEvent(event).catchError((Object error) {
+        syncService
+            .applyRealtimeEvent(event, currentUserId: user.id)
+            .catchError((Object error) {
           debugPrint('[Realtime] Gagal menerapkan event ${event.table}: $error');
           return false;
         }),
@@ -291,9 +301,16 @@ class RealtimeSyncCoordinator extends Notifier<RealtimeState> {
       state = state.copyWith(onlineMembers: members);
     });
 
+    var hasConnectedOnce = false;
     final connectedSub = subscription.connected.listen((connected) {
       if (!ref.mounted) return;
+      final reconnected = hasConnectedOnce && !state.isConnected && connected;
+      if (connected) hasConnectedOnce = true;
       state = state.copyWith(isConnected: connected);
+      if (reconnected) {
+        final db = ref.read(appDatabaseProvider);
+        unawaited(SynchroCloudSync.pullWorkspace(db, workspace.id));
+      }
     });
 
     ref.listen<String?>(activeViewedPageIdProvider, (_, nextPageId) {

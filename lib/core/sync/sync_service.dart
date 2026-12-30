@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/realtime_models.dart';
+import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
 
 /// Pemilik workspace untuk data yang dibuat tanpa login (mode lokal).
 const String guestOwnerId = 'local-guest';
@@ -968,7 +969,18 @@ class SyncService {
 
   /// Menerapkan satu event perubahan tabel dari Supabase Realtime ke Drift lokal.
   /// Mengembalikan `true` jika database lokal diperbarui, `false` jika diabaikan.
-  Future<bool> applyRealtimeEvent(RealtimeTableEvent event) async {
+  Future<bool> applyRealtimeEvent(
+    RealtimeTableEvent event, {
+    String? currentUserId,
+  }) async {
+    if (SynchroCloudSync.isSynchroRealtimeTable(event.table)) {
+      return SynchroCloudSync.applyRealtimeEvent(
+        _db,
+        event,
+        currentUserId: currentUserId ?? _gateway?.userId,
+      );
+    }
+
     final row = event.record;
     final id = row['id'] as String?;
     if (id == null || id.isEmpty) return false;
