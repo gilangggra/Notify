@@ -99,12 +99,20 @@ class GeminiDirectAiGateway implements AiGateway {
   GeminiDirectAiGateway({
     required this.apiKey,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+  })  : _client = client ?? http.Client(),
+        _ownsClient = client == null;
 
   final String apiKey;
   final http.Client _client;
+  final bool _ownsClient;
 
   static const String model = 'gemini-2.5-flash';
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   @override
   bool get isConfigured => apiKey.trim().isNotEmpty;
@@ -144,7 +152,12 @@ class GeminiDirectAiGateway implements AiGateway {
       }),
     );
 
-    final decoded = jsonDecode(res.body);
+    Object? decoded;
+    try {
+      decoded = res.body.trim().isEmpty ? null : jsonDecode(res.body);
+    } catch (_) {
+      decoded = null;
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final errorObj = decoded is Map ? decoded['error'] : null;
       final msg = errorObj is Map ? errorObj['message'] : null;
@@ -217,7 +230,9 @@ class AiRepository {
 final aiGatewayProvider = Provider<AiGateway>((ref) {
   final personalKey = ref.watch(geminiApiKeyProvider).trim();
   if (personalKey.isNotEmpty) {
-    return GeminiDirectAiGateway(apiKey: personalKey);
+    final gateway = GeminiDirectAiGateway(apiKey: personalKey);
+    ref.onDispose(gateway.close);
+    return gateway;
   }
   final user = ref.watch(currentUserProvider);
   if (SupabaseConfig.isConfigured && user != null) {

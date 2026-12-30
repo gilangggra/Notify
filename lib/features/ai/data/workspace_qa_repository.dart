@@ -59,8 +59,7 @@ abstract class WorkspaceQaGateway {
   });
 }
 
-/// Mengambil top-[limit] halaman paling relevan terhadap [question] dari data lokal Drift.
-List<WorkspaceQaSource> rankRelevantPages({
+List<({WorkspaceQaSource source, String plainText})> _rankPagesWithText({
   required List<PageNode> pages,
   required String question,
   int limit = 4,
@@ -71,7 +70,8 @@ List<WorkspaceQaSource> rankRelevantPages({
       .where((t) => t.length >= 2)
       .toSet();
 
-  final scored = <({WorkspaceQaSource source, int score})>[];
+  final scored =
+      <({WorkspaceQaSource source, String plainText, int score})>[];
   for (final page in pages) {
     final plain = extractPlainTextFromContentJson(page.contentJson);
     final combined = '${page.title}\n$plain'.trim();
@@ -101,6 +101,7 @@ List<WorkspaceQaSource> rankRelevantPages({
         pageTitle: page.title,
         excerpt: excerpt,
       ),
+      plainText: plain,
       score: score,
     ));
   }
@@ -108,7 +109,20 @@ List<WorkspaceQaSource> rankRelevantPages({
   scored.sort((a, b) => b.score.compareTo(a.score));
   final matches = scored.where((e) => e.score > 0).take(limit).toList();
   final selected = matches.isNotEmpty ? matches : scored.take(limit).toList();
-  return selected.map((e) => e.source).toList(growable: false);
+  return selected
+      .map((e) => (source: e.source, plainText: e.plainText))
+      .toList(growable: false);
+}
+
+/// Mengambil top-[limit] halaman paling relevan terhadap [question] dari data lokal Drift.
+List<WorkspaceQaSource> rankRelevantPages({
+  required List<PageNode> pages,
+  required String question,
+  int limit = 4,
+}) {
+  return _rankPagesWithText(pages: pages, question: question, limit: limit)
+      .map((e) => e.source)
+      .toList(growable: false);
 }
 
 /// Implementasi RAG lokal (mengambil potongan relevan dari Drift + [AiGateway] Gemini).
@@ -129,22 +143,18 @@ class LocalRagWorkspaceQaGateway implements WorkspaceQaGateway {
     required String question,
     required List<PageNode> localPages,
   }) async {
-    final sources = rankRelevantPages(pages: localPages, question: question);
-    if (sources.isEmpty) {
+    final ranked = _rankPagesWithText(pages: localPages, question: question);
+    if (ranked.isEmpty) {
       return const WorkspaceQaAnswer(
         answer:
             'Workspace ini belum memiliki catatan untuk dijadikan referensi jawaban.',
       );
     }
 
-    final pageById = {for (final p in localPages) p.id: p};
     final contextBuffer = StringBuffer();
-    for (var i = 0; i < sources.length; i++) {
-      final src = sources[i];
-      final page = pageById[src.pageId];
-      final plain = page == null
-          ? src.excerpt
-          : extractPlainTextFromContentJson(page.contentJson);
+    for (var i = 0; i < ranked.length; i++) {
+      final src = ranked[i].source;
+      final plain = ranked[i].plainText;
       final snippet = plain.length > 1200 ? plain.substring(0, 1200) : plain;
       contextBuffer.writeln('[${i + 1}] Halaman "${src.pageTitle}":');
       contextBuffer.writeln(snippet.isEmpty ? src.pageTitle : snippet);
@@ -159,7 +169,10 @@ class LocalRagWorkspaceQaGateway implements WorkspaceQaGateway {
           'Sebutkan judul halaman sumbernya bila relevan.\n\nPertanyaan: $question',
     );
 
-    return WorkspaceQaAnswer(answer: answer, sources: sources);
+    return WorkspaceQaAnswer(
+      answer: answer,
+      sources: ranked.map((e) => e.source).toList(growable: false),
+    );
   }
 
   @override
