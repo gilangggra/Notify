@@ -6,6 +6,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/domain/synchro_task_query.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_inbox_screen.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
@@ -38,11 +39,27 @@ class SynchroMyTasksTabView extends ConsumerStatefulWidget {
 class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  SynchroPriority? _priorityFilter;
+  SynchroDateFilter _dateFilter = SynchroDateFilter.all;
+  bool _assignedToMeOnly = false;
+  SynchroTaskSortOption _sortBy = SynchroTaskSortOption.updatedDesc;
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _resetAllFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _query = '';
+      _priorityFilter = null;
+      _dateFilter = SynchroDateFilter.all;
+      _assignedToMeOnly = false;
+      _sortBy = SynchroTaskSortOption.updatedDesc;
+    });
+    ref.read(myTaskStatusFilterProvider.notifier).select(null);
   }
 
   @override
@@ -86,20 +103,36 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
       for (final m in members) m.email.split('@').first,
     }.toList();
 
+    final currentUserIdentifiers = <String>{
+      displayName,
+      actorName,
+      if (user != null && user.email.trim().isNotEmpty) user.email.trim(),
+      if (user != null && user.email.contains('@'))
+        user.email.split('@').first.trim(),
+    };
+
     return tasksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Center(child: Text('Gagal memuat tugas: $err')),
       data: (tasks) {
-        final q = _query.trim().toLowerCase();
-        final filtered = tasks.where((t) {
-          if (statusFilter != null && t.status != statusFilter) {
-            return false;
-          }
-          if (q.isEmpty) return true;
-          return t.title.toLowerCase().contains(q) ||
-              t.description.toLowerCase().contains(q) ||
-              t.tags.any((tag) => tag.toLowerCase().contains(q));
-        }).toList();
+        final now = DateTime.now();
+        final filterSpec = SynchroTaskFilterSpec(
+          query: _query,
+          status: statusFilter,
+          priority: _priorityFilter,
+          dateFilter: _dateFilter,
+          assignedToMeOnly: _assignedToMeOnly,
+          sortBy: _sortBy,
+        );
+        final filtered = applySynchroTaskQuery(
+          tasks,
+          spec: filterSpec,
+          currentUserIdentifiers: currentUserIdentifiers,
+          now: now,
+        );
+        final overdueCount = tasks.where((t) => isTaskOverdue(t, now)).length;
+        final popupFilterCount =
+            (statusFilter != null ? 1 : 0) + (_priorityFilter != null ? 1 : 0);
 
         final lastUpdatedLabel = _formatRelativeUpdate(tasks);
 
@@ -301,11 +334,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                             tasks: filtered,
                           );
                         } else if (value == 'reset') {
-                          _searchCtrl.clear();
-                          setState(() => _query = '');
-                          ref
-                              .read(myTaskStatusFilterProvider.notifier)
-                              .select(null);
+                          _resetAllFilters();
                         }
                       },
                       itemBuilder: (_) => [
@@ -400,22 +429,46 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 PopupMenuButton<String>(
                   tooltip: 'Filter status',
                   onSelected: (value) {
-                    if (value == 'all') {
+                    if (value == 'reset') {
+                      _resetAllFilters();
+                      return;
+                    }
+                    if (value == 'status:all') {
                       ref
                           .read(myTaskStatusFilterProvider.notifier)
                           .select(null);
                       return;
                     }
-                    final st = SynchroTaskStatus.fromValue(value);
-                    ref.read(myTaskStatusFilterProvider.notifier).select(st);
+                    if (value.startsWith('status:')) {
+                      final st = SynchroTaskStatus.fromValue(
+                        value.substring('status:'.length),
+                      );
+                      ref
+                          .read(myTaskStatusFilterProvider.notifier)
+                          .select(statusFilter == st ? null : st);
+                      return;
+                    }
+                    if (value.startsWith('priority:')) {
+                      final pr = SynchroPriority.fromValue(
+                        value.substring('priority:'.length),
+                      );
+                      setState(() {
+                        _priorityFilter = _priorityFilter == pr ? null : pr;
+                      });
+                    }
                   },
                   itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'reset',
+                      child: Text('Reset Semua Filter'),
+                    ),
+                    const PopupMenuDivider(),
                     PopupMenuItem(
-                      value: 'all',
+                      value: 'status:all',
                       child: Row(
                         children: [
                           Icon(
@@ -429,20 +482,36 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                         ],
                       ),
                     ),
-                    const PopupMenuDivider(),
                     for (final st in SynchroTaskStatus.values)
                       PopupMenuItem(
-                        value: st.value,
+                        value: 'status:${st.value}',
                         child: Row(
                           children: [
                             Icon(
                               statusFilter == st
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_off,
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded,
                               size: 16,
                             ),
                             const SizedBox(width: 8),
                             SynchroStatusPill(status: st, compact: true),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    for (final pr in SynchroPriority.values)
+                      PopupMenuItem(
+                        value: 'priority:${pr.value}',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _priorityFilter == pr
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            SynchroPriorityPill(priority: pr, compact: true),
                           ],
                         ),
                       ),
@@ -451,10 +520,10 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: statusFilter != null ? primaryInk : cardBg,
+                      color: popupFilterCount > 0 ? primaryInk : cardBg,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
-                        color: statusFilter != null ? primaryInk : borderColor,
+                        color: popupFilterCount > 0 ? primaryInk : borderColor,
                       ),
                     ),
                     child: Row(
@@ -463,19 +532,90 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                         Icon(
                           Icons.tune_rounded,
                           size: 16,
-                          color: statusFilter != null
+                          color: popupFilterCount > 0
                               ? (isDark ? AppPalette.synchroBlack : Colors.white)
                               : primaryInk,
                         ),
-                        if (statusFilter != null) ...[
-                          const SizedBox(width: 5),
+                        if (popupFilterCount > 0) ...[
+                          const SizedBox(width: 4),
                           Text(
-                            statusFilter.label,
+                            '$popupFilterCount',
                             style: TextStyle(
                               color: isDark
                                   ? AppPalette.synchroBlack
                                   : Colors.white,
                               fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                PopupMenuButton<SynchroTaskSortOption>(
+                  tooltip: 'Urutkan tugas',
+                  onSelected: (option) => setState(() => _sortBy = option),
+                  itemBuilder: (_) => [
+                    for (final opt in SynchroTaskSortOption.values)
+                      PopupMenuItem(
+                        value: opt,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _sortBy == opt
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                opt.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    decoration: BoxDecoration(
+                      color: _sortBy != SynchroTaskSortOption.updatedDesc
+                          ? primaryInk
+                          : cardBg,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(
+                        color: _sortBy != SynchroTaskSortOption.updatedDesc
+                            ? primaryInk
+                            : borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.swap_vert_rounded,
+                          size: 17,
+                          color: _sortBy != SynchroTaskSortOption.updatedDesc
+                              ? (isDark
+                                  ? AppPalette.synchroBlack
+                                  : Colors.white)
+                              : primaryInk,
+                        ),
+                        if (_sortBy != SynchroTaskSortOption.updatedDesc) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            _sortBy.shortLabel,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppPalette.synchroBlack
+                                  : Colors.white,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -486,45 +626,194 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                 ),
               ],
             ),
-            if (statusFilter != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  onTap: () => ref
-                      .read(myTaskStatusFilterProvider.notifier)
-                      .select(null),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: synchroStatusStyle(statusFilter, isDark).bg,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Filter: ${statusFilter.label}',
-                          style: TextStyle(
-                            color: synchroStatusStyle(statusFilter, isDark).fg,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.close_rounded,
-                          size: 14,
-                          color: synchroStatusStyle(statusFilter, isDark).fg,
-                        ),
-                      ],
+            const SizedBox(height: 8),
+
+            // Quick Filter Chips (Tugas Saya, Terlambat, Hari Ini, Minggu Ini, Urgent)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _QuickFilterPill(
+                    label: 'Tugas Saya',
+                    icon: Icons.person_outline_rounded,
+                    selected: _assignedToMeOnly,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    primaryInk: primaryInk,
+                    onTap: () => setState(
+                      () => _assignedToMeOnly = !_assignedToMeOnly,
                     ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  _QuickFilterPill(
+                    label: overdueCount > 0
+                        ? 'Terlambat ($overdueCount)'
+                        : 'Terlambat',
+                    icon: Icons.schedule_rounded,
+                    selected: _dateFilter == SynchroDateFilter.overdue,
+                    accentDanger: overdueCount > 0,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    primaryInk: primaryInk,
+                    onTap: () => setState(() {
+                      _dateFilter = _dateFilter == SynchroDateFilter.overdue
+                          ? SynchroDateFilter.all
+                          : SynchroDateFilter.overdue;
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                  _QuickFilterPill(
+                    label: 'Hari Ini',
+                    icon: Icons.today_rounded,
+                    selected: _dateFilter == SynchroDateFilter.today,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    primaryInk: primaryInk,
+                    onTap: () => setState(() {
+                      _dateFilter = _dateFilter == SynchroDateFilter.today
+                          ? SynchroDateFilter.all
+                          : SynchroDateFilter.today;
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                  _QuickFilterPill(
+                    label: 'Minggu Ini',
+                    icon: Icons.date_range_rounded,
+                    selected: _dateFilter == SynchroDateFilter.thisWeek,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    primaryInk: primaryInk,
+                    onTap: () => setState(() {
+                      _dateFilter = _dateFilter == SynchroDateFilter.thisWeek
+                          ? SynchroDateFilter.all
+                          : SynchroDateFilter.thisWeek;
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                  _QuickFilterPill(
+                    label: 'Urgent',
+                    icon: Icons.flag_rounded,
+                    selected: _priorityFilter == SynchroPriority.urgent,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    primaryInk: primaryInk,
+                    onTap: () => setState(() {
+                      _priorityFilter =
+                          _priorityFilter == SynchroPriority.urgent
+                              ? null
+                              : SynchroPriority.urgent;
+                    }),
+                  ),
+                  if (filterSpec.hasAnyFilterOrQuery) ...[
+                    const SizedBox(width: 6),
+                    _QuickFilterPill(
+                      label: 'Reset',
+                      icon: Icons.close_rounded,
+                      selected: false,
+                      isDark: isDark,
+                      cardBg: softFill,
+                      borderColor: borderColor,
+                      primaryInk: mutedInk,
+                      onTap: _resetAllFilters,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (statusFilter != null ||
+                (_priorityFilter != null &&
+                    _priorityFilter != SynchroPriority.urgent)) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (statusFilter != null)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      onTap: () => ref
+                          .read(myTaskStatusFilterProvider.notifier)
+                          .select(null),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: synchroStatusStyle(statusFilter, isDark).bg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Filter: ${statusFilter.label}',
+                              style: TextStyle(
+                                color:
+                                    synchroStatusStyle(statusFilter, isDark).fg,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color:
+                                  synchroStatusStyle(statusFilter, isDark).fg,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_priorityFilter != null &&
+                      _priorityFilter != SynchroPriority.urgent)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      onTap: () => setState(() => _priorityFilter = null),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              synchroPriorityStyle(_priorityFilter!, isDark).bg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Prioritas: ${_priorityFilter!.label}',
+                              style: TextStyle(
+                                color: synchroPriorityStyle(
+                                  _priorityFilter!,
+                                  isDark,
+                                ).fg,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: synchroPriorityStyle(
+                                _priorityFilter!,
+                                isDark,
+                              ).fg,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
             const SizedBox(height: 12),
@@ -597,12 +886,36 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: borderColor),
                 ),
-                child: Text(
-                  tasks.isEmpty
-                      ? 'Belum ada tugas. Ketuk Create Task untuk membuat tugas pertama.'
-                      : 'Tidak ada tugas yang cocok dengan filter atau pencarian.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: mutedInk, fontSize: 12.5),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tasks.isEmpty
+                          ? 'Belum ada tugas. Ketuk Create Task untuk membuat tugas pertama.'
+                          : 'Tidak ada tugas yang cocok dengan filter atau pencarian.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: mutedInk, fontSize: 12.5),
+                    ),
+                    if (tasks.isNotEmpty &&
+                        filterSpec.hasAnyFilterOrQuery) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: primaryInk,
+                          side: BorderSide(color: borderColor),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: _resetAllFilters,
+                        icon: const Icon(Icons.refresh_rounded, size: 15),
+                        label: const Text(
+                          'Reset Filter',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -841,4 +1154,90 @@ Future<void> showSynchroInboxSheet({
   required WidgetRef ref,
 }) {
   return openSynchroInboxScreen(context);
+}
+
+class _QuickFilterPill extends StatelessWidget {
+  const _QuickFilterPill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.isDark,
+    required this.cardBg,
+    required this.borderColor,
+    required this.primaryInk,
+    required this.onTap,
+    this.accentDanger = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool isDark;
+  final Color cardBg;
+  final Color borderColor;
+  final Color primaryInk;
+  final VoidCallback onTap;
+  final bool accentDanger;
+
+  @override
+  Widget build(BuildContext context) {
+    final dangerBg = isDark ? const Color(0xFF3E1C1C) : const Color(0xFFFFEFEF);
+    final dangerFg = isDark ? const Color(0xFFFF8A8A) : const Color(0xFFC62828);
+
+    final Color bg;
+    final Color fg;
+    final Color border;
+
+    if (selected) {
+      bg = accentDanger ? dangerFg : primaryInk;
+      fg = accentDanger
+          ? Colors.white
+          : (isDark ? AppPalette.synchroBlack : Colors.white);
+      border = bg;
+    } else if (accentDanger) {
+      bg = dangerBg;
+      fg = dangerFg;
+      border = dangerFg.withValues(alpha: 0.35);
+    } else {
+      bg = cardBg;
+      fg = primaryInk;
+      border = borderColor;
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
