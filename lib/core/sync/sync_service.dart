@@ -313,14 +313,16 @@ class SyncService {
       }
     }
 
-    final pendingPages = await (_db.select(_db.pages)
-          ..where(
-            (t) =>
-                t.workspaceId.isIn(ownedWorkspaceIds) &
-                t.isSynced.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
-        .get();
+    final pendingPages = ownedWorkspaceIds.isEmpty
+        ? const <Page>[]
+        : await (_db.select(_db.pages)
+              ..where(
+                (t) =>
+                    t.workspaceId.isIn(ownedWorkspaceIds) &
+                    t.isSynced.equals(false),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
 
     final failedPageIds = <String>{};
     for (final page in _parentsFirst(pendingPages)) {
@@ -441,14 +443,16 @@ class SyncService {
     }
 
     final failedDatabaseIds = <String>{};
-    final pendingDatabases = await (_db.select(_db.databases)
-          ..where(
-            (t) =>
-                t.workspaceId.isIn(ownedWorkspaceIds) &
-                t.isSynced.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
-        .get();
+    final pendingDatabases = ownedWorkspaceIds.isEmpty
+        ? const <Database>[]
+        : await (_db.select(_db.databases)
+              ..where(
+                (t) =>
+                    t.workspaceId.isIn(ownedWorkspaceIds) &
+                    t.isSynced.equals(false),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
 
     for (final database in pendingDatabases) {
       if (failedWorkspaceIds.contains(database.workspaceId)) {
@@ -481,11 +485,13 @@ class SyncService {
       }
     }
 
-    final ownedDatabaseIds = (await (_db.select(_db.databases)
-              ..where((t) => t.workspaceId.isIn(ownedWorkspaceIds)))
-            .get())
-        .map((d) => d.id)
-        .toList();
+    final ownedDatabaseIds = ownedWorkspaceIds.isEmpty
+        ? const <String>[]
+        : (await (_db.select(_db.databases)
+                  ..where((t) => t.workspaceId.isIn(ownedWorkspaceIds)))
+                .get())
+            .map((d) => d.id)
+            .toList();
 
     if (ownedDatabaseIds.isNotEmpty) {
       final pendingFields = await (_db.select(_db.databaseFields)
@@ -570,9 +576,19 @@ class SyncService {
   }
 
   /// Mengambil data dari cloud tanpa menimpa baris lokal yang belum terkirim.
-  Future<void> pullFromRemote(String ownerId) async {
+  /// Diserialkan pada antrean yang sama dengan [pushPending] agar tidak terjadi race condition.
+  Future<void> pullFromRemote(String ownerId) {
     final gateway = _gateway;
-    if (gateway == null || gateway.userId != ownerId) return;
+    if (gateway == null || gateway.userId != ownerId) {
+      return Future<void>.value();
+    }
+    final run = _tail.then((_) => _pullFromRemote(gateway, ownerId));
+    _tail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _pullFromRemote(RemoteGateway gateway, String ownerId) async {
+    if (gateway.userId != ownerId) return;
 
     final unsyncedWorkspaceIds = await _unsyncedIds(
       (_db.select(_db.workspaces)..where((t) => t.isSynced.equals(false)))
@@ -641,137 +657,214 @@ class SyncService {
         await _upsertWorkspaceFromRemote(row);
       }
 
-      final remoteMembers = await gateway.fetchWorkspaceMembers(wsId);
-      final remoteMemberIds = <String>{};
-      for (final m in remoteMembers) {
-        final memberId = m['id'] as String;
-        remoteMemberIds.add(memberId);
-        if (unsyncedMemberIds.contains(memberId)) continue;
-        await _upsertWorkspaceMemberFromRemote(m);
-      }
-      await (_db.delete(_db.workspaceMembers)
-            ..where(
-              (t) =>
-                  t.workspaceId.equals(wsId) &
-                  t.isSynced.equals(true) &
-                  t.id.isNotIn(remoteMemberIds),
-            ))
-          .go();
+      // Tarik members, pages, dan databases secara paralel (mengurangi 3x latency).
+      final wsData = await Future.wait<List<Map<String, dynamic>>>([
+        gateway.fetchWorkspaceMembers(wsId),
+        gateway.fetchPages(wsId),
+        gateway.fetchDatabases(wsId),
+      ]);
+      final remoteMembers = wsData[0];
+      final remotePages = wsData[1];
+      final remoteDatabases = wsData[2];
 
-      final remotePages = await gateway.fetchPages(wsId);
-      final remotePageIds = <String>{};
-      for (final p in remotePages) {
-        final pageId = p['id'] as String;
-        remotePageIds.add(pageId);
-        if (!unsyncedPageIds.contains(pageId)) {
-          await _upsertPageFromRemote(p);
-        }
+      final remoteMemberIds = <String>{
+        for (final m in remoteMembers) m['id'] as String,
+      };
+      final remotePageIds = <String>{
+        for (final p in remotePages) p['id'] as String,
+      };
+      final remoteDatabaseIds = <String>{
+        for (final d in remoteDatabases) d['id'] as String,
+      };
 
-        final remoteComments = await gateway.fetchPageComments(pageId);
-        final remoteCommentIds = <String>{};
-        for (final c in remoteComments) {
-          final commentId = c['id'] as String;
-          remoteCommentIds.add(commentId);
-          if (unsyncedCommentIds.contains(commentId)) continue;
-          await _upsertPageCommentFromRemote(c);
+      // Tarik comments & versions seluruh halaman dalam batch paralel (menghilangkan N+1 sekuensial).
+      final pageChildren = await _fetchInBatches<
+          String,
+          ({
+            String pageId,
+            List<Map<String, dynamic>> comments,
+            List<Map<String, dynamic>> versions,
+          })>(
+        remotePageIds.toList(growable: false),
+        (pageId) async {
+          final pair = await Future.wait<List<Map<String, dynamic>>>([
+            gateway.fetchPageComments(pageId),
+            gateway.fetchPageVersions(pageId),
+          ]);
+          return (
+            pageId: pageId,
+            comments: pair[0],
+            versions: pair[1],
+          );
+        },
+      );
+
+      // Tarik fields & rows seluruh database dalam batch paralel.
+      final dbChildren = await _fetchInBatches<
+          String,
+          ({
+            String dbId,
+            List<Map<String, dynamic>> fields,
+            List<Map<String, dynamic>> rows,
+          })>(
+        remoteDatabaseIds.toList(growable: false),
+        (dbId) async {
+          final pair = await Future.wait<List<Map<String, dynamic>>>([
+            gateway.fetchDatabaseFields(dbId),
+            gateway.fetchDatabaseRows(dbId),
+          ]);
+          return (
+            dbId: dbId,
+            fields: pair[0],
+            rows: pair[1],
+          );
+        },
+      );
+
+      // Terapkan seluruh mutasi SQLite dalam 1 transaksi per workspace (1x fsync).
+      await _db.transaction(() async {
+        for (final m in remoteMembers) {
+          final memberId = m['id'] as String;
+          if (unsyncedMemberIds.contains(memberId)) continue;
+          await _upsertWorkspaceMemberFromRemote(m);
         }
-        await (_db.delete(_db.pageComments)
+        await (_db.delete(_db.workspaceMembers)
               ..where(
                 (t) =>
-                    t.pageId.equals(pageId) &
+                    t.workspaceId.equals(wsId) &
                     t.isSynced.equals(true) &
-                    t.id.isNotIn(remoteCommentIds),
+                    t.id.isNotIn(remoteMemberIds),
               ))
             .go();
 
-        final remoteVersions = await gateway.fetchPageVersions(pageId);
-        final remoteVersionIds = <String>{};
-        for (final v in remoteVersions) {
-          final versionId = v['id'] as String;
-          remoteVersionIds.add(versionId);
-          if (unsyncedVersionIds.contains(versionId)) continue;
-          await _upsertPageVersionFromRemote(v);
+        for (final p in remotePages) {
+          final pageId = p['id'] as String;
+          if (!unsyncedPageIds.contains(pageId)) {
+            await _upsertPageFromRemote(p);
+          }
         }
-        await (_db.delete(_db.pageVersions)
-              ..where(
-                (t) =>
-                    t.pageId.equals(pageId) &
-                    t.isSynced.equals(true) &
-                    t.id.isNotIn(remoteVersionIds),
-              ))
-            .go();
-      }
-      final stalePageIds = (await (_db.select(_db.pages)
+
+        for (final child in pageChildren) {
+          final remoteCommentIds = <String>{};
+          for (final c in child.comments) {
+            final commentId = c['id'] as String;
+            remoteCommentIds.add(commentId);
+            if (unsyncedCommentIds.contains(commentId)) continue;
+            await _upsertPageCommentFromRemote(c);
+          }
+          await (_db.delete(_db.pageComments)
                 ..where(
                   (t) =>
-                      t.workspaceId.equals(wsId) &
+                      t.pageId.equals(child.pageId) &
                       t.isSynced.equals(true) &
-                      t.id.isNotIn(remotePageIds),
+                      t.id.isNotIn(remoteCommentIds),
                 ))
-              .get())
-          .map((p) => p.id)
-          .toList();
-      if (stalePageIds.isNotEmpty) {
-        await _deleteSyncedPagesAndChildren(stalePageIds);
-      }
+              .go();
 
-      final remoteDatabases = await gateway.fetchDatabases(wsId);
-      final remoteDatabaseIds = <String>{};
-      for (final d in remoteDatabases) {
-        final dbId = d['id'] as String;
-        remoteDatabaseIds.add(dbId);
-        if (!unsyncedDatabaseIds.contains(dbId)) {
-          await _upsertDatabaseFromRemote(d);
-        }
-
-        final remoteFields = await gateway.fetchDatabaseFields(dbId);
-        final remoteFieldIds = <String>{};
-        for (final f in remoteFields) {
-          final fieldId = f['id'] as String;
-          remoteFieldIds.add(fieldId);
-          if (unsyncedFieldIds.contains(fieldId)) continue;
-          await _upsertDatabaseFieldFromRemote(f);
-        }
-        await (_db.delete(_db.databaseFields)
-              ..where(
-                (t) =>
-                    t.databaseId.equals(dbId) &
-                    t.isSynced.equals(true) &
-                    t.id.isNotIn(remoteFieldIds),
-              ))
-            .go();
-
-        final remoteRows = await gateway.fetchDatabaseRows(dbId);
-        final remoteRowIds = <String>{};
-        for (final r in remoteRows) {
-          final rowId = r['id'] as String;
-          remoteRowIds.add(rowId);
-          if (unsyncedRowIds.contains(rowId)) continue;
-          await _upsertDatabaseRowFromRemote(r);
-        }
-        await (_db.delete(_db.databaseRows)
-              ..where(
-                (t) =>
-                    t.databaseId.equals(dbId) &
-                    t.isSynced.equals(true) &
-                    t.id.isNotIn(remoteRowIds),
-              ))
-            .go();
-      }
-      final staleDbIds = (await (_db.select(_db.databases)
+          final remoteVersionIds = <String>{};
+          for (final v in child.versions) {
+            final versionId = v['id'] as String;
+            remoteVersionIds.add(versionId);
+            if (unsyncedVersionIds.contains(versionId)) continue;
+            await _upsertPageVersionFromRemote(v);
+          }
+          await (_db.delete(_db.pageVersions)
                 ..where(
                   (t) =>
-                      t.workspaceId.equals(wsId) &
+                      t.pageId.equals(child.pageId) &
                       t.isSynced.equals(true) &
-                      t.id.isNotIn(remoteDatabaseIds),
+                      t.id.isNotIn(remoteVersionIds),
                 ))
-              .get())
-          .map((d) => d.id)
-          .toList();
-      if (staleDbIds.isNotEmpty) {
-        await _deleteSyncedDatabasesAndChildren(staleDbIds);
-      }
+              .go();
+        }
+
+        final stalePageIds = (await (_db.select(_db.pages)
+                  ..where(
+                    (t) =>
+                        t.workspaceId.equals(wsId) &
+                        t.isSynced.equals(true) &
+                        t.id.isNotIn(remotePageIds),
+                  ))
+                .get())
+            .map((p) => p.id)
+            .toList();
+        if (stalePageIds.isNotEmpty) {
+          await _deleteSyncedPagesAndChildren(stalePageIds);
+        }
+
+        for (final d in remoteDatabases) {
+          final dbId = d['id'] as String;
+          if (!unsyncedDatabaseIds.contains(dbId)) {
+            await _upsertDatabaseFromRemote(d);
+          }
+        }
+
+        for (final child in dbChildren) {
+          final remoteFieldIds = <String>{};
+          for (final f in child.fields) {
+            final fieldId = f['id'] as String;
+            remoteFieldIds.add(fieldId);
+            if (unsyncedFieldIds.contains(fieldId)) continue;
+            await _upsertDatabaseFieldFromRemote(f);
+          }
+          await (_db.delete(_db.databaseFields)
+                ..where(
+                  (t) =>
+                      t.databaseId.equals(child.dbId) &
+                      t.isSynced.equals(true) &
+                      t.id.isNotIn(remoteFieldIds),
+                ))
+              .go();
+
+          final remoteRowIds = <String>{};
+          for (final r in child.rows) {
+            final rowId = r['id'] as String;
+            remoteRowIds.add(rowId);
+            if (unsyncedRowIds.contains(rowId)) continue;
+            await _upsertDatabaseRowFromRemote(r);
+          }
+          await (_db.delete(_db.databaseRows)
+                ..where(
+                  (t) =>
+                      t.databaseId.equals(child.dbId) &
+                      t.isSynced.equals(true) &
+                      t.id.isNotIn(remoteRowIds),
+                ))
+              .go();
+        }
+
+        final staleDbIds = (await (_db.select(_db.databases)
+                  ..where(
+                    (t) =>
+                        t.workspaceId.equals(wsId) &
+                        t.isSynced.equals(true) &
+                        t.id.isNotIn(remoteDatabaseIds),
+                  ))
+                .get())
+            .map((d) => d.id)
+            .toList();
+        if (staleDbIds.isNotEmpty) {
+          await _deleteSyncedDatabasesAndChildren(staleDbIds);
+        }
+      });
     }
+  }
+
+  /// Menjalankan operasi async dalam batch paralel berukuran terbatas (`batchSize`)
+  /// agar terhindar dari N+1 sekuensial tanpa membanjiri koneksi socket.
+  Future<List<R>> _fetchInBatches<T, R>(
+    List<T> items,
+    Future<R> Function(T item) task, {
+    int batchSize = 8,
+  }) async {
+    if (items.isEmpty) return const [];
+    final results = <R>[];
+    for (var i = 0; i < items.length; i += batchSize) {
+      final end = (i + batchSize < items.length) ? i + batchSize : items.length;
+      final batch = items.sublist(i, end);
+      results.addAll(await Future.wait(batch.map(task)));
+    }
+    return results;
   }
 
   /// Menghitung ID workspace lokal yang boleh ditulis oleh [userId] (owner langsung
@@ -959,17 +1052,27 @@ class SyncService {
     int deleted = 0;
     switch (table) {
       case 'workspaces':
-        deleted = await (_db.delete(_db.workspaces)
+        final existing = await (_db.select(_db.workspaces)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
-            .go();
+            .getSingleOrNull();
+        if (existing != null) {
+          await _deleteSyncedWorkspaceData([id]);
+          deleted = 1;
+        }
       case 'workspace_members':
         deleted = await (_db.delete(_db.workspaceMembers)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
             .go();
       case 'pages':
-        deleted = await (_db.delete(_db.pages)
+        final existing = await (_db.select(_db.pages)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
-            .go();
+            .getSingleOrNull();
+        if (existing != null) {
+          await (_db.update(_db.pages)..where((t) => t.parentId.equals(id)))
+              .write(const PagesCompanion(parentId: Value(null)));
+          await _deleteSyncedPagesAndChildren([id]);
+          deleted = 1;
+        }
       case 'page_comments':
         deleted = await (_db.delete(_db.pageComments)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
@@ -979,9 +1082,13 @@ class SyncService {
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
             .go();
       case 'databases':
-        deleted = await (_db.delete(_db.databases)
+        final existing = await (_db.select(_db.databases)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
-            .go();
+            .getSingleOrNull();
+        if (existing != null) {
+          await _deleteSyncedDatabasesAndChildren([id]);
+          deleted = 1;
+        }
       case 'database_fields':
         deleted = await (_db.delete(_db.databaseFields)
               ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))

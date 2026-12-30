@@ -280,6 +280,19 @@ class AppTheme {
         shadowColor: modalShadowColor,
         shape: menuShape,
       ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack,
+        contentTextStyle: baseTextTheme.bodyMedium?.copyWith(
+          color: isDark ? AppPalette.synchroBlack : Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        elevation: 6,
+      ),
       datePickerTheme: DatePickerThemeData(
         backgroundColor: cardBackground,
         surfaceTintColor: Colors.transparent,
@@ -366,6 +379,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: softFill,
+        floatingLabelBehavior: FloatingLabelBehavior.never,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: borderColor),
