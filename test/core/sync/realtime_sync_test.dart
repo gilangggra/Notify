@@ -13,6 +13,8 @@ import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/domain/auth_model.dart';
+import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/main.dart';
 
@@ -74,12 +76,14 @@ void main() {
     late WorkspaceRepository workspaceRepo;
 
     setUp(() {
+      SynchroCloudSync.resetPendingForTest();
       db = AppDatabase(NativeDatabase.memory());
       syncService = SyncService(db: db);
       workspaceRepo = WorkspaceRepository(db: db, sync: syncService);
     });
 
     tearDown(() async {
+      SynchroCloudSync.resetPendingForTest();
       await db.close();
     });
 
@@ -192,6 +196,393 @@ void main() {
       comments = await db.select(db.pageComments).get();
       expect(comments, isEmpty);
     });
+
+    test('applies realtime upserts and cascading deletes across Synchro tables',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final synchroRepo = SynchroRepository(db: db);
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      // 1. Project upsert
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_projects',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'proj-rt-1',
+              'workspace_id': ws.id,
+              'title': 'Sprint Realtime',
+              'description': 'Proyek kolaborasi',
+              'status': 'in_progress',
+              'priority': 'high',
+              'progress': 40,
+              'tags_json': '["Mobile"]',
+              'assignees_json': '["Budi"]',
+              'due_date': now,
+              'is_favorite': true,
+              'created_at': now,
+              'updated_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+
+      // 2. Task upsert (linked to project)
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_tasks',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'task-rt-1',
+              'workspace_id': ws.id,
+              'project_id': 'proj-rt-1',
+              'title': 'Implementasi Realtime',
+              'description': 'Sync antar perangkat',
+              'status': 'in_progress',
+              'priority': 'urgent',
+              'progress': 50,
+              'tags_json': '["Backend"]',
+              'assignees_json': '["Gilang"]',
+              'due_date': now,
+              'time_slot': '09:00 AM',
+              'created_at': now,
+              'updated_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+
+      // 3. Subtask, attachment, meeting, comment, activity upserts
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_subtasks',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'sub-rt-1',
+              'task_id': 'task-rt-1',
+              'workspace_id': ws.id,
+              'section_title': 'Tahap 1',
+              'title': 'Aktifkan publikasi',
+              'note': '',
+              'is_done': true,
+              'sort_order': 0,
+              'created_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_attachments',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'att-rt-1',
+              'target_type': 'task',
+              'target_id': 'task-rt-1',
+              'workspace_id': ws.id,
+              'file_name': 'spec.pdf',
+              'file_size': '1.2 MB',
+              'file_path': 'https://example.com/spec.pdf',
+              'created_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_meetings',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'meet-rt-1',
+              'workspace_id': ws.id,
+              'title': 'Daily Standup',
+              'meeting_date': now,
+              'time_range': '10:00 - 10:30 AM',
+              'participants_json': '["Gilang","Budi"]',
+              'attachment_count': 1,
+              'created_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_task_comments',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'cmt-rt-1',
+              'workspace_id': ws.id,
+              'target_type': 'task',
+              'target_id': 'task-rt-1',
+              'author_name': 'Budi',
+              'author_email': 'budi@notify.app',
+              'content': 'Halo @Gilang cek ini ya',
+              'likes_count': 0,
+              'is_liked': false,
+              'created_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_activity_logs',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'act-rt-1',
+              'workspace_id': ws.id,
+              'actor_name': 'Budi',
+              'action_text': 'menyebut Anda di',
+              'target_title': 'Implementasi Realtime',
+              'target_type': 'task',
+              'target_id': 'task-rt-1',
+              'is_mention': true,
+              'created_at': now,
+            },
+          ),
+        ),
+        isTrue,
+      );
+
+      expect((await synchroRepo.watchProjects(ws.id).first).single.title,
+          'Sprint Realtime');
+      expect((await synchroRepo.watchTasks(ws.id).first).single.title,
+          'Implementasi Realtime');
+      expect((await synchroRepo.watchSubtasks('task-rt-1').first).length, 1);
+      expect((await synchroRepo.watchAttachments('task-rt-1').first).length, 1);
+      expect((await synchroRepo.watchMeetings(ws.id).first).single.title,
+          'Daily Standup');
+      expect((await synchroRepo.watchComments('task-rt-1').first).single.content,
+          'Halo @Gilang cek ini ya');
+      expect((await synchroRepo.watchActivities(ws.id).first).single.isMention,
+          isTrue);
+
+      // Deleting project nullifies task.projectId without deleting task
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_projects',
+            action: RealtimeEventAction.delete,
+            record: {'id': 'proj-rt-1'},
+          ),
+        ),
+        isTrue,
+      );
+      expect(await synchroRepo.watchProjects(ws.id).first, isEmpty);
+      expect((await synchroRepo.watchTasks(ws.id).first).single.projectId,
+          isNull);
+
+      // Deleting task cascades subtasks, comments, and attachments
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_tasks',
+            action: RealtimeEventAction.delete,
+            record: {'id': 'task-rt-1'},
+          ),
+        ),
+        isTrue,
+      );
+      expect(await synchroRepo.watchTasks(ws.id).first, isEmpty);
+      expect(await synchroRepo.watchSubtasks('task-rt-1').first, isEmpty);
+      expect(await synchroRepo.watchAttachments('task-rt-1').first, isEmpty);
+      expect(await synchroRepo.watchComments('task-rt-1').first, isEmpty);
+
+      // Deleting meeting and activity
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_meetings',
+            action: RealtimeEventAction.delete,
+            record: {'id': 'meet-rt-1'},
+          ),
+        ),
+        isTrue,
+      );
+      expect(await synchroRepo.watchMeetings(ws.id).first, isEmpty);
+
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_activity_logs',
+            action: RealtimeEventAction.delete,
+            record: {'id': 'act-rt-1'},
+          ),
+        ),
+        isTrue,
+      );
+      expect(await synchroRepo.watchActivities(ws.id).first, isEmpty);
+    });
+
+    test('protects locally pending Synchro rows from remote realtime overwrite',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final synchroRepo = SynchroRepository(db: db);
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      final localTask = await synchroRepo.createTask(
+        workspaceId: ws.id,
+        title: 'Versi Lokal Belum Terkirim',
+        dueDate: DateTime.now(),
+        actorName: 'Gilang',
+      );
+      SynchroCloudSync.markPendingUpsertForTest('synchro_tasks', localTask.id);
+
+      final overwritten = await syncService.applyRealtimeEvent(
+        RealtimeTableEvent(
+          table: 'synchro_tasks',
+          action: RealtimeEventAction.upsert,
+          record: {
+            'id': localTask.id,
+            'workspace_id': ws.id,
+            'title': 'Versi Remote Stale',
+            'status': 'done',
+            'priority': 'low',
+            'progress': 100,
+            'due_date': now,
+            'created_at': now,
+            'updated_at': now,
+          },
+        ),
+      );
+      expect(overwritten, isFalse);
+      expect(
+        (await synchroRepo.watchTasks(ws.id).first).single.title,
+        'Versi Lokal Belum Terkirim',
+      );
+
+      final deleted = await syncService.applyRealtimeEvent(
+        RealtimeTableEvent(
+          table: 'synchro_tasks',
+          action: RealtimeEventAction.delete,
+          record: {'id': localTask.id},
+        ),
+      );
+      expect(deleted, isFalse);
+      expect((await synchroRepo.watchTasks(ws.id).first).length, 1);
+    });
+
+    test('preserves local isLiked and handles synchro_comment_likes per user',
+        () async {
+      final ws = await workspaceRepo.ensureDefaultWorkspace('user-1');
+      final synchroRepo = SynchroRepository(db: db);
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      await syncService.applyRealtimeEvent(
+        RealtimeTableEvent(
+          table: 'synchro_task_comments',
+          action: RealtimeEventAction.upsert,
+          record: {
+            'id': 'cmt-like-1',
+            'workspace_id': ws.id,
+            'target_type': 'task',
+            'target_id': 'task-1',
+            'author_name': 'Budi',
+            'author_email': 'budi@notify.app',
+            'content': 'Mantap!',
+            'likes_count': 0,
+            'is_liked': false,
+            'created_at': now,
+          },
+        ),
+        currentUserId: 'user-1',
+      );
+
+      // Current user likes comment from another device
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_comment_likes',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'comment_id': 'cmt-like-1',
+              'user_id': 'user-1',
+            },
+          ),
+          currentUserId: 'user-1',
+        ),
+        isTrue,
+      );
+      var cmt = (await synchroRepo.watchComments('task-1').first).single;
+      expect(cmt.isLiked, isTrue);
+      expect(cmt.likesCount, 1);
+
+      // Another user likes -> comment row updates likes_count to 2, local isLiked stays true
+      expect(
+        await syncService.applyRealtimeEvent(
+          RealtimeTableEvent(
+            table: 'synchro_task_comments',
+            action: RealtimeEventAction.upsert,
+            record: {
+              'id': 'cmt-like-1',
+              'workspace_id': ws.id,
+              'target_type': 'task',
+              'target_id': 'task-1',
+              'author_name': 'Budi',
+              'author_email': 'budi@notify.app',
+              'content': 'Mantap!',
+              'likes_count': 2,
+              'is_liked': false,
+              'created_at': now,
+            },
+          ),
+          currentUserId: 'user-1',
+        ),
+        isTrue,
+      );
+      cmt = (await synchroRepo.watchComments('task-1').first).single;
+      expect(cmt.isLiked, isTrue);
+      expect(cmt.likesCount, 2);
+
+      // Another user's synchro_comment_likes delete does NOT toggle user-1's isLiked
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_comment_likes',
+            action: RealtimeEventAction.delete,
+            record: {
+              'comment_id': 'cmt-like-1',
+              'user_id': 'user-2',
+            },
+          ),
+          currentUserId: 'user-1',
+        ),
+        isFalse,
+      );
+      cmt = (await synchroRepo.watchComments('task-1').first).single;
+      expect(cmt.isLiked, isTrue);
+
+      // Current user unlikes from another device
+      expect(
+        await syncService.applyRealtimeEvent(
+          const RealtimeTableEvent(
+            table: 'synchro_comment_likes',
+            action: RealtimeEventAction.delete,
+            record: {
+              'comment_id': 'cmt-like-1',
+              'user_id': 'user-1',
+            },
+          ),
+          currentUserId: 'user-1',
+        ),
+        isTrue,
+      );
+      cmt = (await synchroRepo.watchComments('task-1').first).single;
+      expect(cmt.isLiked, isFalse);
+    });
   });
 
   group('Realtime Sync & Presence UI', () {
@@ -299,6 +690,41 @@ void main() {
       expect(
         jsonDecode(savedPages.first.contentJson),
         equals(remoteContent),
+      );
+
+      // Simulasikan task Synchro baru yang dibuat rekan tim secara real-time
+      sub.eventsController.add(
+        RealtimeTableEvent(
+          table: 'synchro_tasks',
+          action: RealtimeEventAction.upsert,
+          record: {
+            'id': 'task-live-1',
+            'workspace_id': ws.id,
+            'title': 'Tugas Live dari Rekan',
+            'description': 'Muncul otomatis tanpa refresh',
+            'status': 'todo',
+            'priority': 'high',
+            'progress': 0,
+            'tags_json': '[]',
+            'assignees_json': '["Budi"]',
+            'due_date': now,
+            'created_at': now,
+            'updated_at': now,
+          },
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final savedTasks = await tester.runAsync(
+        () => db.select(db.synchroTasks).get(),
+      );
+      expect(
+        savedTasks?.any((t) => t.title == 'Tugas Live dari Rekan'),
+        isTrue,
       );
 
       await tester.pumpWidget(const SizedBox());

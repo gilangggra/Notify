@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/sync/realtime_models.dart';
 
 /// Sinkronisasi offline-safe antara cache lokal (Drift) dan Supabase PostgreSQL
 /// untuk seluruh tabel Synchro (`synchro_*`), lengkap dengan antrean retry
@@ -27,6 +28,48 @@ class SynchroCloudSync {
     'synchro_task_comments',
     'synchro_activity_logs',
   ];
+
+  /// Seluruh tabel Synchro yang disinkronkan melalui Supabase Realtime.
+  static const List<String> realtimeTables = [
+    'synchro_projects',
+    'synchro_tasks',
+    'synchro_meetings',
+    'synchro_subtasks',
+    'synchro_attachments',
+    'synchro_task_comments',
+    'synchro_comment_likes',
+    'synchro_activity_logs',
+  ];
+
+  static final Set<String> _realtimeTableSet = Set<String>.unmodifiable(
+    realtimeTables,
+  );
+
+  static bool isSynchroRealtimeTable(String table) =>
+      _realtimeTableSet.contains(table);
+
+  @visibleForTesting
+  static void resetPendingForTest() {
+    _pendingUpserts.clear();
+    _pendingDeletes.clear();
+    _queueLoaded = true;
+  }
+
+  @visibleForTesting
+  static void markPendingUpsertForTest(
+    String table,
+    String id, [
+    Map<String, dynamic> payload = const {},
+  ]) {
+    _queueLoaded = true;
+    _pendingUpserts[_entryKey(table, id)] = Map<String, dynamic>.from(payload);
+  }
+
+  @visibleForTesting
+  static void markPendingDeleteForTest(String table, String id) {
+    _queueLoaded = true;
+    _pendingDeletes.add(_entryKey(table, id));
+  }
 
   static final Map<String, Map<String, dynamic>> _pendingUpserts = {};
   static final Set<String> _pendingDeletes = {};
@@ -457,6 +500,349 @@ class SynchroCloudSync {
         .where((k) => k.startsWith(prefix))
         .map((k) => k.substring(prefix.length))
         .toSet();
+  }
+
+  static Future<bool> _workspaceExists(AppDatabase db, String workspaceId) async {
+    final row = await (db.select(db.workspaces)
+          ..where((t) => t.id.equals(workspaceId)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  static int _asInt(dynamic v, [int fallback = 0]) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v) ?? fallback;
+    return fallback;
+  }
+
+  static bool _asBool(dynamic v, [bool fallback = false]) {
+    if (v is bool) return v;
+    if (v is String) return v.toLowerCase() == 'true';
+    return fallback;
+  }
+
+  /// Menerapkan satu event perubahan tabel Synchro dari Supabase Realtime ke Drift lokal.
+  /// Mengembalikan `true` jika cache lokal diperbarui, atau `false` jika diabaikan
+  /// (misalnya karena ada perubahan lokal tertunda di antrean offline).
+  static Future<bool> applyRealtimeEvent(
+    AppDatabase db,
+    RealtimeTableEvent event, {
+    String? currentUserId,
+  }) {
+    if (!isSynchroRealtimeTable(event.table)) return Future<bool>.value(false);
+    return _serialized(() async {
+      if (!_queueLoaded) {
+        await _ensureQueueLoaded();
+      }
+      final row = event.record;
+
+      if (event.table == 'synchro_comment_likes') {
+        return _applyRealtimeCommentLike(
+          db: db,
+          action: event.action,
+          row: row,
+          currentUserId: currentUserId ?? _clientOrNull()?.auth.currentUser?.id,
+        );
+      }
+
+      final id = row['id']?.toString();
+      if (id == null || id.isEmpty) return false;
+      if (_isLocallyPending(event.table, id)) return false;
+
+      if (event.action == RealtimeEventAction.delete) {
+        return _applyRealtimeDelete(db: db, table: event.table, id: id);
+      }
+
+      final wsId = row['workspace_id']?.toString();
+      if (wsId == null || wsId.isEmpty || !await _workspaceExists(db, wsId)) {
+        return false;
+      }
+
+      switch (event.table) {
+        case 'synchro_projects':
+          await db.into(db.synchroProjects).insertOnConflictUpdate(
+                SynchroProjectsCompanion(
+                  id: Value(id),
+                  workspaceId: Value(wsId),
+                  title: Value((row['title'] ?? '') as String),
+                  description: Value((row['description'] ?? '') as String),
+                  status: Value((row['status'] ?? 'in_progress') as String),
+                  priority: Value((row['priority'] ?? 'medium') as String),
+                  progress: Value(_asInt(row['progress'])),
+                  tagsJson: Value((row['tags_json'] ?? '[]') as String),
+                  assigneesJson:
+                      Value((row['assignees_json'] ?? '[]') as String),
+                  dueDate: Value(_parseDate(row['due_date'])),
+                  isFavorite: Value(_asBool(row['is_favorite'])),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                  updatedAt: Value(_parseDate(row['updated_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_tasks':
+          await db.into(db.synchroTasks).insertOnConflictUpdate(
+                SynchroTasksCompanion(
+                  id: Value(id),
+                  workspaceId: Value(wsId),
+                  projectId: Value(row['project_id'] as String?),
+                  title: Value((row['title'] ?? '') as String),
+                  description: Value((row['description'] ?? '') as String),
+                  status: Value((row['status'] ?? 'todo') as String),
+                  priority: Value((row['priority'] ?? 'medium') as String),
+                  progress: Value(_asInt(row['progress'])),
+                  tagsJson: Value((row['tags_json'] ?? '[]') as String),
+                  assigneesJson:
+                      Value((row['assignees_json'] ?? '[]') as String),
+                  dueDate: Value(_parseDate(row['due_date'])),
+                  timeSlot: Value(row['time_slot'] as String?),
+                  attachmentName: Value(row['attachment_name'] as String?),
+                  attachmentSize: Value(row['attachment_size'] as String?),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                  updatedAt: Value(_parseDate(row['updated_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_meetings':
+          await db.into(db.synchroMeetings).insertOnConflictUpdate(
+                SynchroMeetingsCompanion(
+                  id: Value(id),
+                  workspaceId: Value(wsId),
+                  title: Value((row['title'] ?? '') as String),
+                  meetingDate: Value(_parseDate(row['meeting_date'])),
+                  timeRange: Value((row['time_range'] ?? '') as String),
+                  participantsJson:
+                      Value((row['participants_json'] ?? '[]') as String),
+                  attachmentCount: Value(_asInt(row['attachment_count'])),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_subtasks':
+          final taskId = row['task_id']?.toString();
+          if (taskId == null || taskId.isEmpty) return false;
+          await db.into(db.synchroSubtasks).insertOnConflictUpdate(
+                SynchroSubtasksCompanion(
+                  id: Value(id),
+                  taskId: Value(taskId),
+                  workspaceId: Value(wsId),
+                  sectionTitle: Value(
+                    (row['section_title'] ?? 'Our Design Process') as String,
+                  ),
+                  title: Value((row['title'] ?? '') as String),
+                  note: Value((row['note'] ?? '') as String),
+                  isDone: Value(_asBool(row['is_done'])),
+                  sortOrder: Value(_asInt(row['sort_order'])),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_attachments':
+          final targetType = row['target_type']?.toString();
+          final targetId = row['target_id']?.toString();
+          if (targetType == null ||
+              targetType.isEmpty ||
+              targetId == null ||
+              targetId.isEmpty) {
+            return false;
+          }
+          await db.into(db.synchroAttachments).insertOnConflictUpdate(
+                SynchroAttachmentsCompanion(
+                  id: Value(id),
+                  targetType: Value(targetType),
+                  targetId: Value(targetId),
+                  workspaceId: Value(wsId),
+                  fileName: Value((row['file_name'] ?? '') as String),
+                  fileSize: Value((row['file_size'] ?? '') as String),
+                  filePath: Value(row['file_path'] as String?),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_task_comments':
+          final targetType = row['target_type']?.toString();
+          final targetId = row['target_id']?.toString();
+          if (targetType == null ||
+              targetType.isEmpty ||
+              targetId == null ||
+              targetId.isEmpty) {
+            return false;
+          }
+          // Pertahankan status `isLiked` milik user lokal agar update `likes_count`
+          // dari anggota lain tidak menghilangkan sorotan like milik sendiri.
+          final existing = await (db.select(db.synchroTaskComments)
+                ..where((t) => t.id.equals(id)))
+              .getSingleOrNull();
+          await db.into(db.synchroTaskComments).insertOnConflictUpdate(
+                SynchroTaskCommentsCompanion(
+                  id: Value(id),
+                  workspaceId: Value(wsId),
+                  targetType: Value(targetType),
+                  targetId: Value(targetId),
+                  parentCommentId: Value(row['parent_comment_id'] as String?),
+                  authorName: Value((row['author_name'] ?? '') as String),
+                  authorEmail: Value((row['author_email'] ?? '') as String),
+                  content: Value((row['content'] ?? '') as String),
+                  attachmentName: Value(row['attachment_name'] as String?),
+                  attachmentSize: Value(row['attachment_size'] as String?),
+                  likesCount: Value(_asInt(row['likes_count'])),
+                  isLiked: Value(existing?.isLiked ?? false),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                ),
+              );
+          return true;
+
+        case 'synchro_activity_logs':
+          final targetType = row['target_type']?.toString();
+          final targetId = row['target_id']?.toString();
+          if (targetType == null ||
+              targetType.isEmpty ||
+              targetId == null ||
+              targetId.isEmpty) {
+            return false;
+          }
+          await db.into(db.synchroActivityLogs).insertOnConflictUpdate(
+                SynchroActivityLogsCompanion(
+                  id: Value(id),
+                  workspaceId: Value(wsId),
+                  actorName: Value((row['actor_name'] ?? '') as String),
+                  actionText: Value((row['action_text'] ?? '') as String),
+                  targetTitle: Value((row['target_title'] ?? '') as String),
+                  targetType: Value(targetType),
+                  targetId: Value(targetId),
+                  isMention: Value(_asBool(row['is_mention'])),
+                  createdAt: Value(_parseDate(row['created_at'])),
+                ),
+              );
+          return true;
+
+        default:
+          return false;
+      }
+    });
+  }
+
+  static Future<bool> _applyRealtimeCommentLike({
+    required AppDatabase db,
+    required RealtimeEventAction action,
+    required Map<String, dynamic> row,
+    required String? currentUserId,
+  }) async {
+    final commentId = row['comment_id']?.toString();
+    final userId = row['user_id']?.toString();
+    if (commentId == null || commentId.isEmpty) return false;
+    if (currentUserId == null || userId != currentUserId) return false;
+
+    final existing = await (db.select(db.synchroTaskComments)
+          ..where((t) => t.id.equals(commentId)))
+        .getSingleOrNull();
+    if (existing == null) return false;
+
+    final nextLiked = action == RealtimeEventAction.upsert;
+    if (existing.isLiked == nextLiked) return false;
+
+    final nextCount = nextLiked
+        ? (existing.likesCount < 1 ? 1 : existing.likesCount)
+        : existing.likesCount;
+
+    await (db.update(db.synchroTaskComments)
+          ..where((t) => t.id.equals(commentId)))
+        .write(
+          SynchroTaskCommentsCompanion(
+            isLiked: Value(nextLiked),
+            likesCount: Value(nextCount),
+          ),
+        );
+    return true;
+  }
+
+  static Future<bool> _applyRealtimeDelete({
+    required AppDatabase db,
+    required String table,
+    required String id,
+  }) async {
+    int deleted = 0;
+    await db.transaction(() async {
+      switch (table) {
+        case 'synchro_projects':
+          await (db.update(db.synchroTasks)
+                ..where((t) => t.projectId.equals(id)))
+              .write(const SynchroTasksCompanion(projectId: Value(null)));
+          await (db.delete(db.synchroTaskComments)
+                ..where(
+                  (t) =>
+                      t.targetType.equals('project') & t.targetId.equals(id),
+                ))
+              .go();
+          await (db.delete(db.synchroAttachments)
+                ..where(
+                  (t) =>
+                      t.targetType.equals('project') & t.targetId.equals(id),
+                ))
+              .go();
+          deleted = await (db.delete(db.synchroProjects)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_tasks':
+          await (db.delete(db.synchroSubtasks)
+                ..where((t) => t.taskId.equals(id)))
+              .go();
+          await (db.delete(db.synchroTaskComments)
+                ..where(
+                  (t) => t.targetType.equals('task') & t.targetId.equals(id),
+                ))
+              .go();
+          await (db.delete(db.synchroAttachments)
+                ..where(
+                  (t) => t.targetType.equals('task') & t.targetId.equals(id),
+                ))
+              .go();
+          deleted = await (db.delete(db.synchroTasks)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_meetings':
+          await (db.delete(db.synchroAttachments)
+                ..where(
+                  (t) =>
+                      t.targetType.equals('meeting') & t.targetId.equals(id),
+                ))
+              .go();
+          deleted = await (db.delete(db.synchroMeetings)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_subtasks':
+          deleted = await (db.delete(db.synchroSubtasks)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_attachments':
+          deleted = await (db.delete(db.synchroAttachments)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_task_comments':
+          await (db.delete(db.synchroTaskComments)
+                ..where((t) => t.parentCommentId.equals(id)))
+              .go();
+          deleted = await (db.delete(db.synchroTaskComments)
+                ..where((t) => t.id.equals(id)))
+              .go();
+
+        case 'synchro_activity_logs':
+          deleted = await (db.delete(db.synchroActivityLogs)
+                ..where((t) => t.id.equals(id)))
+              .go();
+      }
+    });
+    return deleted > 0;
   }
 
   /// Menarik seluruh data Synchro terbaru dari Supabase ke cache lokal untuk `workspaceId`,
