@@ -415,18 +415,25 @@ class SynchroHeaderAvatar extends StatelessWidget {
     final primaryInk =
         isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      child: CircleAvatar(
-        radius: SynchroControlSizes.headerAvatarRadius,
-        backgroundColor: primaryInk,
-        child: Text(
-          initials,
-          style: TextStyle(
-            color: isDark ? AppPalette.synchroBlack : Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+    return Tooltip(
+      message: 'Buka menu navigasi',
+      child: Semantics(
+        button: true,
+        label: 'Buka menu navigasi',
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: CircleAvatar(
+            radius: SynchroControlSizes.headerAvatarRadius,
+            backgroundColor: primaryInk,
+            child: Text(
+              initials,
+              style: TextStyle(
+                color: isDark ? AppPalette.synchroBlack : Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
       ),
@@ -694,4 +701,155 @@ class SynchroPopupHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Pembungkus label rapi di atas kotak input sehingga tidak ada teks label
+/// yang menempel atau memotong garis tepi (*border*) input box.
+class SynchroLabeledField extends StatelessWidget {
+  const SynchroLabeledField({
+    super.key,
+    required this.label,
+    required this.child,
+  });
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final labelColor =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: labelColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        child,
+      ],
+    );
+  }
+}
+
+/// Dialog konfirmasi aksi destruktif (mis. hapus tugas/meeting) untuk mencegah
+/// kehilangan data tak disengaja (*Error Prevention*).
+Future<bool> showSynchroConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  String confirmLabel = 'Hapus',
+  String cancelLabel = 'Batal',
+  bool isDestructive = true,
+}) async {
+  final result = await showSynchroPopupDialog<bool>(
+    context: context,
+    barrierLabel: title,
+    maxWidth: 400,
+    maxHeight: 280,
+    builder: (dialogContext) {
+      final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+      final borderColor =
+          isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+      final primaryInk =
+          isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+      final mutedInk =
+          isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SynchroPopupHeader(
+            title: title,
+            onClose: () => Navigator.of(dialogContext).pop(false),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: mutedInk,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: primaryInk,
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: Text(cancelLabel),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: isDestructive
+                            ? AppPalette.synchroRedFg
+                            : primaryInk,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: Text(confirmLabel),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+  return result == true;
+}
+
+/// Wrapper kecil untuk memastikan `TextEditingController` dan resource milik dialog
+/// baru di-`dispose()` saat widget dialog benar-benar unmount setelah animasi tutup.
+class SynchroDisposableScope extends StatefulWidget {
+  const SynchroDisposableScope({
+    super.key,
+    required this.onDispose,
+    required this.child,
+  });
+
+  final VoidCallback onDispose;
+  final Widget child;
+
+  @override
+  State<SynchroDisposableScope> createState() => _SynchroDisposableScopeState();
+}
+
+class _SynchroDisposableScopeState extends State<SynchroDisposableScope> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

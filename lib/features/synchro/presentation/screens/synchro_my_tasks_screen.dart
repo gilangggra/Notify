@@ -6,11 +6,11 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_inbox_screen.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_task_calendar_and_board.dart';
-import 'package:notify/features/workspace/application/today_activities_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 import 'package:notify/features/workspace/presentation/widgets/global_search_sheet.dart';
@@ -57,10 +57,10 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
     final meetings =
         ref.watch(synchroMeetingsProvider).value ??
             const <SynchroMeetingModel>[];
-    final activities =
-        ref.watch(synchroActivitiesProvider).value ??
-            const <SynchroActivityModel>[];
-    final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
+    final unreadInboxCount = ref.watch(synchroUnreadInboxCountProvider);
+    final role = ref.watch(activeWorkspaceRoleProvider);
+    final canEdit = role.canEdit;
+    final canManageMembers = role.canManageMembers;
     final actorName = ref.watch(synchroActorNameProvider);
     final statusFilter = ref.watch(myTaskStatusFilterProvider);
 
@@ -103,8 +103,14 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
 
         final lastUpdatedLabel = _formatRelativeUpdate(tasks);
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(
+        return RefreshIndicator(
+          color: primaryInk,
+          onRefresh: () =>
+              ref.read(workspaceControllerProvider.notifier).sync(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             8,
             AppSpacing.md,
@@ -119,34 +125,38 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     initials: initials,
                     onTap: widget.onOpenDrawer,
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: InkWell(
-                      onTap: widget.onOpenWorkspaceSwitcher,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                workspace?.name ?? 'Synchro',
-                                style: TextStyle(
-                                  color: primaryInk,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                    child: LayoutBuilder(
+                      builder: (context, box) => InkWell(
+                        onTap: widget.onOpenWorkspaceSwitcher,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  workspace?.name ?? 'Synchro',
+                                  style: TextStyle(
+                                    color: primaryInk,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 15,
-                              color: mutedInk,
-                            ),
-                          ],
+                              if (box.maxWidth >= 32) ...[
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 15,
+                                  color: mutedInk,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -175,11 +185,11 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     onPressed: () =>
                         showSynchroInboxSheet(context: context, ref: ref),
                     icon: Icons.notifications_none_rounded,
-                    badgeColor: activities.any((a) => a.isMention)
+                    badgeColor: unreadInboxCount > 0
                         ? AppPalette.synchroOrange
                         : null,
                   ),
-                  if (workspace != null && canEdit) ...[
+                  if (workspace != null && canManageMembers) ...[
                     const SizedBox(width: 4),
                     SynchroInviteButton(
                       onPressed: () => showWorkspaceMembersPopup(
@@ -551,14 +561,30 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
             // 2. All Task Multi-View Section (Spreadsheet | Timeline | Kanban)
             SynchroAllTasksSection(
               tasks: filtered,
+              meetings: meetings,
               canEdit: canEdit,
               onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
+              onTapMeeting: (meeting) => showMeetingDetailPopup(
+                context: context,
+                ref: ref,
+                meeting: meeting,
+                canEdit: canEdit,
+              ),
               onCreateTaskWithStatus: (status) {
                 if (!canEdit) return;
                 showCreateSynchroTaskSheet(
                   context: context,
                   ref: ref,
                   initialStatus: status,
+                );
+              },
+              onCreateTaskInSection: (status, sectionTag) {
+                if (!canEdit) return;
+                showCreateSynchroTaskSheet(
+                  context: context,
+                  ref: ref,
+                  initialStatus: status,
+                  initialTag: sectionTag,
                 );
               },
             ),
@@ -581,6 +607,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
               ),
             ],
           ],
+          ),
         );
       },
     );
@@ -745,7 +772,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
 }
 
 /// Layar standalone "My Task" (dipakai bila dibuka via push route).
-class SynchroMyTasksScreen extends ConsumerWidget {
+class SynchroMyTasksScreen extends ConsumerStatefulWidget {
   const SynchroMyTasksScreen({
     super.key,
     this.initialStatusFilter,
@@ -754,17 +781,30 @@ class SynchroMyTasksScreen extends ConsumerWidget {
   final SynchroTaskStatus? initialStatusFilter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SynchroMyTasksScreen> createState() =>
+      _SynchroMyTasksScreenState();
+}
+
+class _SynchroMyTasksScreenState extends ConsumerState<SynchroMyTasksScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialStatusFilter != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(myTaskStatusFilterProvider.notifier)
+            .select(widget.initialStatusFilter);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppPalette.synchroBgDark : AppPalette.synchroBgLight;
     final primaryInk =
         isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
-
-    if (initialStatusFilter != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(myTaskStatusFilterProvider.notifier).select(initialStatusFilter);
-      });
-    }
 
     return Scaffold(
       backgroundColor: bg,
@@ -795,149 +835,10 @@ class SynchroMyTasksScreen extends ConsumerWidget {
   }
 }
 
-/// Popup Inbox Synchro yang menampilkan log aktivitas dan filter notifikasi `@mention`.
+/// Membuka halaman penuh Synchro Inbox (responsif Mobile / Split-View Tablet & Desktop).
 Future<void> showSynchroInboxSheet({
   required BuildContext context,
   required WidgetRef ref,
-}) async {
-  var onlyMentions = false;
-  await showSynchroPopupDialog<void>(
-    context: context,
-    barrierLabel: 'Inbox',
-    maxWidth: 480,
-    maxHeight: 540,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setState) {
-        final theme = Theme.of(dialogContext);
-        final isDark = theme.brightness == Brightness.dark;
-        final activities =
-            ref.watch(synchroActivitiesProvider).value ?? const [];
-        final filtered = onlyMentions
-            ? activities.where((a) => a.isMention).toList()
-            : activities;
-        final mutedInk =
-            isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
-        final borderColor = isDark
-            ? AppPalette.synchroBorderDark
-            : AppPalette.synchroBorderLight;
-
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SynchroPopupHeader(
-              title: 'Inbox',
-              onClose: () => Navigator.of(dialogContext).pop(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                0,
-              ),
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Semua'),
-                    selected: !onlyMentions,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => setState(() => onlyMentions = false),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('@Mentions'),
-                    selected: onlyMentions,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => setState(() => onlyMentions = true),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: filtered.isEmpty
-                    ? Padding(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                        child: Text(
-                          onlyMentions
-                              ? 'Belum ada mention.'
-                              : 'Belum ada aktivitas masuk di workspace ini.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: mutedInk),
-                        ),
-                      )
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 380),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              Divider(height: 1, color: borderColor),
-                          itemBuilder: (_, idx) {
-                            final act = filtered[idx];
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              leading: CircleAvatar(
-                                radius: 16,
-                                backgroundColor: act.isMention
-                                    ? AppPalette.synchroBlueBg
-                                    : AppPalette.synchroPeachBg,
-                                child: Icon(
-                                  act.isMention
-                                      ? Icons.alternate_email_rounded
-                                      : Icons.bolt_rounded,
-                                  size: 16,
-                                  color: act.isMention
-                                      ? AppPalette.synchroBlueFg
-                                      : AppPalette.synchroPeachFg,
-                                ),
-                              ),
-                              title: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${act.actorName} ',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    TextSpan(text: '${act.actionText} '),
-                                    TextSpan(
-                                      text: act.targetTitle,
-                                      style: const TextStyle(
-                                        color: AppPalette.synchroBlueFg,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              subtitle: Text(
-                                formatShortIndonesianDate(act.createdAt),
-                                style: theme.textTheme.labelSmall
-                                    ?.copyWith(color: mutedInk),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+}) {
+  return openSynchroInboxScreen(context);
 }
