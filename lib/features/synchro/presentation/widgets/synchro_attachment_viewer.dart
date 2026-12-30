@@ -4,16 +4,64 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 
-/// Menyimpan salinan file lampiran ke direktori internal aplikasi agar tetap
-/// dapat langsung dibuka/dilihat seperti Google Drive meskipun cache sementara OS dibersihkan.
-Future<String?> persistPickedAttachmentPath(PlatformFile picked) async {
+bool _isRemoteFileUrl(String? path) =>
+    path != null && (path.startsWith('http://') || path.startsWith('https://'));
+
+/// Mengunggah file ke Supabase Storage bucket `workspace-assets` (jika online & login).
+/// Jika offline / mode guest / gagal upload, fallback menyimpan di direktori internal aplikasi.
+Future<String?> persistPickedAttachmentPath(
+  PlatformFile picked, {
+  String? workspaceId,
+}) async {
+  Uint8List? fileBytes = picked.bytes;
+  if ((fileBytes == null || fileBytes.isEmpty) &&
+      !kIsWeb &&
+      picked.path != null &&
+      picked.path!.isNotEmpty) {
+    try {
+      final src = File(picked.path!);
+      if (src.existsSync()) {
+        fileBytes = await src.readAsBytes();
+      }
+    } catch (_) {}
+  }
+
+  // 1. Prioritas utama: upload langsung ke Supabase Storage (seperti Google Drive)
+  if (workspaceId != null &&
+      workspaceId.isNotEmpty &&
+      fileBytes != null &&
+      fileBytes.isNotEmpty) {
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentUser != null) {
+        final ext = picked.extension?.toLowerCase() ??
+            (picked.name.contains('.')
+                ? picked.name.split('.').last.toLowerCase()
+                : 'bin');
+        final objectPath = '$workspaceId/synchro/${const Uuid().v4()}.$ext';
+        await client.storage.from('workspace-assets').uploadBinary(
+              objectPath,
+              fileBytes,
+              fileOptions: const FileOptions(upsert: true),
+            );
+        return client.storage.from('workspace-assets').getPublicUrl(objectPath);
+      }
+    } catch (_) {
+      // Fallback ke penyimpanan internal aplikasi bila offline atau Supabase belum siap.
+    }
+  }
+
+  // 2. Fallback: simpan di cache internal aplikasi
   if (kIsWeb) return picked.path;
   try {
     final docsDir = await getApplicationDocumentsDirectory();
@@ -28,8 +76,8 @@ Future<String?> persistPickedAttachmentPath(PlatformFile picked) async {
     final destPath =
         '${targetDir.path}${Platform.pathSeparator}${stamp}_$safeName';
 
-    if (picked.bytes != null && picked.bytes!.isNotEmpty) {
-      await File(destPath).writeAsBytes(picked.bytes!);
+    if (fileBytes != null && fileBytes.isNotEmpty) {
+      await File(destPath).writeAsBytes(fileBytes);
       return destPath;
     }
     if (picked.path != null && picked.path!.isNotEmpty) {
@@ -51,7 +99,14 @@ Future<void> saveSynchroAttachmentCopy({
 }) async {
   try {
     Uint8List bytes;
-    if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
+    if (_isRemoteFileUrl(filePath)) {
+      final resp = await http.get(Uri.parse(filePath!));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        bytes = resp.bodyBytes;
+      } else {
+        throw Exception('HTTP ${resp.statusCode}');
+      }
+    } else if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
       bytes = await File(filePath).readAsBytes();
     } else {
       bytes = Uint8List.fromList(
@@ -86,7 +141,7 @@ Future<void> openSynchroAttachmentExternally({
   if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
     try {
       if (Platform.isWindows) {
-        await Process.run('cmd', ['/c', 'start', '', filePath]);
+        await Process.run('explorer', [filePath]);
         return;
       }
       if (Platform.isMacOS) {
@@ -143,44 +198,92 @@ class SynchroFileViewerScreen extends StatefulWidget {
       _SynchroFileViewerScreenState();
 }
 
-class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
-  static const _imageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
-  static const _textExts = [
-    '.txt',
-    '.md',
-    '.json',
-    '.csv',
-    '.yaml',
-    '.yml',
-    '.xml',
-    '.html',
-    '.dart',
-    '.js',
-    '.ts',
-    '.log',
-    '.env',
-  ];
+const _synchroImageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
+const _synchroTextExts = [
+  '.txt',
+  '.md',
+  '.json',
+  '.csv',
+  '.yaml',
+  '.yml',
+  '.xml',
+  '.html',
+  '.dart',
+  '.js',
+  '.ts',
+  '.log',
+  '.env',
+];
 
+String synchroFileExtensionLabel(String fileName) {
+  if (!fileName.contains('.')) return 'FILE';
+  final ext = fileName.split('.').last.toUpperCase();
+  return ext.length > 4 ? ext.substring(0, 4) : ext;
+}
+
+IconData synchroFileIcon(String fileName) {
+  final lower = fileName.toLowerCase();
+  if (lower.endsWith('.pdf')) return Icons.picture_as_pdf_rounded;
+  if (_synchroImageExts.any(lower.endsWith)) return Icons.image_rounded;
+  if (_synchroTextExts.any(lower.endsWith)) return Icons.description_rounded;
+  return Icons.insert_drive_file_rounded;
+}
+
+Color synchroFileAccentColor(String fileName, {required bool isDark}) {
+  final lower = fileName.toLowerCase();
+  if (lower.endsWith('.pdf')) {
+    return isDark ? AppPalette.synchroRedFgDark : AppPalette.synchroRedFg;
+  }
+  if (_synchroImageExts.any(lower.endsWith)) {
+    return isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg;
+  }
+  if (_synchroTextExts.any(lower.endsWith)) {
+    return isDark ? AppPalette.synchroPurpleFgDark : AppPalette.synchroPurpleFg;
+  }
+  return isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+}
+
+Color synchroFileAccentBg(String fileName, {required bool isDark}) {
+  final lower = fileName.toLowerCase();
+  if (lower.endsWith('.pdf')) {
+    return isDark ? AppPalette.synchroRedBgDark : AppPalette.synchroRedBg;
+  }
+  if (_synchroImageExts.any(lower.endsWith)) {
+    return isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg;
+  }
+  if (_synchroTextExts.any(lower.endsWith)) {
+    return isDark ? AppPalette.synchroPurpleBgDark : AppPalette.synchroPurpleBg;
+  }
+  return isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+}
+
+class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
   String? _textPreview;
   String? _readError;
+  bool _loadingRemoteText = false;
   int _currentPdfPage = 1;
   int _totalPdfPages = 0;
 
   String get _lower => widget.fileName.toLowerCase();
   bool get _isPdf => _lower.endsWith('.pdf');
-  bool get _isImage => _imageExts.any(_lower.endsWith);
-  bool get _isText => _textExts.any(_lower.endsWith);
+  bool get _isImage => _synchroImageExts.any(_lower.endsWith);
+  bool get _isText => _synchroTextExts.any(_lower.endsWith);
+  bool get _isRemote => _isRemoteFileUrl(widget.filePath);
   bool get _hasLocalFile =>
-      !kIsWeb && widget.filePath != null && File(widget.filePath!).existsSync();
+      !kIsWeb &&
+      !_isRemote &&
+      widget.filePath != null &&
+      File(widget.filePath!).existsSync();
+  bool get _hasReadableFile => _isRemote || _hasLocalFile;
 
-  String get _extLabel => widget.fileName.contains('.')
-      ? widget.fileName.split('.').last.toUpperCase()
-      : 'FILE';
+  String get _extLabel => synchroFileExtensionLabel(widget.fileName);
 
   @override
   void initState() {
     super.initState();
-    if (_hasLocalFile && _isText) {
+    if (_isRemote && _isText) {
+      _loadRemoteText();
+    } else if (_hasLocalFile && _isText) {
       try {
         final rawBytes = File(widget.filePath!).readAsBytesSync();
         final slice = rawBytes.length > 250 * 1024
@@ -193,19 +296,39 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
     }
   }
 
-  IconData _fileIcon() {
-    if (_isPdf) return Icons.picture_as_pdf_rounded;
-    if (_isImage) return Icons.image_rounded;
-    if (_isText) return Icons.description_rounded;
-    return Icons.insert_drive_file_rounded;
+  Future<void> _loadRemoteText() async {
+    setState(() => _loadingRemoteText = true);
+    try {
+      final resp = await http.get(Uri.parse(widget.filePath!));
+      if (!mounted) return;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        final rawBytes = resp.bodyBytes;
+        final slice = rawBytes.length > 250 * 1024
+            ? rawBytes.sublist(0, 250 * 1024)
+            : rawBytes;
+        setState(() {
+          _textPreview = utf8.decode(slice, allowMalformed: true);
+          _loadingRemoteText = false;
+        });
+      } else {
+        setState(() {
+          _readError = 'Gagal memuat file dari Supabase (HTTP ${resp.statusCode}).';
+          _loadingRemoteText = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _readError = 'Gagal memuat file: $e';
+        _loadingRemoteText = false;
+      });
+    }
   }
 
-  Color _fileAccentColor() {
-    if (_isPdf) return AppPalette.synchroRedFg;
-    if (_isImage) return AppPalette.synchroBlueFg;
-    if (_isText) return const Color(0xFF4F46E5);
-    return AppPalette.synchroMutedLight;
-  }
+  IconData _fileIcon() => synchroFileIcon(widget.fileName);
+
+  Color _fileAccentColor({required bool isDark}) =>
+      synchroFileAccentColor(widget.fileName, isDark: isDark);
 
   void _showFileInfoPopup(BuildContext context) {
     showSynchroPopupDialog<void>(
@@ -239,7 +362,11 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
                   _infoRow('Ukuran', widget.fileSize, primaryInk, mutedInk),
                   _infoRow(
                     'Status',
-                    _hasLocalFile ? 'Tersedia di aplikasi' : 'Metadata saja',
+                    _isRemote
+                        ? 'Tersimpan di Supabase'
+                        : (_hasLocalFile
+                            ? 'Tersedia di aplikasi'
+                            : 'Metadata saja'),
                     primaryInk,
                     mutedInk,
                   ),
@@ -325,13 +452,13 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final useDarkCanvas = _isImage && _hasLocalFile;
+    final useDarkCanvas = _isImage && _hasReadableFile;
     final canvasBg = useDarkCanvas
-        ? const Color(0xFF111318)
-        : (isDark ? const Color(0xFF16181D) : const Color(0xFFF1F3F6));
+        ? AppPalette.synchroBgDark
+        : (isDark ? AppPalette.synchroBgDark : AppPalette.synchroBgLight);
     final appBarBg = useDarkCanvas
-        ? const Color(0xFF16181D)
-        : (isDark ? AppPalette.synchroCardDark : Colors.white);
+        ? AppPalette.synchroSidebarDark
+        : (isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight);
     final barFg = useDarkCanvas || isDark
         ? AppPalette.synchroWhite
         : AppPalette.synchroBlack;
@@ -339,7 +466,7 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
         ? AppPalette.synchroMutedDark
         : AppPalette.synchroMutedLight;
     final borderColor = useDarkCanvas
-        ? Colors.white.withValues(alpha: 0.08)
+        ? AppPalette.synchroBorderDark
         : (isDark
             ? AppPalette.synchroBorderDark
             : AppPalette.synchroBorderLight);
@@ -364,7 +491,11 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
         titleSpacing: 0,
         title: Row(
           children: [
-            Icon(_fileIcon(), size: 20, color: _fileAccentColor()),
+            Icon(
+              _fileIcon(),
+              size: 20,
+              color: _fileAccentColor(isDark: useDarkCanvas || isDark),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -473,55 +604,70 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
 
-    // 1. Gambar: layar penuh zoomable seperti Google Drive
-    if (_hasLocalFile && _isImage) {
+    // 1. Gambar: layar penuh zoomable langsung dari Supabase atau lokal
+    if (_hasReadableFile && _isImage) {
       return Center(
         child: InteractiveViewer(
           minScale: 0.5,
           maxScale: 5.0,
-          child: Image.file(
-            File(widget.filePath!),
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => Center(
-              child: Text(
-                'Tidak dapat memuat gambar.',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ),
-          ),
+          child: _isRemote
+              ? Image.network(
+                  widget.filePath!,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) => progress == null
+                      ? child
+                      : const Center(child: CircularProgressIndicator()),
+                  errorBuilder: (_, _, _) => Center(
+                    child: Text(
+                      'Tidak dapat memuat gambar dari Supabase.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                )
+              : Image.file(
+                  File(widget.filePath!),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Center(
+                    child: Text(
+                      'Tidak dapat memuat gambar.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                ),
         ),
       );
     }
 
-    // 2. PDF: renderer langsung di dalam aplikasi seperti Google Drive
-    if (_hasLocalFile && _isPdf) {
+    // 2. PDF: renderer langsung di dalam aplikasi dari Supabase URL atau lokal
+    if (_hasReadableFile && _isPdf) {
+      final params = PdfViewerParams(
+        backgroundColor: isDark
+            ? AppPalette.synchroBgDark
+            : AppPalette.synchroBarTrackLight,
+        pageDropShadow: const BoxShadow(
+          color: Colors.black26,
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+        onViewerReady: (document, _) {
+          if (mounted) {
+            setState(() {
+              _totalPdfPages = document.pages.length;
+              _currentPdfPage = 1;
+            });
+          }
+        },
+        onPageChanged: (pageNumber) {
+          if (mounted && pageNumber != null) {
+            setState(() => _currentPdfPage = pageNumber);
+          }
+        },
+      );
       return Stack(
         children: [
-          PdfViewer.file(
-            widget.filePath!,
-            params: PdfViewerParams(
-              backgroundColor:
-                  isDark ? const Color(0xFF16181D) : const Color(0xFFE9ECF1),
-              pageDropShadow: const BoxShadow(
-                color: Colors.black26,
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-              onViewerReady: (document, _) {
-                if (mounted) {
-                  setState(() {
-                    _totalPdfPages = document.pages.length;
-                    _currentPdfPage = 1;
-                  });
-                }
-              },
-              onPageChanged: (pageNumber) {
-                if (mounted && pageNumber != null) {
-                  setState(() => _currentPdfPage = pageNumber);
-                }
-              },
-            ),
-          ),
+          _isRemote
+              ? PdfViewer.uri(Uri.parse(widget.filePath!), params: params)
+              : PdfViewer.file(widget.filePath!, params: params),
           if (_totalPdfPages > 0)
             Positioned(
               left: 0,
@@ -550,6 +696,10 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
             ),
         ],
       );
+    }
+
+    if (_loadingRemoteText) {
+      return const Center(child: CircularProgressIndicator());
     }
 
     // 3. File teks / kode / markdown / JSON / CSV: tampilan dokumen penuh ala Google Docs
@@ -610,11 +760,15 @@ class _SynchroFileViewerScreenState extends State<SynchroFileViewerScreen> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: _fileAccentColor().withValues(alpha: 0.12),
+                  color: synchroFileAccentBg(widget.fileName, isDark: isDark),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 alignment: Alignment.center,
-                child: Icon(_fileIcon(), size: 32, color: _fileAccentColor()),
+                child: Icon(
+                  _fileIcon(),
+                  size: 32,
+                  color: _fileAccentColor(isDark: isDark),
+                ),
               ),
               const SizedBox(height: 16),
               Text(

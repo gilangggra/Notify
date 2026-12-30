@@ -81,20 +81,35 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
       surfaceTintColor: Colors.transparent,
       shape: AppTheme.dialogShapeOf(context),
       title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        obscureText: widget.obscureText,
-        keyboardType: widget.keyboardType,
-        maxLines: widget.maxLines,
-        minLines: widget.minLines,
-        decoration: InputDecoration(
-          labelText: widget.labelText,
-          hintText: widget.hintText,
-        ),
-        onSubmitted: widget.maxLines == 1
-            ? (value) => Navigator.of(context).pop(value)
-            : null,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.labelText.trim().isNotEmpty) ...[
+            Text(
+              widget.labelText,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            obscureText: widget.obscureText,
+            keyboardType: widget.keyboardType,
+            maxLines: widget.maxLines,
+            minLines: widget.minLines,
+            decoration: InputDecoration(
+              hintText: widget.hintText ?? widget.labelText,
+            ),
+            onSubmitted: widget.maxLines == 1
+                ? (value) => Navigator.of(context).pop(value)
+                : null,
+          ),
+        ],
       ),
       actions: [
         TextButton(

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:notify/core/database/app_database.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 
 /// Repositori local-first (Drift). Sinkronisasi cloud didelegasikan ke [SyncService].
@@ -30,7 +31,9 @@ class WorkspaceRepository {
     String? email,
   }) {
     final normalizedEmail = email?.trim().toLowerCase();
-    return _db.select(_db.workspaces).watch().asyncMap((allWorkspaces) async {
+
+    Future<List<WorkspaceModel>> loadVisible() async {
+      final allWorkspaces = await _db.select(_db.workspaces).get();
       final members = await _db.select(_db.workspaceMembers).get();
       final joinedIds = <String>{};
       for (final m in members) {
@@ -49,7 +52,35 @@ class WorkspaceRepository {
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
       return visible.map(_mapWorkspace).toList();
-    });
+    }
+
+    late final StreamController<List<WorkspaceModel>> controller;
+    StreamSubscription<List<Workspace>>? wsSub;
+    StreamSubscription<List<WorkspaceMember>>? memberSub;
+
+    void emitLatest() {
+      unawaited(
+        loadVisible().then((list) {
+          if (!controller.isClosed) controller.add(list);
+        }).catchError((Object err, StackTrace st) {
+          if (!controller.isClosed) controller.addError(err, st);
+        }),
+      );
+    }
+
+    controller = StreamController<List<WorkspaceModel>>.broadcast(
+      onListen: () {
+        wsSub = _db.select(_db.workspaces).watch().listen((_) => emitLatest());
+        memberSub =
+            _db.select(_db.workspaceMembers).watch().listen((_) => emitLatest());
+      },
+      onCancel: () {
+        unawaited(wsSub?.cancel());
+        unawaited(memberSub?.cancel());
+      },
+    );
+
+    return controller.stream;
   }
 
   /// Menyiapkan workspace aktif:
@@ -191,7 +222,15 @@ class WorkspaceRepository {
         ),
       );
       _pushInBackground();
-      return _mapMember(existing);
+      return WorkspaceMemberModel(
+        id: existing.id,
+        workspaceId: existing.workspaceId,
+        userId: existing.userId,
+        email: existing.email,
+        role: role,
+        createdAt: existing.createdAt,
+        isSynced: false,
+      );
     }
 
     final id = _uuid.v4();
@@ -277,6 +316,8 @@ class WorkspaceRepository {
 
     final cleanEmail = ownerEmail?.trim().toLowerCase() ?? '';
 
+    String? adoptedWorkspaceId;
+
     await _db.transaction(() async {
       String? targetId = target?.id;
 
@@ -292,7 +333,11 @@ class WorkspaceRepository {
             ),
           );
           await (_db.update(_db.workspaceMembers)
-                ..where((t) => t.workspaceId.equals(guest.id)))
+                ..where(
+                  (t) =>
+                      t.workspaceId.equals(guest.id) &
+                      t.role.equals(WorkspaceRole.owner.value),
+                ))
               .write(
             WorkspaceMembersCompanion(
               userId: Value(ownerId),
@@ -325,6 +370,31 @@ class WorkspaceRepository {
               isSynced: const Value(false),
             ),
           );
+          await (_db.update(_db.synchroProjects)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(SynchroProjectsCompanion(workspaceId: Value(targetId)));
+          await (_db.update(_db.synchroTasks)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(SynchroTasksCompanion(workspaceId: Value(targetId)));
+          await (_db.update(_db.synchroMeetings)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(SynchroMeetingsCompanion(workspaceId: Value(targetId)));
+          await (_db.update(_db.synchroTaskComments)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(
+            SynchroTaskCommentsCompanion(workspaceId: Value(targetId)),
+          );
+          await (_db.update(_db.synchroActivityLogs)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(
+            SynchroActivityLogsCompanion(workspaceId: Value(targetId)),
+          );
+          await (_db.update(_db.synchroSubtasks)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(SynchroSubtasksCompanion(workspaceId: Value(targetId)));
+          await (_db.update(_db.synchroAttachments)
+                ..where((t) => t.workspaceId.equals(guest.id)))
+              .write(SynchroAttachmentsCompanion(workspaceId: Value(targetId)));
           await (_db.delete(_db.workspaceMembers)
                 ..where((t) => t.workspaceId.equals(guest.id)))
               .go();
@@ -333,7 +403,14 @@ class WorkspaceRepository {
               .go();
         }
       }
+      adoptedWorkspaceId = targetId;
     });
+
+    if (adoptedWorkspaceId != null && _sync.isRemoteEnabled) {
+      unawaited(
+        SynchroCloudSync.pushAllForWorkspace(_db, adoptedWorkspaceId!),
+      );
+    }
   }
 
   Stream<List<PageNode>> watchPages(
@@ -634,7 +711,7 @@ final activeWorkspaceMembersProvider =
 
 final activeWorkspaceRoleProvider = Provider<WorkspaceRole>((ref) {
   final workspace = ref.watch(activeWorkspaceProvider).value;
-  if (workspace == null) return WorkspaceRole.owner;
+  if (workspace == null) return WorkspaceRole.viewer;
   final user = ref.watch(currentUserProvider);
   final ownerId = user?.id ?? WorkspaceRepository.localGuestOwnerId;
   final members = ref.watch(activeWorkspaceMembersProvider).value ?? const [];

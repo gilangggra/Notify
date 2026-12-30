@@ -46,6 +46,13 @@ class _FakeAuthRepository implements AuthRepository {
     return _user;
   }
 
+  String? lastResetEmail;
+
+  @override
+  Future<void> resetPasswordForEmail(String email) async {
+    lastResetEmail = email;
+  }
+
   @override
   Future<void> signOut() async {
     _user = null;
@@ -165,6 +172,51 @@ void main() {
 
       expect(find.text('Email wajib diisi.'), findsOneWidget);
       expect(find.text('Password wajib diisi.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('Lupa Password dialog validates and sends reset email',
+        (WidgetTester tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final fakeRepo = _FakeAuthRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            authRepositoryProvider.overrideWithValue(fakeRepo),
+          ],
+          child: const NotifyApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.byIcon(Icons.login_outlined));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Lupa Password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Password'), findsOneWidget);
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'reset@example.com',
+      );
+      await tester.tap(find.text('Kirim Tautan'));
+      await tester.pumpAndSettle();
+
+      expect(fakeRepo.lastResetEmail, 'reset@example.com');
+      expect(
+        find.textContaining('Tautan reset password dikirim ke reset@example.com'),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));

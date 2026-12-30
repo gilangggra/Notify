@@ -19,6 +19,7 @@ abstract class AuthRepository {
     required String password,
     String? displayName,
   });
+  Future<void> resetPasswordForEmail(String email);
   Future<void> signOut();
 }
 
@@ -52,11 +53,6 @@ class SupabaseAuthRepository implements AuthRepository {
       password: password,
     );
     final user = response.user;
-    if (user != null && (user.identities?.isEmpty ?? false)) {
-      // Saat konfirmasi email aktif, Supabase mengembalikan user dengan
-      // identities kosong jika email sudah pernah terdaftar.
-      throw const AuthException('User already registered');
-    }
     return user == null ? null : AppUser.fromSupabase(user);
   }
 
@@ -80,6 +76,11 @@ class SupabaseAuthRepository implements AuthRepository {
       throw const AuthException('User already registered');
     }
     return user == null ? null : AppUser.fromSupabase(user);
+  }
+
+  @override
+  Future<void> resetPasswordForEmail(String email) async {
+    await _client.auth.resetPasswordForEmail(email);
   }
 
   @override
@@ -123,15 +124,32 @@ class UnconfiguredAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> resetPasswordForEmail(String email) {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Reset password memerlukan koneksi cloud Supabase.',
+    );
+  }
+
+  @override
   Future<void> signOut() async {
     _user = null;
-    _controller.add(null);
+    if (!_controller.isClosed) {
+      _controller.add(null);
+    }
+  }
+
+  void dispose() {
+    if (!_controller.isClosed) {
+      unawaited(_controller.close());
+    }
   }
 }
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   if (!SupabaseConfig.isConfigured) {
-    return UnconfiguredAuthRepository();
+    final repo = UnconfiguredAuthRepository();
+    ref.onDispose(repo.dispose);
+    return repo;
   }
   return SupabaseAuthRepository(Supabase.instance.client);
 });

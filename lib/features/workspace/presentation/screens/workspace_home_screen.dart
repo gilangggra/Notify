@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,14 +11,13 @@ import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart'
 import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_projects_board_view.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 import 'package:notify/features/workspace/presentation/widgets/home_dashboard_view.dart';
-import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 import 'package:notify/features/workspace/presentation/widgets/workspace_drawer.dart';
 import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
@@ -218,7 +218,9 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     PreferredSizeWidget? buildTabAppBar() {
-      if (activeTab == WorkspaceTab.home || activeTab == WorkspaceTab.myTask) {
+      if (activeTab == WorkspaceTab.home ||
+          activeTab == WorkspaceTab.myTask ||
+          activeTab == WorkspaceTab.projects) {
         return null;
       }
 
@@ -230,34 +232,29 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
       };
 
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final separatorColor =
-          isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+      final borderColor =
+          isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
 
       return AppBar(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         titleSpacing: 4,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(0.5),
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
-            height: 0.5,
-            thickness: 0.5,
-            color: separatorColor.withValues(alpha: 0.55),
+            height: 1,
+            thickness: 1,
+            color: borderColor,
           ),
         ),
         leading: IconButton(
           tooltip: 'Open navigation menu',
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-          icon: const Icon(Icons.menu),
+          icon: const Icon(Icons.menu_rounded),
         ),
         title: Text(titleText),
         actions: [
-          if (activeTab == WorkspaceTab.projects && role.canEdit)
-            IconButton(
-              tooltip: 'New Project',
-              onPressed: () =>
-                  showCreateSynchroProjectSheet(context: context, ref: ref),
-              icon: const Icon(Icons.add_rounded),
-            ),
           if (SupabaseConfig.isConfigured)
             _WorkspacePresenceButton(
               state: realtimeState,
@@ -270,28 +267,43 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     Widget buildBody() {
       switch (activeTab) {
         case WorkspaceTab.home:
-          return HomeDashboardView(
-            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-            onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
-              context,
-              ref,
-              ref.read(activeWorkspaceProvider).value,
+          return KeyedSubtree(
+            key: const ValueKey(WorkspaceTab.home),
+            child: HomeDashboardView(
+              onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+              onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
+                context,
+                ref,
+                ref.read(activeWorkspaceProvider).value,
+              ),
+              onOpenPresence: _showPresenceSheet,
             ),
-            onOpenPresence: _showPresenceSheet,
           );
         case WorkspaceTab.myTask:
-          return SynchroMyTasksTabView(
-            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-            onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
-              context,
-              ref,
-              ref.read(activeWorkspaceProvider).value,
+          return KeyedSubtree(
+            key: const ValueKey(WorkspaceTab.myTask),
+            child: SynchroMyTasksTabView(
+              onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+              onOpenWorkspaceSwitcher: () => showWorkspaceSwitcherSheet(
+                context,
+                ref,
+                ref.read(activeWorkspaceProvider).value,
+              ),
             ),
           );
         case WorkspaceTab.projects:
-          return _ProjectsTabBody(canEdit: role.canEdit);
+          return KeyedSubtree(
+            key: const ValueKey(WorkspaceTab.projects),
+            child: SynchroProjectsBoardView(
+              canEdit: role.canEdit,
+              onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+            ),
+          );
         case WorkspaceTab.settings:
-          return const _SettingsTabBody();
+          return const KeyedSubtree(
+            key: ValueKey(WorkspaceTab.settings),
+            child: _SettingsTabBody(),
+          );
       }
     }
 
@@ -302,7 +314,14 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
         onOpenAiSettings: () =>
             showGeminiApiKeyDialog(context: context, ref: ref),
       ),
-      body: SafeArea(child: buildBody()),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: buildBody(),
+        ),
+      ),
       bottomNavigationBar: keyboardOpen
           ? null
           : _ModernBottomBar(
@@ -315,202 +334,52 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
   }
 }
 
-class _ProjectsTabBody extends ConsumerWidget {
-  const _ProjectsTabBody({required this.canEdit});
-
-  final bool canEdit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardBg =
-        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
-    final borderColor =
-        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
-    final mutedInk =
-        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
-    final primaryInk =
-        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
-    final projectsAsync = ref.watch(synchroProjectsProvider);
-
-    return projectsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(child: Text('Gagal memuat proyek: $err')),
-      data: (projects) {
-        if (projects.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.folder_outlined, size: 42, color: mutedInk),
-                    const SizedBox(height: 10),
-                    Text('Belum Ada Proyek', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Buat proyek Synchro untuk mengelompokkan tugas dan progres tim.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: mutedInk,
-                      ),
-                    ),
-                    if (canEdit) ...[
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primaryInk,
-                        ),
-                        onPressed: () => showCreateSynchroProjectSheet(
-                          context: context,
-                          ref: ref,
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('New Project'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            96,
-          ),
-          itemCount: projects.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, index) {
-            final project = projects[index];
-            return Material(
-              color: cardBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                side: BorderSide(color: borderColor),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => showSynchroProjectDetailModal(
-                  context: context,
-                  project: project,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            project.isFavorite
-                                ? Icons.star_rounded
-                                : Icons.folder_outlined,
-                            size: 18,
-                            color: project.isFavorite
-                                ? AppPalette.iosYellow
-                                : primaryInk,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              project.title,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          SynchroPriorityPill(
-                            priority: project.priority,
-                            compact: true,
-                          ),
-                        ],
-                      ),
-                      if (project.description.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          project.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: mutedInk,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          SynchroStatusPill(
-                            status: project.status,
-                            compact: true,
-                          ),
-                          const Spacer(),
-                          SynchroAvatarStack(
-                            names: project.assignees,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${project.progress}%',
-                            style: TextStyle(
-                              color: primaryInk,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
 class _SettingsTabBody extends ConsumerWidget {
   const _SettingsTabBody();
 
-  Widget _iosIconBadge(IconData icon, Color color) {
+  Widget _synchroIconBadge(IconData icon, Color bg, Color fg) {
     return Container(
-      width: 29,
-      height: 29,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(7),
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
       ),
-      child: Icon(icon, color: Colors.white, size: 17),
+      child: Icon(icon, color: fg, size: 17),
     );
   }
 
   Widget _sectionLabel(BuildContext context, String text, Color color) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+      padding: const EdgeInsets.fromLTRB(6, 16, 6, 8),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: color,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
+              letterSpacing: 0.5,
             ),
+      ),
+    );
+  }
+
+  Widget _settingsCard({
+    required Color cardBg,
+    required Color borderColor,
+    required bool isDark,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: child,
       ),
     );
   }
@@ -519,17 +388,33 @@ class _SettingsTabBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final iosBlue = isDark ? AppPalette.iosBlueDark : AppPalette.iosBlue;
-    final iosGreen = isDark ? AppPalette.iosGreenDark : AppPalette.iosGreen;
-    final iosIndigo = isDark ? AppPalette.iosIndigoDark : AppPalette.iosIndigo;
-    final iosPurple = isDark ? AppPalette.iosPurpleDark : AppPalette.iosPurple;
-    final iosOrange = isDark ? AppPalette.iosOrangeDark : AppPalette.iosOrange;
-    final iosRed = isDark ? AppPalette.iosRedDark : AppPalette.iosRed;
-    final cardBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
-    final secondaryLabel =
-        isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
-    final separatorColor =
-        isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
+    final primaryInk =
+        isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+    final cardBg =
+        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final softFill =
+        isDark ? AppPalette.synchroSoftFillDark : AppPalette.synchroSoftFillLight;
+    final borderColor =
+        isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+
+    final blueBg = isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg;
+    final blueFg = isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg;
+    final greenBg =
+        isDark ? AppPalette.synchroGreenBgDark : AppPalette.synchroGreenBg;
+    final greenFg =
+        isDark ? AppPalette.synchroGreenFgDark : AppPalette.synchroGreenFg;
+    final purpleBg =
+        isDark ? AppPalette.synchroPurpleBgDark : AppPalette.synchroPurpleBg;
+    final purpleFg =
+        isDark ? AppPalette.synchroPurpleFgDark : AppPalette.synchroPurpleFg;
+    final peachBg =
+        isDark ? AppPalette.synchroPeachBgDark : AppPalette.synchroPeachBg;
+    final peachFg =
+        isDark ? AppPalette.synchroPeachFgDark : AppPalette.synchroPeachFg;
+    final redBg = isDark ? AppPalette.synchroRedBgDark : AppPalette.synchroRedBg;
+    final redFg = isDark ? AppPalette.synchroRedFgDark : AppPalette.synchroRedFg;
 
     final workspace = ref.watch(activeWorkspaceProvider).value;
     final role = ref.watch(activeWorkspaceRoleProvider);
@@ -549,46 +434,43 @@ class _SettingsTabBody extends ConsumerWidget {
         : 'N';
 
     Widget hairline() => Divider(
-          height: 0.5,
-          thickness: 0.5,
-          indent: 58,
-          color: separatorColor.withValues(alpha: 0.55),
+          height: 1,
+          thickness: 1,
+          indent: 60,
+          color: borderColor,
         );
 
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.md,
         104,
       ),
       children: [
-        Material(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          clipBehavior: Clip.antiAlias,
+        _settingsCard(
+          cardBg: cardBg,
+          borderColor: borderColor,
+          isDark: isDark,
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 6,
             ),
             leading: Container(
-              width: 46,
-              height: 46,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [iosBlue, iosIndigo],
-                ),
+                color: primaryInk,
               ),
               alignment: Alignment.center,
               child: Text(
                 initials,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
+                style: TextStyle(
+                  color: isDark ? AppPalette.synchroBlack : Colors.white,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -596,39 +478,43 @@ class _SettingsTabBody extends ConsumerWidget {
             title: Text(
               accountTitle,
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
               accountSubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(color: secondaryLabel),
+              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             trailing: currentUser == null
                 ? Icon(
                     Icons.chevron_right_rounded,
-                    color: secondaryLabel.withValues(alpha: 0.7),
+                    color: mutedInk,
                   )
                 : null,
             onTap: currentUser == null ? () => context.go('/login') : null,
           ),
         ),
-        _sectionLabel(context, 'WORKSPACE', secondaryLabel),
-        Material(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          clipBehavior: Clip.antiAlias,
+        _sectionLabel(context, 'WORKSPACE', mutedInk),
+        _settingsCard(
+          cardBg: cardBg,
+          borderColor: borderColor,
+          isDark: isDark,
           child: Column(
             children: [
               ListTile(
-                leading: _iosIconBadge(Icons.workspaces_rounded, iosBlue),
+                leading: _synchroIconBadge(
+                  Icons.workspaces_rounded,
+                  blueBg,
+                  blueFg,
+                ),
                 title: const Text('Workspace Aktif'),
                 subtitle: Text(
                   workspace?.name ?? 'My Workspace',
-                  style: TextStyle(color: secondaryLabel),
+                  style: TextStyle(color: mutedInk),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -639,22 +525,20 @@ class _SettingsTabBody extends ConsumerWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: iosBlue.withValues(alpha: isDark ? 0.22 : 0.12),
+                        color: softFill,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(color: borderColor),
                       ),
                       child: Text(
                         role.label,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: iosBlue,
+                          color: primaryInk,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: secondaryLabel.withValues(alpha: 0.7),
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: mutedInk),
                   ],
                 ),
                 onTap: () =>
@@ -663,16 +547,17 @@ class _SettingsTabBody extends ConsumerWidget {
               if (workspace != null) ...[
                 hairline(),
                 ListTile(
-                  leading: _iosIconBadge(Icons.group_rounded, iosGreen),
+                  leading: _synchroIconBadge(
+                    Icons.group_rounded,
+                    greenBg,
+                    greenFg,
+                  ),
                   title: const Text('Anggota & Hak Akses'),
                   subtitle: Text(
                     'Undang rekan atau ubah peran RBAC',
-                    style: TextStyle(color: secondaryLabel),
+                    style: TextStyle(color: mutedInk),
                   ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: secondaryLabel.withValues(alpha: 0.7),
-                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
                   onTap: () => showWorkspaceMembersPopup(
                     context: context,
                     workspace: workspace,
@@ -682,21 +567,22 @@ class _SettingsTabBody extends ConsumerWidget {
             ],
           ),
         ),
-        _sectionLabel(context, 'TAMPILAN & AI', secondaryLabel),
-        Material(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          clipBehavior: Clip.antiAlias,
+        _sectionLabel(context, 'TAMPILAN & AI', mutedInk),
+        _settingsCard(
+          cardBg: cardBg,
+          borderColor: borderColor,
+          isDark: isDark,
           child: Column(
             children: [
               ListTile(
-                leading: _iosIconBadge(
+                leading: _synchroIconBadge(
                   switch (themeMode) {
                     ThemeMode.light => Icons.light_mode_rounded,
                     ThemeMode.dark => Icons.dark_mode_rounded,
                     ThemeMode.system => Icons.brightness_auto_rounded,
                   },
-                  iosIndigo,
+                  softFill,
+                  primaryInk,
                 ),
                 title: const Text('Tema Aplikasi'),
                 trailing: Row(
@@ -709,44 +595,43 @@ class _SettingsTabBody extends ConsumerWidget {
                         ThemeMode.system => 'Ikuti Sistem',
                       },
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: secondaryLabel,
+                        color: mutedInk,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: secondaryLabel.withValues(alpha: 0.7),
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: mutedInk),
                   ],
                 ),
                 onTap: () => showThemePickerDialog(context, ref),
               ),
               hairline(),
               ListTile(
-                leading: _iosIconBadge(Icons.auto_awesome, iosPurple),
+                leading: _synchroIconBadge(
+                  Icons.auto_awesome,
+                  purpleBg,
+                  purpleFg,
+                ),
                 title: const Text('Tanya Workspace (AI Q&A)'),
                 subtitle: Text(
                   'Tanya jawab cerdas dari seluruh proyek & tugas',
-                  style: TextStyle(color: secondaryLabel),
+                  style: TextStyle(color: mutedInk),
                 ),
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  color: secondaryLabel.withValues(alpha: 0.7),
-                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
                 onTap: () => showWorkspaceQaSheet(context: context, ref: ref),
               ),
               hairline(),
               ListTile(
-                leading: _iosIconBadge(Icons.key_rounded, iosOrange),
+                leading: _synchroIconBadge(
+                  Icons.key_rounded,
+                  peachBg,
+                  peachFg,
+                ),
                 title: const Text('Pengaturan AI (Gemini)'),
                 subtitle: Text(
                   'Atur Gemini API Key pribadi (BYOK)',
-                  style: TextStyle(color: secondaryLabel),
+                  style: TextStyle(color: mutedInk),
                 ),
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  color: secondaryLabel.withValues(alpha: 0.7),
-                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
                 onTap: () =>
                     showGeminiApiKeyDialog(context: context, ref: ref),
               ),
@@ -754,22 +639,31 @@ class _SettingsTabBody extends ConsumerWidget {
           ),
         ),
         if (currentUser != null) ...[
-          _sectionLabel(context, 'AKUN', secondaryLabel),
-          Material(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            clipBehavior: Clip.antiAlias,
+          _sectionLabel(context, 'AKUN', mutedInk),
+          _settingsCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            isDark: isDark,
             child: ListTile(
-              leading: _iosIconBadge(Icons.logout_rounded, iosRed),
+              leading: _synchroIconBadge(Icons.logout_rounded, redBg, redFg),
               title: Text(
                 'Keluar Akun',
                 style: TextStyle(
-                  color: iosRed,
+                  color: redFg,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              onTap: () =>
-                  ref.read(authControllerProvider.notifier).signOut(),
+              onTap: () async {
+                final confirmed = await showSynchroConfirmDialog(
+                  context: context,
+                  title: 'Keluar Akun?',
+                  message:
+                      'Anda akan keluar dari akun ${currentUser.email} di perangkat ini.',
+                  confirmLabel: 'Keluar',
+                );
+                if (!confirmed) return;
+                await ref.read(authControllerProvider.notifier).signOut();
+              },
             ),
           ),
         ],
@@ -811,37 +705,45 @@ class _ModernBottomBar extends StatelessWidget {
       final color = selected ? primaryInk : inactiveColor;
 
       return Expanded(
-        child: InkWell(
-          onTap: () => onSelectTab(tab),
-          child: SizedBox(
-            height: 62,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(selected ? activeIcon : icon, color: color, size: 22),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontSize: 10.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    letterSpacing: -0.1,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelectTab(tab);
+            },
+            child: SizedBox(
+              height: 62,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(selected ? activeIcon : icon, color: color, size: 22),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontSize: 10.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      letterSpacing: -0.1,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: selected ? 16 : 0,
-                  height: 2.5,
-                  decoration: BoxDecoration(
-                    color: primaryInk,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  const SizedBox(height: 3),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: selected ? 16 : 0,
+                    height: 2.5,
+                    decoration: BoxDecoration(
+                      color: primaryInk,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -916,21 +818,28 @@ class _ModernBottomBar extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: onTapCreate,
-                      child: Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: primaryInk,
-                        ),
-                        child: Icon(
-                          Icons.add_rounded,
-                          color:
-                              isDark ? AppPalette.synchroBlack : Colors.white,
-                          size: 28,
+                    child: Semantics(
+                      button: true,
+                      label: 'Buat Baru',
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          onTapCreate();
+                        },
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: primaryInk,
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            color:
+                                isDark ? AppPalette.synchroBlack : Colors.white,
+                            size: 28,
+                          ),
                         ),
                       ),
                     ),

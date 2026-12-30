@@ -51,3 +51,11 @@ app.*.map.json
 env.json
 .env
 devtools_options.yaml
+
+# Android release signing secrets
+android/key.properties
+*.jks
+*.keystore
+
+# Local documentation & demo videos
+docs/

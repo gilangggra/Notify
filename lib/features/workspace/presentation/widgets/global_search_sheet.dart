@@ -5,7 +5,9 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
+import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 
 /// Menampilkan popup Pencarian Global lintas Proyek, Tugas, dan Meeting Synchro.
@@ -20,6 +22,7 @@ Future<void> showGlobalSearchSheet({
     maxHeight: 560,
     builder: (dialogContext) => _GlobalSearchSheet(
       hostContext: context,
+      hostRef: ref,
       onClose: () => Navigator.of(dialogContext).pop(),
     ),
   );
@@ -28,10 +31,12 @@ Future<void> showGlobalSearchSheet({
 class _GlobalSearchSheet extends ConsumerStatefulWidget {
   const _GlobalSearchSheet({
     required this.hostContext,
+    required this.hostRef,
     required this.onClose,
   });
 
   final BuildContext hostContext;
+  final WidgetRef hostRef;
   final VoidCallback onClose;
 
   @override
@@ -230,6 +235,18 @@ class _GlobalSearchSheetState extends ConsumerState<_GlobalSearchSheet> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 subtitle: Text(m.timeRange),
+                                onTap: () {
+                                  final canEdit = ref
+                                      .read(activeWorkspaceRoleProvider)
+                                      .canEdit;
+                                  Navigator.of(context).pop();
+                                  showMeetingDetailPopup(
+                                    context: widget.hostContext,
+                                    ref: widget.hostRef,
+                                    meeting: m,
+                                    canEdit: canEdit,
+                                  );
+                                },
                               ),
                             ),
                           ],

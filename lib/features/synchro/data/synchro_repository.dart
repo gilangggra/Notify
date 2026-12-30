@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
@@ -244,6 +246,8 @@ class SynchroRepository {
           ),
         );
 
+    await _pushProjectById(id);
+
     await logActivity(
       workspaceId: workspaceId,
       actorName: actorName,
@@ -304,13 +308,115 @@ class SynchroRepository {
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
+    await _pushProjectById(id);
+  }
+
+  Future<void> _pushProjectById(String id) async {
+    final row = await (_db.select(_db.synchroProjects)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await SynchroCloudSync.upsertRow('synchro_projects', {
+      'id': row.id,
+      'workspace_id': row.workspaceId,
+      'title': row.title,
+      'description': row.description,
+      'status': row.status,
+      'priority': row.priority,
+      'progress': row.progress,
+      'tags_json': row.tagsJson,
+      'assignees_json': row.assigneesJson,
+      'due_date': row.dueDate.toUtc().toIso8601String(),
+      'is_favorite': row.isFavorite,
+      'created_at': row.createdAt.toUtc().toIso8601String(),
+      'updated_at': row.updatedAt.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> _pushTaskById(String id) async {
+    final row = await (_db.select(_db.synchroTasks)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await SynchroCloudSync.upsertRow('synchro_tasks', {
+      'id': row.id,
+      'workspace_id': row.workspaceId,
+      'project_id': row.projectId,
+      'title': row.title,
+      'description': row.description,
+      'status': row.status,
+      'priority': row.priority,
+      'progress': row.progress,
+      'tags_json': row.tagsJson,
+      'assignees_json': row.assigneesJson,
+      'due_date': row.dueDate.toUtc().toIso8601String(),
+      'time_slot': row.timeSlot,
+      'attachment_name': row.attachmentName,
+      'attachment_size': row.attachmentSize,
+      'created_at': row.createdAt.toUtc().toIso8601String(),
+      'updated_at': row.updatedAt.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> _pushSubtaskById(String id) async {
+    final row = await (_db.select(_db.synchroSubtasks)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await SynchroCloudSync.upsertRow('synchro_subtasks', {
+      'id': row.id,
+      'task_id': row.taskId,
+      'workspace_id': row.workspaceId,
+      'section_title': row.sectionTitle,
+      'title': row.title,
+      'note': row.note,
+      'is_done': row.isDone,
+      'sort_order': row.sortOrder,
+      'created_at': row.createdAt.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> _pushMeetingById(String id) async {
+    final row = await (_db.select(_db.synchroMeetings)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await SynchroCloudSync.upsertRow('synchro_meetings', {
+      'id': row.id,
+      'workspace_id': row.workspaceId,
+      'title': row.title,
+      'meeting_date': row.meetingDate.toUtc().toIso8601String(),
+      'time_range': row.timeRange,
+      'participants_json': row.participantsJson,
+      'attachment_count': row.attachmentCount,
+      'created_at': row.createdAt.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> pullFromCloud(String workspaceId) =>
+      SynchroCloudSync.pullWorkspace(_db, workspaceId);
+
+  Future<void> syncWithCloud(String workspaceId) async {
+    await SynchroCloudSync.flushPending();
+    await SynchroCloudSync.pullWorkspace(_db, workspaceId);
   }
 
   Future<void> deleteProject(String id) async {
-    await (_db.delete(_db.synchroProjects)..where((t) => t.id.equals(id))).go();
-    await (_db.delete(_db.synchroTaskComments)
-          ..where((t) => t.targetId.equals(id)))
-        .go();
+    await _db.transaction(() async {
+      await (_db.update(_db.synchroTasks)..where((t) => t.projectId.equals(id)))
+          .write(const SynchroTasksCompanion(projectId: Value(null)));
+      await (_db.delete(_db.synchroProjects)..where((t) => t.id.equals(id)))
+          .go();
+      await (_db.delete(_db.synchroTaskComments)
+            ..where((t) => t.targetId.equals(id)))
+          .go();
+      await (_db.delete(_db.synchroAttachments)
+            ..where((t) => t.targetId.equals(id)))
+          .go();
+    });
+    await SynchroCloudSync.deleteWhereTarget('synchro_task_comments', id);
+    await SynchroCloudSync.deleteWhereTarget('synchro_attachments', id);
+    await SynchroCloudSync.deleteRow('synchro_projects', id);
   }
 
   Future<SynchroTaskModel> createTask({
@@ -360,6 +466,25 @@ class SynchroRepository {
           ),
         );
 
+    await SynchroCloudSync.upsertRow('synchro_tasks', {
+      'id': id,
+      'workspace_id': workspaceId,
+      'project_id': projectId,
+      'title': cleanTitle,
+      'description': description.trim(),
+      'status': status.value,
+      'priority': priority.value,
+      'progress': effectiveProgress,
+      'tags_json': jsonEncode(tags),
+      'assignees_json': jsonEncode(assignees),
+      'due_date': due.toUtc().toIso8601String(),
+      'time_slot': timeSlot,
+      'attachment_name': attachmentName,
+      'attachment_size': attachmentSize,
+      'created_at': now.toIso8601String(),
+      'updated_at': now.toIso8601String(),
+    });
+
     await logActivity(
       workspaceId: workspaceId,
       actorName: actorName,
@@ -405,9 +530,23 @@ class SynchroRepository {
     String? actorName,
     String? taskTitleForLog,
   }) async {
-    final effectiveProgress = status == SynchroTaskStatus.done
-        ? 100
-        : (status == SynchroTaskStatus.todo && progress == 100 ? 0 : progress);
+    int? effectiveProgress;
+    if (status == SynchroTaskStatus.done) {
+      effectiveProgress = 100;
+    } else if (status == SynchroTaskStatus.todo) {
+      if (progress != null) {
+        effectiveProgress = progress == 100 ? 0 : progress;
+      } else {
+        final current = await (_db.select(_db.synchroTasks)
+              ..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+        if (current != null && current.progress == 100) {
+          effectiveProgress = 0;
+        }
+      }
+    } else {
+      effectiveProgress = progress;
+    }
 
     await (_db.update(_db.synchroTasks)..where((t) => t.id.equals(id))).write(
       SynchroTasksCompanion(
@@ -432,6 +571,7 @@ class SynchroRepository {
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
+    await _pushTaskById(id);
 
     if (status == SynchroTaskStatus.done &&
         workspaceId != null &&
@@ -449,15 +589,20 @@ class SynchroRepository {
   }
 
   Future<void> deleteTask(String id) async {
-    await (_db.delete(_db.synchroTasks)..where((t) => t.id.equals(id))).go();
-    await (_db.delete(_db.synchroTaskComments)
-          ..where((t) => t.targetId.equals(id)))
-        .go();
-    await (_db.delete(_db.synchroSubtasks)..where((t) => t.taskId.equals(id)))
-        .go();
-    await (_db.delete(_db.synchroAttachments)
-          ..where((t) => t.targetId.equals(id)))
-        .go();
+    await _db.transaction(() async {
+      await (_db.delete(_db.synchroTasks)..where((t) => t.id.equals(id))).go();
+      await (_db.delete(_db.synchroTaskComments)
+            ..where((t) => t.targetId.equals(id)))
+          .go();
+      await (_db.delete(_db.synchroSubtasks)..where((t) => t.taskId.equals(id)))
+          .go();
+      await (_db.delete(_db.synchroAttachments)
+            ..where((t) => t.targetId.equals(id)))
+          .go();
+    });
+    await SynchroCloudSync.deleteWhereTarget('synchro_task_comments', id);
+    await SynchroCloudSync.deleteWhereTarget('synchro_attachments', id);
+    await SynchroCloudSync.deleteRow('synchro_tasks', id);
   }
 
   Future<void> addSubtask({
@@ -472,9 +617,10 @@ class SynchroRepository {
     if (clean.isEmpty) {
       throw const FormatException('Judul subtask tidak boleh kosong.');
     }
+    final id = _uuid.v4();
     await _db.into(_db.synchroSubtasks).insert(
           SynchroSubtasksCompanion.insert(
-            id: _uuid.v4(),
+            id: id,
             taskId: taskId,
             workspaceId: workspaceId,
             sectionTitle: Value(
@@ -488,6 +634,7 @@ class SynchroRepository {
             createdAt: DateTime.now().toUtc(),
           ),
         );
+    await _pushSubtaskById(id);
     await _recomputeTaskProgressFromSubtasks(taskId);
   }
 
@@ -495,6 +642,7 @@ class SynchroRepository {
     await (_db.update(_db.synchroSubtasks)
           ..where((t) => t.id.equals(subtask.id)))
         .write(SynchroSubtasksCompanion(isDone: Value(!subtask.isDone)));
+    await _pushSubtaskById(subtask.id);
     await _recomputeTaskProgressFromSubtasks(subtask.taskId);
   }
 
@@ -502,6 +650,7 @@ class SynchroRepository {
     await (_db.delete(_db.synchroSubtasks)
           ..where((t) => t.id.equals(subtask.id)))
         .go();
+    await SynchroCloudSync.deleteRow('synchro_subtasks', subtask.id);
     await _recomputeTaskProgressFromSubtasks(subtask.taskId);
   }
 
@@ -525,15 +674,23 @@ class SynchroRepository {
             : const Value.absent(),
       ),
     );
+    await _pushSubtaskById(id);
   }
 
   Future<void> _recomputeTaskProgressFromSubtasks(String taskId) async {
     final items = await (_db.select(_db.synchroSubtasks)
           ..where((t) => t.taskId.equals(taskId)))
         .get();
-    if (items.isEmpty) return;
-    final doneCount = items.where((item) => item.isDone).length;
-    final pct = ((doneCount / items.length) * 100).round().clamp(0, 100);
+    final int pct;
+    if (items.isEmpty) {
+      final task = await (_db.select(_db.synchroTasks)
+            ..where((t) => t.id.equals(taskId)))
+          .getSingleOrNull();
+      pct = task?.status == SynchroTaskStatus.done.value ? 100 : 0;
+    } else {
+      final doneCount = items.where((item) => item.isDone).length;
+      pct = ((doneCount / items.length) * 100).round().clamp(0, 100);
+    }
     await (_db.update(_db.synchroTasks)..where((t) => t.id.equals(taskId)))
         .write(
       SynchroTasksCompanion(
@@ -541,6 +698,7 @@ class SynchroRepository {
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
+    await _pushTaskById(taskId);
   }
 
   Future<void> addAttachment({
@@ -553,23 +711,36 @@ class SynchroRepository {
   }) async {
     final cleanName = fileName.trim();
     if (cleanName.isEmpty) return;
+    final id = _uuid.v4();
+    final now = DateTime.now().toUtc();
     await _db.into(_db.synchroAttachments).insert(
           SynchroAttachmentsCompanion.insert(
-            id: _uuid.v4(),
+            id: id,
             targetType: targetType,
             targetId: targetId,
             workspaceId: workspaceId,
             fileName: cleanName,
             fileSize: fileSize,
             filePath: Value(filePath),
-            createdAt: DateTime.now().toUtc(),
+            createdAt: now,
           ),
         );
+    await SynchroCloudSync.upsertRow('synchro_attachments', {
+      'id': id,
+      'target_type': targetType,
+      'target_id': targetId,
+      'workspace_id': workspaceId,
+      'file_name': cleanName,
+      'file_size': fileSize,
+      'file_path': filePath,
+      'created_at': now.toIso8601String(),
+    });
   }
 
   Future<void> deleteAttachment(String id) async {
     await (_db.delete(_db.synchroAttachments)..where((t) => t.id.equals(id)))
         .go();
+    await SynchroCloudSync.deleteRow('synchro_attachments', id);
   }
 
   Future<SynchroMeetingModel> createMeeting({
@@ -598,6 +769,8 @@ class SynchroRepository {
           ),
         );
 
+    await _pushMeetingById(id);
+
     await logActivity(
       workspaceId: workspaceId,
       actorName: actorName,
@@ -621,6 +794,7 @@ class SynchroRepository {
 
   Future<void> deleteMeeting(String id) async {
     await (_db.delete(_db.synchroMeetings)..where((t) => t.id.equals(id))).go();
+    await SynchroCloudSync.deleteRow('synchro_meetings', id);
   }
 
   Future<void> updateMeeting({
@@ -648,6 +822,7 @@ class SynchroRepository {
             : const Value.absent(),
       ),
     );
+    await _pushMeetingById(id);
   }
 
   Future<void> addComment({
@@ -661,6 +836,7 @@ class SynchroRepository {
     required String content,
     String? attachmentName,
     String? attachmentSize,
+    String? attachmentPath,
   }) async {
     final clean = content.trim();
     if (clean.isEmpty && attachmentName == null) {
@@ -668,6 +844,7 @@ class SynchroRepository {
     }
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
+    final effectiveContent = clean.isEmpty ? 'Melampirkan file' : clean;
     await _db.into(_db.synchroTaskComments).insert(
           SynchroTaskCommentsCompanion.insert(
             id: id,
@@ -677,25 +854,55 @@ class SynchroRepository {
             parentCommentId: Value(parentCommentId),
             authorName: authorName,
             authorEmail: authorEmail,
-            content: clean.isEmpty ? 'Melampirkan file' : clean,
+            content: effectiveContent,
             attachmentName: Value(attachmentName),
             attachmentSize: Value(attachmentSize),
             createdAt: now,
           ),
         );
 
+    await SynchroCloudSync.upsertRow('synchro_task_comments', {
+      'id': id,
+      'workspace_id': workspaceId,
+      'target_type': targetType,
+      'target_id': targetId,
+      'parent_comment_id': parentCommentId,
+      'author_name': authorName,
+      'author_email': authorEmail,
+      'content': effectiveContent,
+      'attachment_name': attachmentName,
+      'attachment_size': attachmentSize,
+      'likes_count': 0,
+      'is_liked': false,
+      'created_at': now.toIso8601String(),
+    });
+
     if (attachmentName != null && attachmentName.trim().isNotEmpty) {
+      final attId = _uuid.v4();
+      final cleanAttName = attachmentName.trim();
+      final cleanAttSize = attachmentSize ?? '';
       await _db.into(_db.synchroAttachments).insert(
             SynchroAttachmentsCompanion.insert(
-              id: _uuid.v4(),
+              id: attId,
               targetType: targetType,
               targetId: targetId,
               workspaceId: workspaceId,
-              fileName: attachmentName.trim(),
-              fileSize: attachmentSize ?? '',
+              fileName: cleanAttName,
+              fileSize: cleanAttSize,
+              filePath: Value(attachmentPath),
               createdAt: now,
             ),
           );
+      await SynchroCloudSync.upsertRow('synchro_attachments', {
+        'id': attId,
+        'target_type': targetType,
+        'target_id': targetId,
+        'workspace_id': workspaceId,
+        'file_name': cleanAttName,
+        'file_size': cleanAttSize,
+        'file_path': attachmentPath,
+        'created_at': now.toIso8601String(),
+      });
     }
 
     final hasMention = clean.contains('@');
@@ -722,12 +929,19 @@ class SynchroRepository {
         likesCount: Value(nextCount),
       ),
     );
+    await SynchroCloudSync.syncCommentLike(
+      commentId: comment.id,
+      workspaceId: comment.workspaceId,
+      liked: nextLiked,
+      likesCount: nextCount,
+    );
   }
 
   Future<void> deleteComment(String id) async {
     await (_db.delete(_db.synchroTaskComments)
           ..where((t) => t.id.equals(id) | t.parentCommentId.equals(id)))
         .go();
+    await SynchroCloudSync.deleteRow('synchro_task_comments', id);
   }
 
   Future<void> logActivity({
@@ -739,9 +953,11 @@ class SynchroRepository {
     required String targetId,
     bool isMention = false,
   }) async {
+    final id = _uuid.v4();
+    final now = DateTime.now().toUtc();
     await _db.into(_db.synchroActivityLogs).insert(
           SynchroActivityLogsCompanion.insert(
-            id: _uuid.v4(),
+            id: id,
             workspaceId: workspaceId,
             actorName: actorName,
             actionText: actionText,
@@ -749,9 +965,20 @@ class SynchroRepository {
             targetType: targetType,
             targetId: targetId,
             isMention: Value(isMention),
-            createdAt: DateTime.now().toUtc(),
+            createdAt: now,
           ),
         );
+    await SynchroCloudSync.upsertRow('synchro_activity_logs', {
+      'id': id,
+      'workspace_id': workspaceId,
+      'actor_name': actorName,
+      'action_text': actionText,
+      'target_title': targetTitle,
+      'target_type': targetType,
+      'target_id': targetId,
+      'is_mention': isMention,
+      'created_at': now.toIso8601String(),
+    });
   }
 }
 
@@ -769,7 +996,9 @@ final synchroProjectsProvider = StreamProvider<List<SynchroProjectModel>>((ref) 
 final synchroTasksProvider = StreamProvider<List<SynchroTaskModel>>((ref) {
   final ws = ref.watch(activeWorkspaceProvider).value;
   if (ws == null) return const Stream.empty();
-  return ref.watch(synchroRepositoryProvider).watchTasks(ws.id);
+  final repo = ref.watch(synchroRepositoryProvider);
+  Future.microtask(() => repo.pullFromCloud(ws.id));
+  return repo.watchTasks(ws.id);
 });
 
 final synchroMeetingsProvider = StreamProvider<List<SynchroMeetingModel>>((ref) {
@@ -814,6 +1043,18 @@ final synchroAttachmentCountsProvider = StreamProvider<Map<String, int>>((ref) {
   return ref
       .watch(synchroRepositoryProvider)
       .watchWorkspaceAttachmentCounts(ws.id);
+});
+
+/// Jumlah item Inbox yang belum dibaca (dan tidak diarsipkan) di workspace aktif.
+final synchroUnreadInboxCountProvider = Provider<int>((ref) {
+  final activities =
+      ref.watch(synchroActivitiesProvider).value ??
+          const <SynchroActivityModel>[];
+  final readIds = ref.watch(inboxReadActivityIdsProvider);
+  final archivedIds = ref.watch(inboxArchivedActivityIdsProvider);
+  return activities
+      .where((a) => !archivedIds.contains(a.id) && !readIds.contains(a.id))
+      .length;
 });
 
 /// Nama aktor aktif saat ini untuk mencatat komentar, aktivitas, dan tugas Synchro.

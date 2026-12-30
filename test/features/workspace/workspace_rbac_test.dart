@@ -166,7 +166,7 @@ void main() {
 
       expect(find.text('Anggota Kantor'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Undang via email'),
+        find.widgetWithText(TextField, 'rekan@email.com'),
         'teman@notify.app',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Undang'));

@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/application/auth_service.dart';
+import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:notify/features/auth/presentation/widgets/auth_text_field.dart';
 
@@ -51,6 +53,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted || !success) return;
 
     if (_isRegisterMode) {
+      final hasActiveSession =
+          !SupabaseConfig.isConfigured ||
+          ref.read(authRepositoryProvider).currentUser != null;
+      if (!hasActiveSession) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Akun berhasil dibuat. Cek kotak masuk email Anda untuk konfirmasi sebelum masuk.',
+            ),
+          ),
+        );
+        setState(() => _isRegisterMode = false);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Akun berhasil dibuat. Selamat datang di Notify!'),
@@ -64,6 +80,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _isRegisterMode = !_isRegisterMode;
     });
+  }
+
+  Future<void> _handleForgotPassword() async {
+    final email = await showTextPromptDialog(
+      context: context,
+      title: 'Reset Password',
+      labelText: 'Email akun Anda',
+      hintText: 'nama@email.com',
+      initialValue: _emailController.text.trim(),
+      confirmLabel: 'Kirim Tautan',
+      keyboardType: TextInputType.emailAddress,
+    );
+    if (email == null || !mounted) return;
+
+    final ok =
+        await ref.read(authControllerProvider.notifier).resetPassword(email);
+    if (!mounted || !ok) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Tautan reset password dikirim ke ${email.trim()}. Cek kotak masuk Anda.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -203,7 +244,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         validator: authService.validatePassword,
                         onFieldSubmitted: (_) => _submit(),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      if (!_isRegisterMode)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
+                            ),
+                            onPressed: isLoading ? null : _handleForgotPassword,
+                            child: const Text('Lupa Password?'),
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.sm),
                       FilledButton(
                         onPressed: isLoading ? null : _submit,
                         child: isLoading

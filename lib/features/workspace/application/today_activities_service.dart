@@ -113,26 +113,40 @@ Future<TodayActivitiesSummary> buildTodayActivitiesSummary({
 final todayActivitiesProvider = FutureProvider<TodayActivitiesSummary>((ref) async {
   final workspace = await ref.watch(activeWorkspaceProvider.future);
   final db = ref.watch(appDatabaseProvider);
-  ref.watch(_synchroTasksTickProvider);
-  ref.watch(_synchroMeetingsTickProvider);
+  ref.watch(_synchroTasksTickProvider(workspace.id));
+  ref.watch(_synchroMeetingsTickProvider(workspace.id));
   return buildTodayActivitiesSummary(
     db: db,
     workspaceId: workspace.id,
   );
 });
 
-final _synchroTasksTickProvider = StreamProvider<String>((ref) {
+final _synchroTasksTickProvider =
+    StreamProvider.family<String, String>((ref, workspaceId) {
   final db = ref.watch(appDatabaseProvider);
-  return db.select(db.synchroTasks).watch().map(
+  final query = db.select(db.synchroTasks)
+    ..where((t) => t.workspaceId.equals(workspaceId));
+  return query.watch().map(
         (rows) => rows
-            .map((r) => '${r.id}:${r.status}:${r.updatedAt.microsecondsSinceEpoch}')
+            .map(
+              (r) =>
+                  '${r.id}:${r.title}:${r.status}:${r.dueDate.microsecondsSinceEpoch}:${r.timeSlot}:${r.updatedAt.microsecondsSinceEpoch}',
+            )
             .join('|'),
       );
 });
 
-final _synchroMeetingsTickProvider = StreamProvider<String>((ref) {
+final _synchroMeetingsTickProvider =
+    StreamProvider.family<String, String>((ref, workspaceId) {
   final db = ref.watch(appDatabaseProvider);
-  return db.select(db.synchroMeetings).watch().map(
-        (rows) => rows.map((r) => r.id).join('|'),
+  final query = db.select(db.synchroMeetings)
+    ..where((t) => t.workspaceId.equals(workspaceId));
+  return query.watch().map(
+        (rows) => rows
+            .map(
+              (r) =>
+                  '${r.id}:${r.title}:${r.meetingDate.microsecondsSinceEpoch}:${r.timeRange}',
+            )
+            .join('|'),
       );
 });

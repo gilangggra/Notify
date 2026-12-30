@@ -7,6 +7,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
@@ -220,6 +221,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
   String? _timeSlot;
   String? _pendingAttachmentName;
   String? _pendingAttachmentSize;
+  String? _pendingAttachmentPath;
   String? _replyParentId;
   String? _replyParentAuthor;
   String? _mentionQuery;
@@ -361,16 +363,22 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
 
   Future<void> _pickAttachment() async {
     try {
-      final result = await FilePicker.platform.pickFiles(withData: false);
+      final result = await FilePicker.platform.pickFiles(withData: true);
       if (result == null || result.files.isEmpty || !mounted) return;
       final file = result.files.first;
       final sizeKb = (file.size / 1024).clamp(1, 999999);
       final sizeText = sizeKb >= 1024
           ? '${(sizeKb / 1024).toStringAsFixed(1)} MB'
           : '${sizeKb.round()} KB';
+      final savedPath = await persistPickedAttachmentPath(
+        file,
+        workspaceId: widget.target.workspaceId,
+      );
+      if (!mounted) return;
       setState(() {
         _pendingAttachmentName = file.name;
         _pendingAttachmentSize = sizeText;
+        _pendingAttachmentPath = savedPath;
       });
     } catch (_) {}
   }
@@ -379,28 +387,32 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
     final ctrl = TextEditingController();
     final newTag = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.cardBackgroundOf(ctx),
-        surfaceTintColor: Colors.transparent,
-        shape: AppTheme.dialogShapeOf(ctx),
-        title: const Text('Tambah Tag'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Misal: Mobile App'),
+      builder: (ctx) => SynchroDisposableScope(
+        onDispose: ctrl.dispose,
+        child: AlertDialog(
+          backgroundColor: AppTheme.cardBackgroundOf(ctx),
+          surfaceTintColor: Colors.transparent,
+          shape: AppTheme.dialogShapeOf(ctx),
+          title: const Text('Tambah Tag'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Misal: Mobile App'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+              child: const Text('Tambah'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Tambah'),
-          ),
-        ],
       ),
     );
+    if (!mounted) return;
     if (newTag != null && newTag.isNotEmpty && !_tags.contains(newTag)) {
       setState(() => _tags.add(newTag));
       await _persistMetadata();
@@ -411,46 +423,51 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
     final ctrl = TextEditingController();
     final picked = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.cardBackgroundOf(ctx),
-        surfaceTintColor: Colors.transparent,
-        shape: AppTheme.dialogShapeOf(ctx),
-        title: const Text('Tambah Assignee'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (candidates.isNotEmpty)
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: candidates
-                    .map(
-                      (c) => ActionChip(
-                        label: Text(c),
-                        onPressed: () => Navigator.of(ctx).pop(c),
-                      ),
-                    )
-                    .toList(),
+      builder: (ctx) => SynchroDisposableScope(
+        onDispose: ctrl.dispose,
+        child: AlertDialog(
+          backgroundColor: AppTheme.cardBackgroundOf(ctx),
+          surfaceTintColor: Colors.transparent,
+          shape: AppTheme.dialogShapeOf(ctx),
+          title: const Text('Tambah Assignee'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (candidates.isNotEmpty)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: candidates
+                      .map(
+                        (c) => ActionChip(
+                          label: Text(c),
+                          onPressed: () => Navigator.of(ctx).pop(c),
+                        ),
+                      )
+                      .toList(),
+                ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ctrl,
+                decoration:
+                    const InputDecoration(hintText: 'Atau ketik nama...'),
               ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(hintText: 'Atau ketik nama...'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+              child: const Text('Tambah'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Tambah'),
-          ),
-        ],
       ),
     );
+    if (!mounted) return;
     if (picked != null && picked.isNotEmpty && !_assignees.contains(picked)) {
       setState(() => _assignees.add(picked));
       await _persistMetadata();
@@ -476,6 +493,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
             content: raw,
             attachmentName: _pendingAttachmentName,
             attachmentSize: _pendingAttachmentSize,
+            attachmentPath: _pendingAttachmentPath,
           );
       if (mounted) {
         _commentController.clear();
@@ -483,6 +501,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
           _mentionQuery = null;
           _pendingAttachmentName = null;
           _pendingAttachmentSize = null;
+          _pendingAttachmentPath = null;
           _replyParentId = null;
           _replyParentAuthor = null;
         });
@@ -510,6 +529,9 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
 
     final synchroCommentsAsync =
         ref.watch(synchroTargetCommentsProvider(widget.target.id));
+    final targetAttachments =
+        ref.watch(synchroAttachmentsProvider(widget.target.id)).value ??
+            const <SynchroAttachmentModel>[];
 
     final cardBg =
         isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
@@ -588,7 +610,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (widget.target.kind != _TargetKind.task) ...[
+                  if (widget.target.kind != _TargetKind.task && canEdit) ...[
                     _HeaderSquareIconButton(
                       tooltip: isFav ? 'Hapus dari favorit' : 'Favoritkan',
                       borderColor: borderColor,
@@ -847,26 +869,36 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                             ),
                             if (widget.target.kind == _TargetKind.task &&
                                 canEdit)
-                              DropdownButton<String?>(
-                                value: _timeSlot,
-                                isDense: true,
-                                dropdownColor: cardBg,
-                                underline: const SizedBox.shrink(),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: AppPalette.synchroBlueFg,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                items: _timeSlots
-                                    .map(
-                                      (s) => DropdownMenuItem<String?>(
-                                        value: s,
-                                        child: Text(s ?? '+ Jam'),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (v) async {
-                                  setState(() => _timeSlot = v);
-                                  await _persistMetadata();
+                              Builder(
+                                builder: (context) {
+                                  final availableSlots = <String?>[
+                                    ..._timeSlots,
+                                    if (_timeSlot != null &&
+                                        !_timeSlots.contains(_timeSlot))
+                                      _timeSlot,
+                                  ];
+                                  return DropdownButton<String?>(
+                                    value: _timeSlot,
+                                    isDense: true,
+                                    dropdownColor: cardBg,
+                                    underline: const SizedBox.shrink(),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppPalette.synchroBlueFg,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    items: availableSlots
+                                        .map(
+                                          (s) => DropdownMenuItem<String?>(
+                                            value: s,
+                                            child: Text(s ?? '+ Jam'),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) async {
+                                      setState(() => _timeSlot = v);
+                                      await _persistMetadata();
+                                    },
+                                  );
                                 },
                               ),
                           ],
@@ -965,6 +997,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                         _DetailTab.comment => _SynchroCommentsListBody(
                             key: const ValueKey('synchro_comments'),
                             commentsAsync: synchroCommentsAsync,
+                            attachments: targetAttachments,
                             canEdit: canEdit,
                             isDark: isDark,
                             cardBg: cardBg,
@@ -989,9 +1022,18 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                             onLike: (comment) => ref
                                 .read(synchroRepositoryProvider)
                                 .toggleCommentLike(comment),
-                            onDelete: (id) => ref
-                                .read(synchroRepositoryProvider)
-                                .deleteComment(id),
+                            onDelete: (id) async {
+                              final confirmed = await showSynchroConfirmDialog(
+                                context: context,
+                                title: 'Hapus Komentar?',
+                                message:
+                                    'Komentar ini akan dihapus dari diskusi.',
+                              );
+                              if (!confirmed) return;
+                              await ref
+                                  .read(synchroRepositoryProvider)
+                                  .deleteComment(id);
+                            },
                           ),
                         _DetailTab.setting => _SettingTabBody(
                             key: const ValueKey('setting'),
@@ -1011,7 +1053,19 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                               }
                             },
                             onDeleteTarget: () async {
-                              if (widget.target.kind == _TargetKind.task) {
+                              final isTask =
+                                  widget.target.kind == _TargetKind.task;
+                              final confirmed = await showSynchroConfirmDialog(
+                                context: context,
+                                title: isTask
+                                    ? 'Hapus Tugas?'
+                                    : 'Hapus Proyek?',
+                                message: isTask
+                                    ? 'Tugas "${widget.target.title}" akan dihapus secara permanen.'
+                                    : 'Proyek "${widget.target.title}" akan dihapus secara permanen. Tugas di dalamnya tetap tersimpan.',
+                              );
+                              if (!confirmed) return;
+                              if (isTask) {
                                 await ref
                                     .read(synchroRepositoryProvider)
                                     .deleteTask(widget.target.id);
@@ -1019,6 +1073,17 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                 await ref
                                     .read(synchroRepositoryProvider)
                                     .deleteProject(widget.target.id);
+                              }
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isTask
+                                          ? 'Tugas "${widget.target.title}" dihapus.'
+                                          : 'Proyek "${widget.target.title}" dihapus.',
+                                    ),
+                                  ),
+                                );
                               }
                               if (mounted) widget.onClose();
                             },
@@ -1046,7 +1111,12 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                     radius: 12,
                                     backgroundColor: primaryInk,
                                     child: Text(
-                                      m.name.substring(0, 1).toUpperCase(),
+                                      m.name.trim().isEmpty
+                                          ? 'U'
+                                          : m.name
+                                              .trim()
+                                              .substring(0, 1)
+                                              .toUpperCase(),
                                       style: TextStyle(
                                         fontSize: 10,
                                         color: isDark
@@ -1148,6 +1218,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                 onPressed: () => setState(() {
                                   _pendingAttachmentName = null;
                                   _pendingAttachmentSize = null;
+                                  _pendingAttachmentPath = null;
                                 }),
                                 icon: const Icon(Icons.close, size: 14),
                               ),
@@ -1162,9 +1233,12 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                             radius: 14,
                             backgroundColor: primaryInk,
                             child: Text(
-                              (currentUser?.email ?? 'G')
-                                  .substring(0, 1)
-                                  .toUpperCase(),
+                              (() {
+                                final e = (currentUser?.email ?? '').trim();
+                                return e.isEmpty
+                                    ? 'G'
+                                    : e.substring(0, 1).toUpperCase();
+                              })(),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -1582,13 +1656,15 @@ class _DescriptionEditorBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: controller,
-          enabled: canEdit,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Deskripsi',
-            hintText: 'Tulis ringkasan atau instruksi...',
+        SynchroLabeledField(
+          label: 'Deskripsi',
+          child: TextField(
+            controller: controller,
+            enabled: canEdit,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'Tulis ringkasan atau instruksi...',
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -1628,6 +1704,7 @@ class _SynchroCommentsListBody extends StatelessWidget {
   const _SynchroCommentsListBody({
     super.key,
     required this.commentsAsync,
+    required this.attachments,
     required this.canEdit,
     required this.isDark,
     required this.cardBg,
@@ -1641,6 +1718,7 @@ class _SynchroCommentsListBody extends StatelessWidget {
   });
 
   final AsyncValue<List<SynchroCommentModel>> commentsAsync;
+  final List<SynchroAttachmentModel> attachments;
   final bool canEdit;
   final bool isDark;
   final Color cardBg;
@@ -1683,13 +1761,21 @@ class _SynchroCommentsListBody extends StatelessWidget {
           );
         }
 
-        final roots = comments
-            .where(
-              (c) =>
-                  c.parentCommentId == null ||
-                  !comments.any((p) => p.id == c.parentCommentId),
-            )
-            .toList();
+        // Grouping O(C) dengan HashSet + HashMap (menggantikan O(C^2) nested scan).
+        final commentIds = {for (final c in comments) c.id};
+        final roots = <SynchroCommentModel>[];
+        final repliesByParent = <String, List<SynchroCommentModel>>{};
+        for (final c in comments) {
+          final parentId = c.parentCommentId;
+          if (parentId == null || !commentIds.contains(parentId)) {
+            roots.add(c);
+          } else {
+            repliesByParent.putIfAbsent(parentId, () => []).add(c);
+          }
+        }
+        final attachmentPathByName = <String, String?>{
+          for (final a in attachments) a.fileName: a.filePath,
+        };
 
         Widget buildCommentNode(
           SynchroCommentModel c, {
@@ -1791,48 +1877,60 @@ class _SynchroCommentsListBody extends StatelessWidget {
                           ),
                           if (c.attachmentName != null) ...[
                             const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: cardBg,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _FileExtensionBadge(
-                                    fileName: c.attachmentName!,
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Flexible(
-                                    child: Text(
-                                      c.attachmentName!,
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: primaryInk,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () {
+                                showSynchroAttachmentPreviewPopup(
+                                  context: context,
+                                  fileName: c.attachmentName!,
+                                  fileSize: c.attachmentSize ?? '',
+                                  filePath:
+                                      attachmentPathByName[c.attachmentName!],
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cardBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _FileExtensionBadge(
+                                      fileName: c.attachmentName!,
                                     ),
-                                  ),
-                                  if (c.attachmentSize != null &&
-                                      c.attachmentSize!.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      c.attachmentSize!,
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: mutedInk,
-                                        fontSize: 10.5,
+                                    const SizedBox(width: 7),
+                                    Flexible(
+                                      child: Text(
+                                        c.attachmentName!,
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: primaryInk,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
+                                    if (c.attachmentSize != null &&
+                                        c.attachmentSize!.isNotEmpty) ...[
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        c.attachmentSize!,
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          color: mutedInk,
+                                          fontSize: 10.5,
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ],
@@ -1886,7 +1984,7 @@ class _SynchroCommentsListBody extends StatelessWidget {
                           InkWell(
                             onTap: () => onDelete(c.id),
                             child: Text(
-                              'Delete',
+                              'Hapus',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: mutedInk,
                                 fontWeight: FontWeight.w600,
@@ -1905,9 +2003,7 @@ class _SynchroCommentsListBody extends StatelessWidget {
 
         return Column(
           children: roots.map((root) {
-            final replies = comments
-                .where((c) => c.parentCommentId == root.id)
-                .toList();
+            final replies = repliesByParent[root.id] ?? const [];
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Column(
@@ -2026,7 +2122,7 @@ class _SettingTabBody extends StatelessWidget {
               dense: true,
               title: const Text('Pin ke Favorit'),
               value: isFav,
-              onChanged: (_) => onToggleFav(),
+              onChanged: canEdit ? (_) => onToggleFav() : null,
             ),
           if (canEdit) ...[
             if (kind != _TargetKind.task)

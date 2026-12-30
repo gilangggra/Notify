@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
@@ -54,10 +58,12 @@ class SynchroTaskDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.taskId,
     required this.initialTask,
+    this.embedded = false,
   });
 
   final String taskId;
   final SynchroTaskModel initialTask;
+  final bool embedded;
 
   @override
   ConsumerState<SynchroTaskDetailScreen> createState() =>
@@ -68,15 +74,23 @@ class _SynchroTaskDetailScreenState
     extends ConsumerState<SynchroTaskDetailScreen> {
   int _activeTabIndex = 0;
   late TextEditingController _descCtrl;
+  final FocusNode _descFocus = FocusNode();
+  Timer? _descDebounce;
+  bool _descDirty = false;
   final TextEditingController _commentCtrl = TextEditingController();
   final TextEditingController _subtaskCtrl = TextEditingController();
+  final TextEditingController _subtaskDescCtrl = TextEditingController();
   final TextEditingController _subtaskNoteCtrl = TextEditingController();
   final TextEditingController _sectionCtrl = TextEditingController(
     text: 'Our Design Process',
   );
   bool _showMentionSuggestions = false;
   bool _showSubtaskComposer = false;
-  bool _sectionExpanded = true;
+  bool _inlineShowSectionField = false;
+  bool _inlineShowDescription = true;
+  bool _inlineShowNote = false;
+  String? _inlineSubtaskAssignee;
+  final Set<String> _collapsedSections = {};
   String? _replyParentId;
   String? _replyParentAuthor;
   String? _pendingCommentAttachmentName;
@@ -87,6 +101,11 @@ class _SynchroTaskDetailScreenState
   void initState() {
     super.initState();
     _descCtrl = TextEditingController(text: widget.initialTask.description);
+    _descFocus.addListener(() {
+      if (!_descFocus.hasFocus && _descDirty) {
+        unawaited(_flushDescriptionSave());
+      }
+    });
     _commentCtrl.addListener(() {
       final shouldShow = RegExp(r'@\w*$').hasMatch(_commentCtrl.text);
       if (shouldShow != _showMentionSuggestions) {
@@ -96,10 +115,62 @@ class _SynchroTaskDetailScreenState
   }
 
   @override
+  void didUpdateWidget(covariant SynchroTaskDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.taskId != widget.taskId) {
+      if (_descDirty) {
+        _descDirty = false;
+        _descDebounce?.cancel();
+        unawaited(
+          ref.read(synchroRepositoryProvider).updateTask(
+                id: oldWidget.taskId,
+                description: _descCtrl.text,
+              ),
+        );
+      }
+      _descCtrl.text = widget.initialTask.description;
+      _showSubtaskComposer = false;
+      _inlineSubtaskAssignee = null;
+      _replyParentId = null;
+      _replyParentAuthor = null;
+      _pendingCommentAttachmentName = null;
+      _pendingCommentAttachmentSize = null;
+      _pendingCommentAttachmentPath = null;
+    }
+  }
+
+  Future<void> _flushDescriptionSave() async {
+    _descDebounce?.cancel();
+    if (!_descDirty) return;
+    _descDirty = false;
+    final repo = ref.read(synchroRepositoryProvider);
+    await repo.updateTask(id: widget.taskId, description: _descCtrl.text);
+  }
+
+  void _onDescriptionChanged(String _) {
+    _descDirty = true;
+    _descDebounce?.cancel();
+    _descDebounce = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) unawaited(_flushDescriptionSave());
+    });
+  }
+
+  @override
   void dispose() {
+    _descDebounce?.cancel();
+    if (_descDirty) {
+      unawaited(
+        ref.read(synchroRepositoryProvider).updateTask(
+              id: widget.taskId,
+              description: _descCtrl.text,
+            ),
+      );
+    }
+    _descFocus.dispose();
     _descCtrl.dispose();
     _commentCtrl.dispose();
     _subtaskCtrl.dispose();
+    _subtaskDescCtrl.dispose();
     _subtaskNoteCtrl.dispose();
     _sectionCtrl.dispose();
     super.dispose();
@@ -148,12 +219,15 @@ class _SynchroTaskDetailScreenState
     }
   }
 
-  Future<void> _pickCommentAttachment() async {
+  Future<void> _pickCommentAttachment(String workspaceId) async {
     final res = await FilePicker.platform.pickFiles(withData: true);
     if (res == null || res.files.isEmpty || !mounted) return;
     final file = res.files.first;
     final sizeKb = (file.size / 1024).clamp(1, 999999);
-    final savedPath = await persistPickedAttachmentPath(file);
+    final savedPath = await persistPickedAttachmentPath(
+      file,
+      workspaceId: workspaceId,
+    );
     if (!mounted) return;
     setState(() {
       _pendingCommentAttachmentName = file.name;
@@ -190,104 +264,121 @@ class _SynchroTaskDetailScreenState
       barrierLabel: 'Edit Subtask',
       maxWidth: 440,
       maxHeight: 400,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setModalState) {
-          final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-          final borderColor = isDark
-              ? AppPalette.synchroBorderDark
-              : AppPalette.synchroBorderLight;
-          final primaryInk =
-              isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
+      builder: (dialogContext) => SynchroDisposableScope(
+        onDispose: () {
+          titleCtrl.dispose();
+          noteCtrl.dispose();
+          secCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (dialogContext, setModalState) {
+            final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+            final borderColor = isDark
+                ? AppPalette.synchroBorderDark
+                : AppPalette.synchroBorderLight;
+            final primaryInk =
+                isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack;
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SynchroPopupHeader(
-                title: 'Edit Subtask',
-                onClose: () => Navigator.of(dialogContext).pop(),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SynchroPopupHeader(
+                  title: 'Edit Subtask',
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SynchroLabeledField(
+                          label: 'Section',
+                          child: TextField(
+                            controller: secCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'Misal: Our Design Process',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SynchroLabeledField(
+                          label: 'Judul Subtask',
+                          child: TextField(
+                            controller: titleCtrl,
+                            autofocus: true,
+                            decoration: InputDecoration(
+                              hintText: 'Tulis judul subtask...',
+                              errorText: errorText,
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SynchroLabeledField(
+                          label: 'Catatan (opsional)',
+                          child: TextField(
+                            controller: noteCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'Tambahkan catatan singkat...',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: borderColor),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      TextField(
-                        controller: secCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Section',
-                          isDense: true,
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: primaryInk,
+                          side: BorderSide(color: borderColor),
                         ),
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Cancel'),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        controller: titleCtrl,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          labelText: 'Judul Subtask',
-                          errorText: errorText,
-                          isDense: true,
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: primaryInk,
+                          foregroundColor:
+                              isDark ? AppPalette.synchroBlack : Colors.white,
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        controller: noteCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Catatan (opsional)',
-                          isDense: true,
-                        ),
+                        onPressed: () async {
+                          final clean = titleCtrl.text.trim();
+                          if (clean.isEmpty) {
+                            setModalState(
+                              () => errorText = 'Judul subtask wajib diisi.',
+                            );
+                            return;
+                          }
+                          await ref.read(synchroRepositoryProvider).updateSubtask(
+                                id: item.id,
+                                title: clean,
+                                note: noteCtrl.text,
+                                sectionTitle: secCtrl.text,
+                              );
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                        },
+                        child: const Text('Save'),
                       ),
                     ],
                   ),
                 ),
-              ),
-              Divider(height: 1, thickness: 1, color: borderColor),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: primaryInk,
-                        side: BorderSide(color: borderColor),
-                      ),
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primaryInk,
-                        foregroundColor:
-                            isDark ? AppPalette.synchroBlack : Colors.white,
-                      ),
-                      onPressed: () async {
-                        final clean = titleCtrl.text.trim();
-                        if (clean.isEmpty) {
-                          setModalState(
-                            () => errorText = 'Judul subtask wajib diisi.',
-                          );
-                          return;
-                        }
-                        await ref.read(synchroRepositoryProvider).updateSubtask(
-                              id: item.id,
-                              title: clean,
-                              note: noteCtrl.text,
-                              sectionTitle: secCtrl.text,
-                            );
-                        if (dialogContext.mounted) {
-                          Navigator.of(dialogContext).pop();
-                        }
-                      },
-                      child: const Text('Save'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -300,7 +391,10 @@ class _SynchroTaskDetailScreenState
     final sizeLabel = bytes >= 1024 * 1024
         ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB'
         : '${(bytes / 1024).clamp(1, 999).round()} KB';
-    final savedPath = await persistPickedAttachmentPath(picked);
+    final savedPath = await persistPickedAttachmentPath(
+      picked,
+      workspaceId: task.workspaceId,
+    );
     await ref.read(synchroRepositoryProvider).addAttachment(
           targetType: 'task',
           targetId: task.id,
@@ -309,6 +403,246 @@ class _SynchroTaskDetailScreenState
           fileSize: sizeLabel,
           filePath: savedPath,
         );
+  }
+
+  Future<void> _pickCoverImage(SynchroTaskModel task) async {
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (res == null || res.files.isEmpty) return;
+    final picked = res.files.first;
+    final savedPath = await persistPickedAttachmentPath(
+      picked,
+      workspaceId: task.workspaceId,
+    );
+    if (savedPath == null || savedPath.isEmpty) return;
+    await ref
+        .read(taskCoverImagesProvider.notifier)
+        .setCover(task.id, savedPath);
+  }
+
+  Widget _buildCoverSection({
+    required SynchroTaskModel task,
+    required String? coverValue,
+    required bool canEdit,
+    required Color softFill,
+    required Color borderColor,
+    required Color mutedInk,
+    required Color primaryInk,
+  }) {
+    Widget buildMenuButton({required Widget child}) {
+      return PopupMenuButton<String>(
+        tooltip: 'Atur Cover',
+        onSelected: (value) async {
+          if (value == 'upload') {
+            await _pickCoverImage(task);
+          } else if (value == 'remove') {
+            await ref
+                .read(taskCoverImagesProvider.notifier)
+                .removeCover(task.id);
+          } else if (value.startsWith('preset:')) {
+            await ref
+                .read(taskCoverImagesProvider.notifier)
+                .setCover(task.id, value);
+          }
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(
+            value: 'upload',
+            child: Row(
+              children: [
+                Icon(Icons.upload_outlined, size: 17),
+                SizedBox(width: 8),
+                Text('Unggah Gambar Cover'),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: 'preset:synchro_wave',
+            child: Text('Preset: Synchro Dark Wave'),
+          ),
+          const PopupMenuItem(
+            value: 'preset:coral_dusk',
+            child: Text('Preset: Coral Dusk'),
+          ),
+          const PopupMenuItem(
+            value: 'preset:slate_grid',
+            child: Text('Preset: Slate Minimal'),
+          ),
+          if (coverValue != null) ...[
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'remove',
+              child: Text('Hapus Cover'),
+            ),
+          ],
+        ],
+        child: child,
+      );
+    }
+
+    if (coverValue == null || coverValue.isEmpty) {
+      if (!canEdit) return const SizedBox.shrink();
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: buildMenuButton(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: softFill,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 18,
+                  color: mutedInk,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Add cover',
+                  style: TextStyle(
+                    color: mutedInk,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildCoverBackdrop() {
+      if (coverValue.startsWith('preset:')) {
+        final colors = switch (coverValue) {
+          'preset:coral_dusk' => const [
+              Color(0xFF1F1624),
+              Color(0xFF7C2D12),
+              Color(0xFFFF6B35),
+            ],
+          'preset:slate_grid' => const [
+              Color(0xFF18181B),
+              Color(0xFF3F3F46),
+              Color(0xFF52525B),
+            ],
+          _ => const [
+              Color(0xFF0A1926),
+              Color(0xFF164E63),
+              Color(0xFF9A3412),
+            ],
+        };
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -24,
+                top: -28,
+                child: Container(
+                  width: 140,
+                  height: 140,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 36,
+                bottom: -36,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppPalette.synchroOrange.withValues(alpha: 0.16),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      if (coverValue.startsWith('http://') ||
+          coverValue.startsWith('https://')) {
+        return Image.network(
+          coverValue,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(color: softFill),
+        );
+      }
+      if (!kIsWeb && File(coverValue).existsSync()) {
+        return Image.file(
+          File(coverValue),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(color: softFill),
+        );
+      }
+      return Container(color: softFill);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 132,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            buildCoverBackdrop(),
+            if (canEdit)
+              Positioned(
+                right: 10,
+                top: 10,
+                child: buildMenuButton(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.photo_camera_outlined,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Cover',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -331,6 +665,9 @@ class _SynchroTaskDetailScreenState
         ref.watch(synchroTasksProvider).value ?? const <SynchroTaskModel>[];
     final task = tasks.where((t) => t.id == widget.taskId).firstOrNull ??
         widget.initialTask;
+    if (!_descFocus.hasFocus && !_descDirty && _descCtrl.text != task.description) {
+      _descCtrl.text = task.description;
+    }
 
     final subtasks =
         ref.watch(synchroSubtasksProvider(task.id)).value ??
@@ -371,111 +708,28 @@ class _SynchroTaskDetailScreenState
 
     final totalAttachments =
         attachments.length + (task.attachmentName != null ? 1 : 0);
+    final coverValue = ref.watch(taskCoverImagesProvider)[task.id];
 
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        leading: IconButton(
-          tooltip: 'Kembali',
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Row(
-          children: [
-            Text(
-              'All Task',
-              style: TextStyle(
-                color: mutedInk,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 15,
-                color: mutedInk,
-              ),
-            ),
-            Expanded(
-              child: Text(
-                task.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: primaryInk,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Menu Tugas',
-            onSelected: (value) async {
-              if (value == 'copy') {
-                await Clipboard.setData(
-                  ClipboardData(text: 'synchro://task/${task.id}'),
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tautan tugas disalin')),
-                  );
-                }
-              } else if (value == 'rename' && canEdit) {
-                await _editTitle(task);
-              } else if (value == 'delete' && canEdit) {
-                await ref.read(synchroRepositoryProvider).deleteTask(task.id);
-                if (context.mounted) Navigator.of(context).pop();
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'copy', child: Text('Salin Tautan')),
-              if (canEdit) ...[
-                const PopupMenuItem(value: 'rename', child: Text('Ubah Judul')),
-                const PopupMenuDivider(),
-                const PopupMenuItem(value: 'delete', child: Text('Hapus Tugas')),
-              ],
-            ],
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: borderColor),
-        ),
+    final contentListView = ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        16,
+        widget.embedded ? 14 : 16,
+        16,
+        40,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-        children: [
-          // Cover / Image Icon Box (sesuai screenshot detail)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: canEdit ? () => _pickAndAttachFile(task) : null,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: softFill,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.add_photo_alternate_outlined,
-                  size: 20,
-                  color: mutedInk,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
+      children: [
+        // Cover Banner / Add Cover (sesuai video referensi Inbox & Detail Task)
+        _buildCoverSection(
+          task: task,
+          coverValue: coverValue,
+          canEdit: canEdit,
+          softFill: softFill,
+          borderColor: borderColor,
+          mutedInk: mutedInk,
+          primaryInk: primaryInk,
+        ),
+        if (coverValue != null || canEdit) const SizedBox(height: 12),
 
           // Title Row + Priority badge + New Subtask CTA
           Wrap(
@@ -801,6 +1055,7 @@ class _SynchroTaskDetailScreenState
                 Expanded(
                   child: TextField(
                     controller: _descCtrl,
+                    focusNode: _descFocus,
                     readOnly: !canEdit,
                     maxLines: 3,
                     minLines: 2,
@@ -818,11 +1073,8 @@ class _SynchroTaskDetailScreenState
                         borderSide: BorderSide(color: primaryInk),
                       ),
                     ),
-                    onSubmitted: canEdit
-                        ? (val) => ref
-                            .read(synchroRepositoryProvider)
-                            .updateTask(id: task.id, description: val)
-                        : null,
+                    onChanged: canEdit ? _onDescriptionChanged : null,
+                    onTapOutside: canEdit ? (_) => _descFocus.unfocus() : null,
                   ),
                 ),
               ],
@@ -879,11 +1131,15 @@ class _SynchroTaskDetailScreenState
                   children: [
                     Icon(Icons.upload_file_outlined, size: 17, color: mutedInk),
                     const SizedBox(width: 8),
-                    Text(
-                      canEdit
-                          ? 'Ketuk untuk melampirkan file'
-                          : 'Belum ada lampiran file',
-                      style: TextStyle(color: mutedInk, fontSize: 12.5),
+                    Flexible(
+                      child: Text(
+                        canEdit
+                            ? 'Ketuk untuk melampirkan file'
+                            : 'Belum ada lampiran file',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: mutedInk, fontSize: 12.5),
+                      ),
                     ),
                   ],
                 ),
@@ -1015,6 +1271,7 @@ class _SynchroTaskDetailScreenState
               0 => _buildSubtasksTab(
                   task: task,
                   subtasks: subtasks,
+                  assigneeCandidates: assigneeCandidates,
                   canEdit: canEdit,
                   cardBg: cardBg,
                   softFill: softFill,
@@ -1025,6 +1282,7 @@ class _SynchroTaskDetailScreenState
               1 => _buildCommentsTab(
                   task: task,
                   comments: comments,
+                  attachments: attachments,
                   canEdit: canEdit,
                   mentionCandidates: mentionCandidates,
                   actorName: actorName,
@@ -1045,13 +1303,143 @@ class _SynchroTaskDetailScreenState
             },
           ),
         ],
+      );
+
+    if (widget.embedded) {
+      return Container(
+        color: bg,
+        child: contentListView,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Row(
+          children: [
+            Text(
+              'All Task',
+              style: TextStyle(
+                color: mutedInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: mutedInk,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                task.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primaryInk,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Menu Tugas',
+            onSelected: (value) async {
+              if (value == 'copy') {
+                await Clipboard.setData(
+                  ClipboardData(text: 'synchro://task/${task.id}'),
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tautan tugas disalin')),
+                  );
+                }
+              } else if (value == 'rename' && canEdit) {
+                await _editTitle(task);
+              } else if (value == 'delete' && canEdit) {
+                final confirmed = await showSynchroConfirmDialog(
+                  context: context,
+                  title: 'Hapus Tugas?',
+                  message:
+                      'Tugas "${task.title}" akan dihapus secara permanen beserta subtask dan komentarnya.',
+                );
+                if (!confirmed) return;
+                await ref.read(synchroRepositoryProvider).deleteTask(task.id);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Tugas "${task.title}" dihapus.')),
+                  );
+                  Navigator.of(context).pop();
+                }
+              }
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'copy', child: Text('Salin Tautan')),
+              if (canEdit) ...[
+                const PopupMenuItem(value: 'rename', child: Text('Ubah Judul')),
+                const PopupMenuDivider(),
+                const PopupMenuItem(value: 'delete', child: Text('Hapus Tugas')),
+              ],
+            ],
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: borderColor),
+        ),
       ),
+      body: contentListView,
     );
+  }
+
+  Future<void> _submitInlineSubtask({
+    required SynchroTaskModel task,
+    required int sortOrder,
+  }) async {
+    final clean = _subtaskCtrl.text.trim();
+    if (clean.isEmpty) return;
+    final parts = <String>[
+      if (_subtaskDescCtrl.text.trim().isNotEmpty) _subtaskDescCtrl.text.trim(),
+      if (_subtaskNoteCtrl.text.trim().isNotEmpty) _subtaskNoteCtrl.text.trim(),
+      if (_inlineSubtaskAssignee != null) 'Assignee: $_inlineSubtaskAssignee',
+    ];
+    await ref.read(synchroRepositoryProvider).addSubtask(
+          taskId: task.id,
+          workspaceId: task.workspaceId,
+          title: clean,
+          sectionTitle: _sectionCtrl.text.trim(),
+          note: parts.join(' • '),
+          sortOrder: sortOrder,
+        );
+    if (!mounted) return;
+    _subtaskCtrl.clear();
+    _subtaskDescCtrl.clear();
+    _subtaskNoteCtrl.clear();
+    setState(() {
+      _inlineSubtaskAssignee = null;
+      _inlineShowSectionField = false;
+      _showSubtaskComposer = false;
+    });
   }
 
   Widget _buildSubtasksTab({
     required SynchroTaskModel task,
     required List<SynchroSubtaskModel> subtasks,
+    required List<String> assigneeCandidates,
     required bool canEdit,
     required Color cardBg,
     required Color softFill,
@@ -1097,290 +1485,574 @@ class _SynchroTaskDetailScreenState
           )
         else
           for (final entry in grouped.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InkWell(
-                    onTap: () =>
-                        setState(() => _sectionExpanded = !_sectionExpanded),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entry.key,
-                              style: TextStyle(
-                                color: primaryInk,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 78,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                value: (task.progress.clamp(0, 100)) / 100.0,
-                                minHeight: 4.5,
-                                backgroundColor: isDark
-                                    ? AppPalette.synchroBarTrackDark
-                                    : AppPalette.synchroBarTrackLight,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  synchroProgressColor(
-                                    task.progress,
-                                    task.status,
+            Builder(
+              builder: (context) {
+                final isExpanded = !_collapsedSections.contains(entry.key);
+                final sectionDone = entry.value.where((e) => e.isDone).length;
+                final sectionPct = entry.value.isEmpty
+                    ? 0
+                    : ((sectionDone / entry.value.length) * 100)
+                        .round()
+                        .clamp(0, 100);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        onTap: () => setState(() {
+                          if (!_collapsedSections.add(entry.key)) {
+                            _collapsedSections.remove(entry.key);
+                          }
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  entry.key,
+                                  style: TextStyle(
+                                    color: primaryInk,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Progress : ${task.progress}%',
-                            style: TextStyle(
-                              color: mutedInk,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            _sectionExpanded
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: mutedInk,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (_sectionExpanded) ...[
-                    const SizedBox(height: 10),
-                    for (final item in entry.value)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12, right: 6),
-                              child: Icon(
-                                Icons.drag_indicator_rounded,
-                                size: 17,
-                                color: mutedInk.withValues(alpha: 0.6),
+                              SizedBox(
+                                width: 78,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: LinearProgressIndicator(
+                                    value: sectionPct / 100.0,
+                                    minHeight: 4.5,
+                                    backgroundColor: isDark
+                                        ? AppPalette.synchroBarTrackDark
+                                        : AppPalette.synchroBarTrackLight,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      synchroProgressColor(
+                                        sectionPct,
+                                        task.status,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(
-                                  8,
-                                  8,
-                                  10,
-                                  10,
+                              const SizedBox(width: 10),
+                              Text(
+                                'Progress : $sectionPct%',
+                                style: TextStyle(
+                                  color: mutedInk,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: cardBg,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: borderColor),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                isExpanded
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                                color: mutedInk,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (isExpanded) ...[
+                        const SizedBox(height: 10),
+                        for (final item in entry.value)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 12,
+                                    right: 6,
+                                  ),
+                                  child: Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 17,
+                                    color: mutedInk.withValues(alpha: 0.6),
+                                  ),
                                 ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      8,
+                                      10,
+                                      10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cardBg,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Checkbox(
-                                          value: item.isDone,
-                                          activeColor: primaryInk,
-                                          visualDensity: VisualDensity.compact,
-                                          onChanged: canEdit
-                                              ? (_) => ref
-                                                  .read(
-                                                    synchroRepositoryProvider,
-                                                  )
-                                                  .toggleSubtask(item)
-                                              : null,
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            item.title,
-                                            style: TextStyle(
-                                              color: primaryInk,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              decoration: item.isDone
-                                                  ? TextDecoration.lineThrough
+                                        Row(
+                                          children: [
+                                            Checkbox(
+                                              value: item.isDone,
+                                              activeColor: primaryInk,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              onChanged: canEdit
+                                                  ? (_) => ref
+                                                      .read(
+                                                        synchroRepositoryProvider,
+                                                      )
+                                                      .toggleSubtask(item)
                                                   : null,
                                             ),
-                                          ),
+                                            Expanded(
+                                              child: Text(
+                                                item.title,
+                                                style: TextStyle(
+                                                  color: primaryInk,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  decoration: item.isDone
+                                                      ? TextDecoration
+                                                          .lineThrough
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                            if (canEdit) ...[
+                                              IconButton(
+                                                tooltip: 'Edit subtask',
+                                                icon: Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 15,
+                                                  color: mutedInk,
+                                                ),
+                                                constraints:
+                                                    const BoxConstraints(
+                                                  minWidth: 28,
+                                                  minHeight: 28,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                onPressed: () =>
+                                                    _editSubtaskPopup(item),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Hapus subtask',
+                                                icon: Icon(
+                                                  Icons.close,
+                                                  size: 16,
+                                                  color: mutedInk,
+                                                ),
+                                                constraints:
+                                                    const BoxConstraints(
+                                                  minWidth: 28,
+                                                  minHeight: 28,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                onPressed: () => ref
+                                                    .read(
+                                                      synchroRepositoryProvider,
+                                                    )
+                                                    .deleteSubtask(item),
+                                              ),
+                                            ],
+                                          ],
                                         ),
-                                        if (canEdit) ...[
-                                          IconButton(
-                                            tooltip: 'Edit subtask',
-                                            icon: Icon(
-                                              Icons.edit_outlined,
-                                              size: 15,
-                                              color: mutedInk,
+                                        if (item.note.isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            margin:
+                                                const EdgeInsets.only(left: 10),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 7,
                                             ),
-                                            constraints: const BoxConstraints(
-                                              minWidth: 28,
-                                              minHeight: 28,
+                                            decoration: BoxDecoration(
+                                              color: softFill,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                             ),
-                                            padding: EdgeInsets.zero,
-                                            onPressed: () =>
-                                                _editSubtaskPopup(item),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Hapus subtask',
-                                            icon: Icon(
-                                              Icons.close,
-                                              size: 16,
-                                              color: mutedInk,
+                                            child: Text(
+                                              'Note: ${item.note}',
+                                              style: TextStyle(
+                                                color: mutedInk,
+                                                fontSize: 11.5,
+                                              ),
                                             ),
-                                            constraints: const BoxConstraints(
-                                              minWidth: 28,
-                                              minHeight: 28,
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                            onPressed: () => ref
-                                                .read(synchroRepositoryProvider)
-                                                .deleteSubtask(item),
                                           ),
                                         ],
                                       ],
                                     ),
-                                    if (item.note.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 10),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 7,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: softFill,
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          'Note: ${item.note}',
-                                          style: TextStyle(
-                                            color: mutedInk,
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+        if (_showSubtaskComposer && canEdit) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, right: 6),
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 17,
+                    color: mutedInk.withValues(alpha: 0.6),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: primaryInk, width: 1.2),
+                      boxShadow: AppShadows.card(isDark),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_inlineShowSectionField) ...[
+                          SynchroLabeledField(
+                            label: 'Nama Section',
+                            child: TextField(
+                              controller: _sectionCtrl,
+                              style: const TextStyle(fontSize: 12.5),
+                              decoration: const InputDecoration(
+                                hintText: 'Misal: Our Design Process',
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.check_box_outline_blank_rounded,
+                              size: 19,
+                              color: mutedInk,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _subtaskCtrl,
+                                autofocus: true,
+                                style: TextStyle(
+                                  color: primaryInk,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'New subtask',
+                                  hintStyle: TextStyle(
+                                    color: mutedInk,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                ),
+                                onSubmitted: (_) => _submitInlineSubtask(
+                                  task: task,
+                                  sortOrder: subtasks.length,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                  ],
-                ],
-              ),
+                        if (_inlineShowDescription) ...[
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _subtaskDescCtrl,
+                            style: TextStyle(color: primaryInk, fontSize: 12.5),
+                            decoration: InputDecoration(
+                              hintText: 'Description',
+                              hintStyle: TextStyle(
+                                color: mutedInk,
+                                fontSize: 12.5,
+                              ),
+                              filled: true,
+                              fillColor: softFill,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: primaryInk),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_inlineShowNote) ...[
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _subtaskNoteCtrl,
+                            style: TextStyle(color: primaryInk, fontSize: 12),
+                            decoration: InputDecoration(
+                              hintText: 'Note: tambahkan catatan singkat...',
+                              hintStyle: TextStyle(
+                                color: mutedInk,
+                                fontSize: 12,
+                              ),
+                              filled: true,
+                              fillColor: softFill,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: primaryInk),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _InlineComposerActionChip(
+                                  icon: Icons.note_add_outlined,
+                                  label: _inlineShowNote
+                                      ? 'Hide Note'
+                                      : 'Add Note',
+                                  active: _inlineShowNote,
+                                  softFill: softFill,
+                                  borderColor: borderColor,
+                                  primaryInk: primaryInk,
+                                  mutedInk: mutedInk,
+                                  onTap: () => setState(
+                                    () => _inlineShowNote = !_inlineShowNote,
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Pilih Assignee',
+                                  onSelected: (name) => setState(
+                                    () => _inlineSubtaskAssignee =
+                                        name == '__clear__' ? null : name,
+                                  ),
+                                  itemBuilder: (_) => [
+                                    if (_inlineSubtaskAssignee != null)
+                                      const PopupMenuItem(
+                                        value: '__clear__',
+                                        child: Text('Hapus Assignee'),
+                                      ),
+                                    for (final c in assigneeCandidates)
+                                      PopupMenuItem(value: c, child: Text(c)),
+                                  ],
+                                  child: _InlineComposerActionChip(
+                                    icon: Icons.person_add_alt_1_outlined,
+                                    label: _inlineSubtaskAssignee ??
+                                        'Add Assign',
+                                    active: _inlineSubtaskAssignee != null,
+                                    softFill: softFill,
+                                    borderColor: borderColor,
+                                    primaryInk: primaryInk,
+                                    mutedInk: mutedInk,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 32),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    _showSubtaskComposer = false;
+                                    _inlineShowSectionField = false;
+                                    _inlineSubtaskAssignee = null;
+                                  }),
+                                  child: const Text(
+                                    'Batal',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: primaryInk,
+                                    foregroundColor: isDark
+                                        ? AppPalette.synchroBlack
+                                        : Colors.white,
+                                    minimumSize: const Size(0, 32),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  onPressed: () => _submitInlineSubtask(
+                                    task: task,
+                                    sortOrder: subtasks.length,
+                                  ),
+                                  child: const Text(
+                                    'Simpan',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-        if (_showSubtaskComposer && canEdit) ...[
+          ),
+        ],
+        if (canEdit)
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(12),
+              color: softFill,
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: borderColor),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                TextField(
-                  controller: _sectionCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Section',
-                    hintText: 'Misal: Our Design Process',
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _subtaskCtrl,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Judul Subtask',
-                    hintText: 'Misal: Meeting & Video Mapping',
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _subtaskNoteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Catatan (opsional)',
-                    hintText: 'Note: ...',
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _showSubtaskComposer = false),
-                      child: const Text('Batal'),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => setState(() {
+                    if (grouped.isNotEmpty && !_inlineShowSectionField) {
+                      _sectionCtrl.text = grouped.keys.first;
+                    }
+                    _showSubtaskComposer = true;
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: primaryInk),
-                      onPressed: () async {
-                        final clean = _subtaskCtrl.text.trim();
-                        if (clean.isEmpty) return;
-                        await ref.read(synchroRepositoryProvider).addSubtask(
-                              taskId: task.id,
-                              workspaceId: task.workspaceId,
-                              title: clean,
-                              sectionTitle: _sectionCtrl.text.trim(),
-                              note: _subtaskNoteCtrl.text.trim(),
-                              sortOrder: subtasks.length,
-                            );
-                        _subtaskCtrl.clear();
-                        _subtaskNoteCtrl.clear();
-                        setState(() => _showSubtaskComposer = false);
-                      },
-                      child: const Text('Simpan Subtask'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 17, color: primaryInk),
+                        const SizedBox(width: 6),
+                        Text(
+                          'New subtask',
+                          style: TextStyle(
+                            color: primaryInk,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _InlineComposerActionChip(
+                      icon: Icons.subject_rounded,
+                      label: 'Add Description',
+                      active: _showSubtaskComposer && _inlineShowDescription,
+                      softFill: cardBg,
+                      borderColor: borderColor,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() {
+                        if (grouped.isNotEmpty) {
+                          _sectionCtrl.text = grouped.keys.first;
+                        }
+                        _showSubtaskComposer = true;
+                        _inlineShowDescription = true;
+                      }),
+                    ),
+                    _InlineComposerActionChip(
+                      icon: Icons.note_add_outlined,
+                      label: 'Add Note',
+                      active: _showSubtaskComposer && _inlineShowNote,
+                      softFill: cardBg,
+                      borderColor: borderColor,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() {
+                        if (grouped.isNotEmpty) {
+                          _sectionCtrl.text = grouped.keys.first;
+                        }
+                        _showSubtaskComposer = true;
+                        _inlineShowNote = true;
+                      }),
+                    ),
+                    _InlineComposerActionChip(
+                      icon: Icons.playlist_add_rounded,
+                      label: 'Add Section',
+                      active: _showSubtaskComposer && _inlineShowSectionField,
+                      softFill: cardBg,
+                      borderColor: borderColor,
+                      primaryInk: primaryInk,
+                      mutedInk: mutedInk,
+                      onTap: () => setState(() {
+                        _sectionCtrl.text = 'Section ${grouped.length + 1}';
+                        _inlineShowSectionField = true;
+                        _showSubtaskComposer = true;
+                      }),
                     ),
                   ],
                 ),
               ],
             ),
-          ),
-        ] else if (grouped.isNotEmpty && canEdit)
-          Wrap(
-            spacing: 8,
-            children: [
-              TextButton.icon(
-                onPressed: () => setState(() {
-                  _sectionCtrl.text = grouped.keys.first;
-                  _showSubtaskComposer = true;
-                }),
-                icon: const Icon(Icons.add_rounded, size: 17),
-                label: const Text('Add Subtask'),
-              ),
-              TextButton.icon(
-                onPressed: () => setState(() {
-                  _sectionCtrl.text = 'Section ${grouped.length + 1}';
-                  _showSubtaskComposer = true;
-                }),
-                icon: const Icon(Icons.playlist_add_rounded, size: 17),
-                label: const Text('Add Section'),
-              ),
-            ],
           ),
       ],
     );
@@ -1389,6 +2061,7 @@ class _SynchroTaskDetailScreenState
   Widget _buildCommentsTab({
     required SynchroTaskModel task,
     required List<SynchroCommentModel> comments,
+    required List<SynchroAttachmentModel> attachments,
     required bool canEdit,
     required List<String> mentionCandidates,
     required String actorName,
@@ -1399,9 +2072,21 @@ class _SynchroTaskDetailScreenState
     required Color primaryInk,
     required Color mutedInk,
   }) {
-    final topLevel = comments.where((c) => c.parentCommentId == null).toList();
-    List<SynchroCommentModel> repliesFor(String parentId) =>
-        comments.where((c) => c.parentCommentId == parentId).toList();
+    // Grouping O(C) dengan HashSet + HashMap (menggantikan O(C^2) nested scan).
+    final commentIds = {for (final c in comments) c.id};
+    final topLevel = <SynchroCommentModel>[];
+    final repliesByParent = <String, List<SynchroCommentModel>>{};
+    for (final c in comments) {
+      final parentId = c.parentCommentId;
+      if (parentId == null || !commentIds.contains(parentId)) {
+        topLevel.add(c);
+      } else {
+        repliesByParent.putIfAbsent(parentId, () => []).add(c);
+      }
+    }
+    final attachmentPathByName = <String, String?>{
+      for (final a in attachments) a.fileName: a.filePath,
+    };
 
     Widget buildCommentCard(
       SynchroCommentModel c, {
@@ -1458,11 +2143,14 @@ class _SynchroTaskDetailScreenState
               const SizedBox(height: 6),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => showSynchroAttachmentPreviewPopup(
-                  context: context,
-                  fileName: c.attachmentName!,
-                  fileSize: c.attachmentSize ?? '',
-                ),
+                onTap: () {
+                  showSynchroAttachmentPreviewPopup(
+                    context: context,
+                    fileName: c.attachmentName!,
+                    fileSize: c.attachmentSize ?? '',
+                    filePath: attachmentPathByName[c.attachmentName!],
+                  );
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -1525,22 +2213,24 @@ class _SynchroTaskDetailScreenState
                     ],
                   ),
                 ),
-                const SizedBox(width: 16),
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      _replyParentId = isReply ? c.parentCommentId : c.id;
-                      _replyParentAuthor = c.authorName;
-                    });
-                    final handle =
-                        c.authorName.toLowerCase().replaceAll(' ', '');
-                    _commentCtrl.text = '@$handle ';
-                  },
-                  child: Text(
-                    'Reply',
-                    style: TextStyle(color: mutedInk, fontSize: 12),
+                if (canEdit) ...[
+                  const SizedBox(width: 16),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _replyParentId = isReply ? c.parentCommentId : c.id;
+                        _replyParentAuthor = c.authorName;
+                      });
+                      final handle =
+                          c.authorName.toLowerCase().replaceAll(' ', '');
+                      _commentCtrl.text = '@$handle ';
+                    },
+                    child: Text(
+                      'Reply',
+                      style: TextStyle(color: mutedInk, fontSize: 12),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ],
@@ -1554,7 +2244,7 @@ class _SynchroTaskDetailScreenState
       children: [
         for (final c in topLevel) ...[
           buildCommentCard(c),
-          for (final reply in repliesFor(c.id))
+          for (final reply in repliesByParent[c.id] ?? const <SynchroCommentModel>[])
             buildCommentCard(reply, isReply: true),
         ],
         if (_replyParentAuthor != null)
@@ -1610,9 +2300,12 @@ class _SynchroTaskDetailScreenState
                 child: Row(
                   children: [
                     Icon(
-                      Icons.visibility_outlined,
+                      synchroFileIcon(_pendingCommentAttachmentName!),
                       size: 14,
-                      color: AppPalette.synchroBlueFg,
+                      color: synchroFileAccentColor(
+                        _pendingCommentAttachmentName!,
+                        isDark: Theme.of(context).brightness == Brightness.dark,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -1681,67 +2374,70 @@ class _SynchroTaskDetailScreenState
               ],
             ),
           ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Lampirkan file ke komentar',
-              onPressed: _pickCommentAttachment,
-              icon: Icon(Icons.attach_file_rounded, size: 19, color: mutedInk),
-              style: IconButton.styleFrom(
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                minimumSize: const Size(34, 34),
-                padding: EdgeInsets.zero,
+        if (canEdit)
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Lampirkan file ke komentar',
+                onPressed: () => _pickCommentAttachment(task.workspaceId),
+                icon: Icon(Icons.attach_file_rounded, size: 19, color: mutedInk),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(34, 34),
+                  padding: EdgeInsets.zero,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: TextField(
-                controller: _commentCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Add a comment... (ketik @mention)',
-                  isDense: true,
-                  filled: true,
-                  fillColor: softFill,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
+              const SizedBox(width: 4),
+              Expanded(
+                child: TextField(
+                  controller: _commentCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Add a comment... (ketik @mention)',
+                    isDense: true,
+                    filled: true,
+                    fillColor: softFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: primaryInk),
-              onPressed: () async {
-                final text = _commentCtrl.text.trim();
-                if (text.isEmpty && _pendingCommentAttachmentName == null) {
-                  return;
-                }
-                await ref.read(synchroRepositoryProvider).addComment(
-                      workspaceId: task.workspaceId,
-                      targetType: 'task',
-                      targetId: task.id,
-                      targetTitle: task.title,
-                      parentCommentId: _replyParentId,
-                      authorName: actorName,
-                      authorEmail: userEmail,
-                      content: text,
-                      attachmentName: _pendingCommentAttachmentName,
-                      attachmentSize: _pendingCommentAttachmentSize,
-                    );
-                _commentCtrl.clear();
-                setState(() {
-                  _replyParentId = null;
-                  _replyParentAuthor = null;
-                  _pendingCommentAttachmentName = null;
-                  _pendingCommentAttachmentSize = null;
-                  _pendingCommentAttachmentPath = null;
-                });
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: primaryInk),
+                onPressed: () async {
+                  final text = _commentCtrl.text.trim();
+                  if (text.isEmpty && _pendingCommentAttachmentName == null) {
+                    return;
+                  }
+                  await ref.read(synchroRepositoryProvider).addComment(
+                        workspaceId: task.workspaceId,
+                        targetType: 'task',
+                        targetId: task.id,
+                        targetTitle: task.title,
+                        parentCommentId: _replyParentId,
+                        authorName: actorName,
+                        authorEmail: userEmail,
+                        content: text,
+                        attachmentName: _pendingCommentAttachmentName,
+                        attachmentSize: _pendingCommentAttachmentSize,
+                        attachmentPath: _pendingCommentAttachmentPath,
+                      );
+                  if (!mounted) return;
+                  _commentCtrl.clear();
+                  setState(() {
+                    _replyParentId = null;
+                    _replyParentAuthor = null;
+                    _pendingCommentAttachmentName = null;
+                    _pendingCommentAttachmentSize = null;
+                    _pendingCommentAttachmentPath = null;
+                  });
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -1879,7 +2575,10 @@ class _AttachmentFileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPdf = fileName.toLowerCase().endsWith('.pdf');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeFg = synchroFileAccentColor(fileName, isDark: isDark);
+    final badgeBg = synchroFileAccentBg(fileName, isDark: isDark);
+    final extLabel = synchroFileExtensionLabel(fileName);
     return Container(
       width: 244,
       margin: const EdgeInsets.only(right: 10),
@@ -1899,16 +2598,15 @@ class _AttachmentFileCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color:
-                      isPdf ? AppPalette.synchroRedBg : AppPalette.synchroBlack,
+                  color: badgeBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  isPdf ? 'PDF' : 'FILE',
+                  extLabel,
                   style: TextStyle(
-                    color: isPdf ? AppPalette.synchroRedFg : Colors.white,
-                    fontSize: 10,
+                    color: badgeFg,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -2049,6 +2747,69 @@ class _SegmentedDetailTabButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _InlineComposerActionChip extends StatelessWidget {
+  const _InlineComposerActionChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.softFill,
+    required this.borderColor,
+    required this.primaryInk,
+    required this.mutedInk,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final Color softFill;
+  final Color borderColor;
+  final Color primaryInk;
+  final Color mutedInk;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: active ? primaryInk.withValues(alpha: 0.09) : softFill,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: active ? primaryInk : borderColor,
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 13.5,
+            color: active ? primaryInk : mutedInk,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: active ? primaryInk : mutedInk,
+              fontSize: 11.5,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(7),
+      onTap: onTap,
+      child: content,
     );
   }
 }

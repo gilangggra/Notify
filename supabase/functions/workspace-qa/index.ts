@@ -33,11 +33,19 @@ async function embedText(text: string, geminiKey: string): Promise<number[]> {
       }),
     },
   );
-  const json = await res.json();
-  if (!res.ok) {
-    throw new Error(json?.error?.message ?? 'Gemini embedding failed');
+  const raw = await res.text();
+  let json: Record<string, unknown> | null = null;
+  try {
+    json = raw ? JSON.parse(raw) : null;
+  } catch {
+    json = null;
   }
-  return json?.embedding?.values ?? [];
+  if (!res.ok) {
+    const errObj = json?.error as { message?: string } | undefined;
+    throw new Error(errObj?.message ?? `Gemini embedding failed (${res.status})`);
+  }
+  const embedding = json?.embedding as { values?: number[] } | undefined;
+  return embedding?.values ?? [];
 }
 
 Deno.serve(async (req) => {
@@ -97,8 +105,26 @@ Deno.serve(async (req) => {
         });
       }
 
-      await supabase.from('page_embeddings').delete().eq('page_id', pageId);
+      // Pastikan halaman memang milik workspace ini (mencegah cross-workspace injection).
+      const { data: pageRow, error: pageErr } = await supabase
+        .from('pages')
+        .select('id')
+        .eq('id', pageId)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle();
+      if (pageErr) throw pageErr;
+      if (!pageRow) {
+        return new Response(
+          JSON.stringify({ error: 'Halaman tidak ditemukan di workspace ini' }),
+          {
+            status: 404,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        );
+      }
 
+      // Hitung seluruh embedding terlebih dahulu sebelum memodifikasi tabel
+      // agar kegagalan Gemini di tengah proses tidak menghapus indeks lama.
       const fullText = `${title}\n\n${contentText}`.trim();
       const chunks = chunkText(fullText);
       const rows = [];
@@ -119,6 +145,14 @@ Deno.serve(async (req) => {
           .upsert(rows, { onConflict: 'page_id,chunk_index' });
         if (upsertErr) throw upsertErr;
       }
+
+      // Hapus sisa chunk lama yang indeksnya sudah melebihi jumlah chunk baru.
+      const { error: cleanupErr } = await supabase
+        .from('page_embeddings')
+        .delete()
+        .eq('page_id', pageId)
+        .gte('chunk_index', rows.length);
+      if (cleanupErr) throw cleanupErr;
 
       return new Response(JSON.stringify({ indexed_chunks: rows.length }), {
         status: 200,
@@ -178,12 +212,22 @@ Deno.serve(async (req) => {
       },
     );
 
-    const geminiJson = await geminiRes.json();
+    const rawGemini = await geminiRes.text();
+    let geminiJson: Record<string, unknown> | null = null;
+    try {
+      geminiJson = rawGemini ? JSON.parse(rawGemini) : null;
+    } catch {
+      geminiJson = null;
+    }
     if (!geminiRes.ok) {
-      throw new Error(geminiJson?.error?.message ?? 'Gemini API error');
+      const errObj = geminiJson?.error as { message?: string } | undefined;
+      throw new Error(errObj?.message ?? `Gemini API error (${geminiRes.status})`);
     }
 
-    const parts = geminiJson?.candidates?.[0]?.content?.parts ?? [];
+    const candidates = (geminiJson?.candidates ?? []) as Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+    const parts = candidates[0]?.content?.parts ?? [];
     const answer = parts
       .map((p: { text?: string }) => p.text ?? '')
       .join('')

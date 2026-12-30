@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/ai/application/ai_service.dart';
 import 'package:notify/features/ai/domain/ai_models.dart';
@@ -39,7 +40,7 @@ Future<void> showGeminiApiKeyDialog({
   );
 }
 
-/// Membuka bottom sheet Notify AI (Gemini) untuk membantu tugas, ringkasan, & ide.
+/// Membuka popup Notify AI (Gemini) untuk membantu tugas, ringkasan, & ide.
 Future<void> showAiAssistantSheet({
   required BuildContext context,
   required WidgetRef ref,
@@ -47,11 +48,11 @@ Future<void> showAiAssistantSheet({
   String contextText = '',
   ValueChanged<String>? onApplyResult,
 }) {
-  return showModalBottomSheet<void>(
+  return showSynchroPopupDialog<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppTheme.cardBackgroundOf(context),
+    barrierLabel: 'Notify AI',
+    maxWidth: 520,
+    maxHeight: 680,
     builder: (_) => _AiAssistantSheet(
       hostContext: context,
       hostRef: ref,
@@ -147,6 +148,7 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final aiService = ref.watch(aiServiceProvider);
+    final canEdit = ref.watch(activeWorkspaceRoleProvider).canEdit;
     final quickActions = AiAction.values
         .where((a) => a != AiAction.custom)
         .toList(growable: false);
@@ -258,8 +260,7 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                       controller: _promptController,
                       enabled: !_loading,
                       decoration: const InputDecoration(
-                        labelText: 'Tanya atau beri instruksi AI...',
-                        hintText: 'Contoh: Buat outline presentasi dari catatan ini',
+                        hintText: 'Tanya atau beri instruksi AI...',
                         isDense: true,
                       ),
                       onSubmitted: (_) => _run(AiAction.custom),
@@ -331,11 +332,12 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                       icon: const Icon(Icons.copy, size: 18),
                       label: const Text('Salin'),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _createTaskFromResult,
-                      icon: const Icon(Icons.add_task_outlined, size: 18),
-                      label: const Text('Buat Task'),
-                    ),
+                    if (canEdit)
+                      OutlinedButton.icon(
+                        onPressed: _createTaskFromResult,
+                        icon: const Icon(Icons.add_task_outlined, size: 18),
+                        label: const Text('Buat Task'),
+                      ),
                   ],
                 ),
               ],

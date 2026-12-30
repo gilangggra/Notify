@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:notify/features/auth/data/auth_repository.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/workspace/application/workspace_service.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
@@ -26,6 +27,18 @@ class _MyTaskStatusFilterNotifier extends Notifier<SynchroTaskStatus?> {
 final myTaskStatusFilterProvider =
     NotifierProvider<_MyTaskStatusFilterNotifier, SynchroTaskStatus?>(
   _MyTaskStatusFilterNotifier.new,
+);
+
+class _SelectedProjectIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? projectId) => state = projectId;
+}
+
+final selectedProjectIdProvider =
+    NotifierProvider<_SelectedProjectIdNotifier, String?>(
+  _SelectedProjectIdNotifier.new,
 );
 
 class _ActiveWorkspaceTabNotifier extends Notifier<WorkspaceTab> {
@@ -157,9 +170,13 @@ class WorkspaceController extends AsyncNotifier<void> {
 
   Future<void> sync() async {
     final ownerId = ref.read(currentOwnerIdProvider);
-    await _runAction(
-      () => ref.read(workspaceServiceProvider).sync(ownerId),
-    );
+    await _runAction(() async {
+      await ref.read(workspaceServiceProvider).sync(ownerId);
+      final ws = ref.read(activeWorkspaceProvider).value;
+      if (ws != null && ownerId != WorkspaceRepository.localGuestOwnerId) {
+        await ref.read(synchroRepositoryProvider).syncWithCloud(ws.id);
+      }
+    });
   }
 
   Future<WorkspaceModel?> createWorkspace(String name) async {
