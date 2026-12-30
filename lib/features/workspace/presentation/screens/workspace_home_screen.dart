@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
+import 'package:notify/core/notifications/notification_service.dart';
+import 'package:notify/core/notifications/notification_settings_sheet.dart';
 import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
@@ -215,6 +217,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     final activeTab = ref.watch(activeWorkspaceTabProvider);
     final role = ref.watch(activeWorkspaceRoleProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
+    ref.watch(notificationReminderCoordinatorProvider);
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     PreferredSizeWidget? buildTabAppBar() {
@@ -419,6 +422,7 @@ class _SettingsTabBody extends ConsumerWidget {
     final workspace = ref.watch(activeWorkspaceProvider).value;
     final role = ref.watch(activeWorkspaceRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final notifSettings = ref.watch(notificationSettingsProvider);
     final currentUser = ref.watch(currentUserProvider);
 
     final accountTitle = currentUser != null
@@ -603,6 +607,25 @@ class _SettingsTabBody extends ConsumerWidget {
                   ],
                 ),
                 onTap: () => showThemePickerDialog(context, ref),
+              ),
+              hairline(),
+              ListTile(
+                leading: _synchroIconBadge(
+                  notifSettings.enabled
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_off_outlined,
+                  blueBg,
+                  blueFg,
+                ),
+                title: const Text('Notifikasi & Pengingat'),
+                subtitle: Text(
+                  notifSettings.enabled
+                      ? 'Aktif · ${notifSettings.leadLabel}'
+                      : 'Nonaktif',
+                  style: TextStyle(color: mutedInk),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
+                onTap: () => showNotificationSettingsDialog(context, ref),
               ),
               hairline(),
               ListTile(

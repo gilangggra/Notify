@@ -6,10 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/database/app_database.dart';
+import 'package:notify/core/notifications/notification_service.dart';
+import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/sync/realtime_models.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
+import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
@@ -289,9 +292,34 @@ class RealtimeSyncCoordinator extends Notifier<RealtimeState> {
       unawaited(
         syncService
             .applyRealtimeEvent(event, currentUserId: user.id)
-            .catchError((Object error) {
+            .then((applied) {
+          if (!applied ||
+              !ref.mounted ||
+              event.table != 'synchro_activity_logs' ||
+              event.action != RealtimeEventAction.upsert) {
+            return;
+          }
+          final row = event.record;
+          final activityId = row['id']?.toString() ?? '';
+          if (activityId.isEmpty) return;
+          final notifService = ref.read(notificationServiceProvider);
+          final notifSettings = ref.read(notificationSettingsProvider);
+          final selfActor = ref.read(synchroActorNameProvider);
+          unawaited(
+            notifService.notifyRealtimeActivity(
+              activityId: activityId,
+              actorName: (row['actor_name'] ?? 'Rekan') as String,
+              actionText: (row['action_text'] ?? 'memperbarui') as String,
+              targetTitle: (row['target_title'] ?? '') as String,
+              targetType: (row['target_type'] ?? 'task') as String,
+              targetId: (row['target_id'] ?? '') as String,
+              isMention: row['is_mention'] == true,
+              settings: notifSettings,
+              currentActorName: selfActor,
+            ),
+          );
+        }).catchError((Object error) {
           debugPrint('[Realtime] Gagal menerapkan event ${event.table}: $error');
-          return false;
         }),
       );
     });
