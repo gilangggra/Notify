@@ -82,6 +82,20 @@ class AuthService {
     }
   }
 
+  Future<void> resetPassword(String email) async {
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      throw AuthFailure(emailError);
+    }
+    try {
+      await _repository.resetPasswordForEmail(email.trim());
+    } on AuthException catch (error) {
+      throw AuthFailure(_mapSupabaseError(error.message));
+    } on StateError catch (error) {
+      throw AuthFailure(error.message);
+    }
+  }
+
   Future<void> signOut() async {
     await _repository.signOut();
   }

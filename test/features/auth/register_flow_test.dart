@@ -46,6 +46,9 @@ class _CapturingAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> resetPasswordForEmail(String email) async {}
+
+  @override
   Future<void> signOut() async {}
 }
 

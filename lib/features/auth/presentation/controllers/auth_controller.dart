@@ -35,6 +35,12 @@ class AuthController extends AsyncNotifier<void> {
     );
   }
 
+  Future<bool> resetPassword(String email) async {
+    return _runAuthAction(
+      () => ref.read(authServiceProvider).resetPassword(email),
+    );
+  }
+
   Future<void> signOut() async {
     await _runAuthAction(
       () => ref.read(authServiceProvider).signOut(),
