@@ -68,16 +68,25 @@ class SynchroQuickActionsSection extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Quick Actions',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: mutedInk,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  'Quick Actions',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: mutedInk,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              Text(
-                canEdit ? 'Synchro Actions' : 'Read-only',
-                style: theme.textTheme.labelSmall?.copyWith(color: mutedInk),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  canEdit ? 'Synchro Actions' : 'Read-only',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: mutedInk),
+                ),
               ),
             ],
           ),
@@ -416,8 +425,12 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                 builder: (context, constraints) {
                   final cardWidth =
                       (constraints.maxWidth * 0.80).clamp(250.0, 304.0);
+                  final textScale = MediaQuery.textScalerOf(context)
+                      .scale(1.0)
+                      .clamp(1.0, 1.4);
+                  final carouselHeight = (186 * textScale).ceilToDouble();
                   return SizedBox(
-                    height: 186,
+                    height: carouselHeight,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: cards.length,
@@ -810,6 +823,7 @@ class SynchroActivityMapCard extends StatefulWidget {
     required this.meetings,
     required this.onTapTask,
     required this.onTapProject,
+    this.onTapMeeting,
   });
 
   final List<SynchroTaskModel> tasks;
@@ -817,6 +831,7 @@ class SynchroActivityMapCard extends StatefulWidget {
   final List<SynchroMeetingModel> meetings;
   final ValueChanged<SynchroTaskModel> onTapTask;
   final ValueChanged<SynchroProjectModel> onTapProject;
+  final ValueChanged<SynchroMeetingModel>? onTapMeeting;
 
   @override
   State<SynchroActivityMapCard> createState() => _SynchroActivityMapCardState();
@@ -833,6 +848,28 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
         3 => const ['Jan', 'Mar', 'Mei', 'Jul', 'Sep', 'Nov'],
         _ => const ['09:00', '10:00', '11:00', '01:00 PM', '02:00', '03:00'],
       };
+
+  double _startFractionForDate(DateTime date, String? slot, int fallbackIndex) {
+    final local = date.toLocal();
+    return switch (_selectedRange) {
+      1 => ((local.weekday - 1) / 6.0).clamp(0.0, 0.48),
+      2 => (((local.day - 1) / 30.0) * 0.48).clamp(0.0, 0.48),
+      3 => (((local.month - 1) / 11.0) * 0.48).clamp(0.0, 0.48),
+      _ => _startFractionForSlot(slot, fallbackIndex),
+    };
+  }
+
+  bool _inSelectedRange(DateTime date) {
+    final now = DateTime.now();
+    final d = date.toLocal();
+    return switch (_selectedRange) {
+      0 => d.year == now.year && d.month == now.month && d.day == now.day,
+      1 => d.difference(DateTime(now.year, now.month, now.day)).inDays.abs() <=
+          7,
+      2 => d.year == now.year && d.month == now.month,
+      _ => d.year == now.year,
+    };
+  }
 
   double _startFractionForSlot(String? slot, int fallbackIndex) {
     if (slot == null) return 0.1 + (fallbackIndex * 0.18);
@@ -859,6 +896,22 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
+    final filteredTasks = widget.tasks
+        .where((t) => _inSelectedRange(t.dueDate))
+        .toList();
+    final visibleTasks =
+        filteredTasks.isNotEmpty ? filteredTasks : widget.tasks;
+    final filteredProjects = widget.projects
+        .where((p) => _inSelectedRange(p.dueDate))
+        .toList();
+    final visibleProjects =
+        filteredProjects.isNotEmpty ? filteredProjects : widget.projects;
+    final filteredMeetings = widget.meetings
+        .where((m) => _inSelectedRange(m.meetingDate))
+        .toList();
+    final visibleMeetings =
+        filteredMeetings.isNotEmpty ? filteredMeetings : widget.meetings;
+
     final tracks = <({
       String category,
       String title,
@@ -866,29 +919,43 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
       double startFrac,
       VoidCallback? onTap,
     })>[
-      for (var i = 0; i < widget.tasks.take(2).length; i++)
+      for (var i = 0; i < visibleTasks.take(2).length; i++)
         (
           category: 'Task',
-          title: widget.tasks[i].title,
-          pct: widget.tasks[i].progress,
-          startFrac: _startFractionForSlot(widget.tasks[i].timeSlot, i),
-          onTap: () => widget.onTapTask(widget.tasks[i]),
+          title: visibleTasks[i].title,
+          pct: visibleTasks[i].progress,
+          startFrac: _startFractionForDate(
+            visibleTasks[i].dueDate,
+            visibleTasks[i].timeSlot,
+            i,
+          ),
+          onTap: () => widget.onTapTask(visibleTasks[i]),
         ),
-      if (widget.projects.isNotEmpty)
+      if (visibleProjects.isNotEmpty)
         (
           category: 'Project',
-          title: widget.projects.first.title,
-          pct: widget.projects.first.progress,
-          startFrac: 0.14,
-          onTap: () => widget.onTapProject(widget.projects.first),
+          title: visibleProjects.first.title,
+          pct: visibleProjects.first.progress,
+          startFrac: _startFractionForDate(
+            visibleProjects.first.dueDate,
+            null,
+            1,
+          ),
+          onTap: () => widget.onTapProject(visibleProjects.first),
         ),
-      if (widget.meetings.isNotEmpty)
+      if (visibleMeetings.isNotEmpty)
         (
           category: 'Meeting',
-          title: widget.meetings.first.title,
+          title: visibleMeetings.first.title,
           pct: 100,
-          startFrac: _startFractionForSlot(widget.meetings.first.timeRange, 2),
-          onTap: null,
+          startFrac: _startFractionForDate(
+            visibleMeetings.first.meetingDate,
+            visibleMeetings.first.timeRange,
+            2,
+          ),
+          onTap: widget.onTapMeeting != null
+              ? () => widget.onTapMeeting!(visibleMeetings.first)
+              : null,
         ),
     ];
 
@@ -1096,10 +1163,13 @@ class _SynchroActivityMapCardState extends State<SynchroActivityMapCard> {
                                                     radius: 9,
                                                     backgroundColor: fg,
                                                     child: Text(
-                                                      tracks[i]
-                                                          .title
-                                                          .substring(0, 1)
-                                                          .toUpperCase(),
+                                                      tracks[i].title.trim().isEmpty
+                                                          ? '?'
+                                                          : tracks[i]
+                                                              .title
+                                                              .trim()
+                                                              .substring(0, 1)
+                                                              .toUpperCase(),
                                                       style: const TextStyle(
                                                         color: Colors.white,
                                                         fontSize: 9,
@@ -1295,79 +1365,108 @@ class _SynchroMilestoneTrackerCardState
     'Des',
   ];
 
-  List<({String label, int target, int actual})> get _series {
-    final now = DateTime.now();
+  int _bucketCountForPeriod(int period) => switch (period) {
+        0 => 4,
+        1 => 3,
+        3 => 4,
+        _ => 6,
+      };
 
-    ({int target, int actual}) countWhere(bool Function(SynchroTaskModel t) test) {
-      var target = 0;
-      var actual = 0;
-      for (final t in widget.tasks) {
-        if (test(t)) {
-          target++;
-          if (t.status == SynchroTaskStatus.done) {
-            actual++;
-          }
-        }
-      }
-      return (target: target, actual: actual);
-    }
+  /// Single-pass O(N) aggregation ke seluruh bucket (menggantikan multi-pass B * N).
+  List<({String label, int year, int target, int actual})> get _series {
+    final now = DateTime.now();
+    final bucketCount = _bucketCountForPeriod(_selectedPeriod);
+    final targets = List<int>.filled(bucketCount, 0);
+    final actuals = List<int>.filled(bucketCount, 0);
 
     switch (_selectedPeriod) {
       case 0:
+        for (final t in widget.tasks) {
+          final d = t.dueDate.toLocal();
+          if (d.year == now.year && d.month == now.month) {
+            final idx = ((d.day - 1) ~/ 7).clamp(0, 3);
+            targets[idx]++;
+            if (t.status == SynchroTaskStatus.done) actuals[idx]++;
+          }
+        }
         return [
           for (var w = 0; w < 4; w++)
-            () {
-              final c = countWhere((t) {
-                final d = t.dueDate.toLocal();
-                return d.year == now.year &&
-                    d.month == now.month &&
-                    ((d.day - 1) ~/ 7).clamp(0, 3) == w;
-              });
-              return (label: 'M${w + 1}', target: c.target, actual: c.actual);
-            }(),
+            (
+              label: 'M${w + 1}',
+              year: now.year,
+              target: targets[w],
+              actual: actuals[w],
+            ),
         ];
       case 1:
-        return [
+        final months = [
           for (var offset = 2; offset >= 0; offset--)
-            () {
-              final refDate = DateTime(now.year, now.month - offset, 1);
-              final c = countWhere((t) {
-                final d = t.dueDate.toLocal();
-                return d.year == refDate.year && d.month == refDate.month;
-              });
-              return (
-                label: _monthNames[refDate.month - 1],
-                target: c.target,
-                actual: c.actual,
-              );
-            }(),
+            DateTime(now.year, now.month - offset, 1),
+        ];
+        final indexByYm = {
+          for (var i = 0; i < months.length; i++)
+            months[i].year * 12 + months[i].month: i,
+        };
+        for (final t in widget.tasks) {
+          final d = t.dueDate.toLocal();
+          final idx = indexByYm[d.year * 12 + d.month];
+          if (idx != null) {
+            targets[idx]++;
+            if (t.status == SynchroTaskStatus.done) actuals[idx]++;
+          }
+        }
+        return [
+          for (var i = 0; i < months.length; i++)
+            (
+              label: _monthNames[months[i].month - 1],
+              year: months[i].year,
+              target: targets[i],
+              actual: actuals[i],
+            ),
         ];
       case 3:
+        for (final t in widget.tasks) {
+          final d = t.dueDate.toLocal();
+          if (d.year == now.year) {
+            final idx = ((d.month - 1) ~/ 3).clamp(0, 3);
+            targets[idx]++;
+            if (t.status == SynchroTaskStatus.done) actuals[idx]++;
+          }
+        }
         return [
           for (var q = 0; q < 4; q++)
-            () {
-              final c = countWhere((t) {
-                final d = t.dueDate.toLocal();
-                return d.year == now.year && ((d.month - 1) ~/ 3) == q;
-              });
-              return (label: 'Q${q + 1}', target: c.target, actual: c.actual);
-            }(),
+            (
+              label: 'Q${q + 1}',
+              year: now.year,
+              target: targets[q],
+              actual: actuals[q],
+            ),
         ];
       default:
-        return [
+        final months = [
           for (var offset = 5; offset >= 0; offset--)
-            () {
-              final refDate = DateTime(now.year, now.month - offset, 1);
-              final c = countWhere((t) {
-                final d = t.dueDate.toLocal();
-                return d.year == refDate.year && d.month == refDate.month;
-              });
-              return (
-                label: _monthNames[refDate.month - 1],
-                target: c.target,
-                actual: c.actual,
-              );
-            }(),
+            DateTime(now.year, now.month - offset, 1),
+        ];
+        final indexByYm = {
+          for (var i = 0; i < months.length; i++)
+            months[i].year * 12 + months[i].month: i,
+        };
+        for (final t in widget.tasks) {
+          final d = t.dueDate.toLocal();
+          final idx = indexByYm[d.year * 12 + d.month];
+          if (idx != null) {
+            targets[idx]++;
+            if (t.status == SynchroTaskStatus.done) actuals[idx]++;
+          }
+        }
+        return [
+          for (var i = 0; i < months.length; i++)
+            (
+              label: _monthNames[months[i].month - 1],
+              year: months[i].year,
+              target: targets[i],
+              actual: actuals[i],
+            ),
         ];
     }
   }
@@ -1433,7 +1532,7 @@ class _SynchroMilestoneTrackerCardState
                       GestureDetector(
                         onTap: () => setState(() {
                           _selectedPeriod = i;
-                          _selectedBarIndex = _series.length - 1;
+                          _selectedBarIndex = _bucketCountForPeriod(i) - 1;
                         }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
@@ -1471,61 +1570,67 @@ class _SynchroMilestoneTrackerCardState
           const SizedBox(height: 10),
           Row(
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppPalette.synchroBlack,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: AppShadows.card(false),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${selectedPoint.label} ${DateTime.now().year}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppPalette.synchroBlack,
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: AppShadows.card(false),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppPalette.synchroGreenFg,
-                        shape: BoxShape.circle,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${selectedPoint.label} ${selectedPoint.year}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: AppPalette.synchroGreenFg,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Target: ${selectedPoint.target}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: AppPalette.synchroOrange,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Actual: ${selectedPoint.actual}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Target: ${selectedPoint.target}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10.5,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppPalette.synchroOrange,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Actual: ${selectedPoint.actual}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],

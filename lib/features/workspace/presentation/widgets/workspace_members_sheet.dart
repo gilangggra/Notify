@@ -63,6 +63,7 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
             email: _emailController.text,
             role: _selectedRole,
           );
+      if (!mounted) return;
       final state = ref.read(workspaceControllerProvider);
       if (state.hasError) {
         setState(() => _errorText = state.error.toString());
@@ -70,6 +71,7 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
       }
       _emailController.clear();
     } catch (error) {
+      if (!mounted) return;
       setState(() => _errorText = error.toString());
     }
   }
@@ -125,40 +127,47 @@ class _WorkspaceMembersSheetState extends ConsumerState<WorkspaceMembersSheet> {
                   const SizedBox(height: AppSpacing.md),
                 ],
               if (myRole.canManageMembers) ...[
-                TextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Undang via email',
-                    hintText: 'rekan@email.com',
-                    errorText: _errorText,
+                SynchroLabeledField(
+                  label: 'Undang via email',
+                  child: TextField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      hintText: 'rekan@email.com',
+                      errorText: _errorText,
+                      isDense: true,
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: DropdownButtonFormField<WorkspaceRole>(
-                        initialValue: _selectedRole,
-                        dropdownColor: AppTheme.cardBackgroundOf(context),
-                        decoration: const InputDecoration(labelText: 'Peran'),
-                        items: const [
-                          WorkspaceRole.admin,
-                          WorkspaceRole.editor,
-                          WorkspaceRole.viewer,
-                        ]
-                            .map(
-                              (role) => DropdownMenuItem(
-                                value: role,
-                                child: Text(role.label),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedRole = value);
-                          }
-                        },
+                      child: SynchroLabeledField(
+                        label: 'Peran',
+                        child: DropdownButtonFormField<WorkspaceRole>(
+                          initialValue: _selectedRole,
+                          dropdownColor: AppTheme.cardBackgroundOf(context),
+                          decoration: const InputDecoration(isDense: true),
+                          items: const [
+                            WorkspaceRole.admin,
+                            WorkspaceRole.editor,
+                            WorkspaceRole.viewer,
+                          ]
+                              .map(
+                                (role) => DropdownMenuItem(
+                                  value: role,
+                                  child: Text(role.label),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedRole = value);
+                            }
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),

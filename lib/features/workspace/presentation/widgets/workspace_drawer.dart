@@ -14,7 +14,6 @@ import 'package:notify/features/synchro/presentation/widgets/synchro_style_token
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/domain/workspace_models.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
-import 'package:notify/features/workspace/presentation/widgets/synchro_task_detail_modal.dart';
 import 'package:notify/features/workspace/presentation/widgets/workspace_members_sheet.dart';
 
 /// Drawer sidebar Synchro (tanpa fitur AppFlowy) untuk navigasi Dashboard, My Task,
@@ -48,8 +47,12 @@ class WorkspaceDrawer extends ConsumerWidget {
         ref.watch(synchroProjectsProvider).value ?? const <SynchroProjectModel>[];
     final favoriteProjects = projects.where((p) => p.isFavorite).toList();
     final synchroTasksCount = ref.watch(synchroTasksProvider).value?.length ?? 0;
-    final synchroActivityCount =
-        ref.watch(synchroActivitiesProvider).value?.length ?? 0;
+    final unreadInboxCount = ref.watch(synchroUnreadInboxCountProvider);
+    final activeTab = ref.watch(activeWorkspaceTabProvider);
+    final selectedProjectId = ref.watch(selectedProjectIdProvider);
+    final activeTileShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+    );
 
     return Drawer(
       backgroundColor: sidebarBg,
@@ -87,9 +90,13 @@ class WorkspaceDrawer extends ConsumerWidget {
                               ),
                               alignment: Alignment.center,
                               child: Text(
-                                (currentUser?.email ?? 'N')
-                                    .substring(0, 1)
-                                    .toUpperCase(),
+                                (() {
+                                  final label =
+                                      (currentUser?.email ?? '').trim();
+                                  return label.isEmpty
+                                      ? 'N'
+                                      : label.substring(0, 1).toUpperCase();
+                                })(),
                                 style: TextStyle(
                                   color: isDark
                                       ? AppPalette.synchroBlack
@@ -168,13 +175,32 @@ class WorkspaceDrawer extends ConsumerWidget {
               ),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
                 children: [
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
+                    selected: activeTab == WorkspaceTab.home,
+                    selectedTileColor: cardBg,
+                    selectedColor: primaryInk,
                     visualDensity: const VisualDensity(vertical: -1),
-                    leading: const Icon(Icons.dashboard_outlined, size: 19),
-                    title: const Text('Dashboard'),
+                    leading: Icon(
+                      activeTab == WorkspaceTab.home
+                          ? Icons.dashboard_rounded
+                          : Icons.dashboard_outlined,
+                      size: 19,
+                    ),
+                    title: Text(
+                      'Dashboard',
+                      style: TextStyle(
+                        fontWeight: activeTab == WorkspaceTab.home
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
                     onTap: () {
                       ref
                           .read(activeWorkspaceTabProvider.notifier)
@@ -184,9 +210,25 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
+                    selected: activeTab == WorkspaceTab.myTask,
+                    selectedTileColor: cardBg,
+                    selectedColor: primaryInk,
                     visualDensity: const VisualDensity(vertical: -1),
-                    leading: const Icon(Icons.check_box_outlined, size: 19),
-                    title: const Text('My Task'),
+                    leading: Icon(
+                      activeTab == WorkspaceTab.myTask
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outlined,
+                      size: 19,
+                    ),
+                    title: Text(
+                      'My Task',
+                      style: TextStyle(
+                        fontWeight: activeTab == WorkspaceTab.myTask
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
                     trailing: synchroTasksCount > 0
                         ? Container(
                             padding: const EdgeInsets.symmetric(
@@ -219,16 +261,37 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
                     visualDensity: const VisualDensity(vertical: -1),
                     leading: const Icon(Icons.inbox_outlined, size: 19),
-                    title: const Text('Inbox'),
-                    trailing: synchroActivityCount > 0
-                        ? Text(
-                            '$synchroActivityCount',
-                            style: TextStyle(
-                              color: mutedInk,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                    title: const Text(
+                      'Inbox',
+                      style: TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    trailing: unreadInboxCount > 0
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppPalette.synchroSoftFillDark
+                                  : AppPalette.synchroSoftFillLight,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isDark
+                                    ? AppPalette.synchroBorderDark
+                                    : AppPalette.synchroBorderLight,
+                              ),
+                            ),
+                            child: Text(
+                              '$unreadInboxCount',
+                              style: TextStyle(
+                                color: primaryInk,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           )
                         : null,
@@ -239,9 +302,25 @@ class WorkspaceDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
+                    selected: activeTab == WorkspaceTab.projects,
+                    selectedTileColor: cardBg,
+                    selectedColor: primaryInk,
                     visualDensity: const VisualDensity(vertical: -1),
-                    leading: const Icon(Icons.folder_outlined, size: 19),
-                    title: const Text('Projects'),
+                    leading: Icon(
+                      activeTab == WorkspaceTab.projects
+                          ? Icons.folder_rounded
+                          : Icons.folder_outlined,
+                      size: 19,
+                    ),
+                    title: Text(
+                      'Projects',
+                      style: TextStyle(
+                        fontWeight: activeTab == WorkspaceTab.projects
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
                     trailing: projects.isNotEmpty
                         ? Text(
                             '${projects.length}',
@@ -260,18 +339,19 @@ class WorkspaceDrawer extends ConsumerWidget {
                     },
                   ),
                   if (favoriteProjects.isNotEmpty) ...[
-                    const Divider(height: 1),
+                    const Divider(height: 14),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
+                        AppSpacing.sm,
                         AppSpacing.xs,
-                        AppSpacing.md,
-                        0,
+                        AppSpacing.sm,
+                        2,
                       ),
                       child: Text(
                         'Favourite',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: mutedInk,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -285,8 +365,15 @@ class WorkspaceDrawer extends ConsumerWidget {
                         ];
                         final project = entry.value;
                         final dotColor = dotColors[entry.key % dotColors.length];
+                        final isSelectedProject =
+                            activeTab == WorkspaceTab.projects &&
+                            selectedProjectId == project.id;
                         return ListTile(
                           dense: true,
+                          shape: activeTileShape,
+                          selected: isSelectedProject,
+                          selectedTileColor: cardBg,
+                          selectedColor: primaryInk,
                           visualDensity: const VisualDensity(vertical: -1),
                           leading: Container(
                             width: 8,
@@ -301,21 +388,29 @@ class WorkspaceDrawer extends ConsumerWidget {
                             project.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: isSelectedProject
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
                           ),
                           onTap: () {
+                            ref
+                                .read(selectedProjectIdProvider.notifier)
+                                .select(project.id);
+                            ref
+                                .read(activeWorkspaceTabProvider.notifier)
+                                .select(WorkspaceTab.projects);
                             Navigator.of(context).pop();
-                            showSynchroProjectDetailModal(
-                              context: context,
-                              project: project,
-                            );
                           },
                         );
                       },
                     ),
                   ],
-                  const Divider(height: 1),
+                  const Divider(height: 14),
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
                     visualDensity: VisualDensity.compact,
                     leading: Icon(
                       switch (themeMode) {
@@ -337,6 +432,7 @@ class WorkspaceDrawer extends ConsumerWidget {
                   if (onOpenAiSettings != null)
                     ListTile(
                       dense: true,
+                      shape: activeTileShape,
                       visualDensity: VisualDensity.compact,
                       leading: const Icon(Icons.auto_awesome_outlined),
                       title: const Text('Pengaturan AI (Gemini)'),
@@ -347,9 +443,24 @@ class WorkspaceDrawer extends ConsumerWidget {
                     ),
                   ListTile(
                     dense: true,
+                    shape: activeTileShape,
+                    selected: activeTab == WorkspaceTab.settings,
+                    selectedTileColor: cardBg,
+                    selectedColor: primaryInk,
                     visualDensity: VisualDensity.compact,
-                    leading: const Icon(Icons.settings_outlined),
-                    title: const Text('Settings'),
+                    leading: Icon(
+                      activeTab == WorkspaceTab.settings
+                          ? Icons.settings_rounded
+                          : Icons.settings_outlined,
+                    ),
+                    title: Text(
+                      'Settings',
+                      style: TextStyle(
+                        fontWeight: activeTab == WorkspaceTab.settings
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
                     onTap: () {
                       ref
                           .read(activeWorkspaceTabProvider.notifier)
@@ -360,22 +471,34 @@ class WorkspaceDrawer extends ConsumerWidget {
                   if (currentUser != null)
                     ListTile(
                       dense: true,
+                      shape: activeTileShape,
                       visualDensity: VisualDensity.compact,
-                      leading: const Icon(Icons.logout_outlined),
+                      leading: const Icon(
+                        Icons.logout_outlined,
+                        color: AppPalette.synchroRedFg,
+                      ),
                       title: Text(
                         'Keluar (${currentUser.email})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppPalette.synchroRedFg),
                       ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        ref.read(authControllerProvider.notifier).signOut();
+                      onTap: () async {
+                        final confirmed = await showSynchroConfirmDialog(
+                          context: context,
+                          title: 'Keluar Akun?',
+                          message:
+                              'Anda akan keluar dari akun ${currentUser.email} di perangkat ini.',
+                          confirmLabel: 'Keluar',
+                        );
+                        if (!confirmed) return;
+                        if (context.mounted) Navigator.of(context).pop();
+                        await ref.read(authControllerProvider.notifier).signOut();
                       },
                     ),
                 ],
               ),
             ),
-            if (cardBg != sidebarBg) const SizedBox.shrink(),
           ],
         ),
       ),

@@ -112,32 +112,52 @@ class WorkspaceService {
   }
 
   /// Mengubah daftar halaman datar menjadi struktur pohon bertingkat.
+  /// Dilengkapi deteksi siklus `parentId` agar tidak terjadi stack overflow.
   List<PageTreeEntry> buildPageTree(List<PageNode> pages) {
     final byParent = <String?, List<PageNode>>{};
     final validIds = pages.map((p) => p.id).toSet();
 
     for (final page in pages) {
-      // Jika parentId tidak ditemukan (misalnya parent di-archive), tampilkan di root.
-      final parentKey =
-          page.parentId != null && validIds.contains(page.parentId)
-              ? page.parentId
-              : null;
+      // Jika parentId tidak ditemukan (atau menunjuk diri sendiri), tampilkan di root.
+      final parentKey = page.parentId != null &&
+              page.parentId != page.id &&
+              validIds.contains(page.parentId)
+          ? page.parentId
+          : null;
       byParent.putIfAbsent(parentKey, () => []).add(page);
     }
 
+    final visited = <String>{};
+
     List<PageTreeEntry> buildChildren(String? parentId) {
       final children = byParent[parentId] ?? const [];
-      return children
-          .map(
-            (page) => PageTreeEntry(
-              page: page,
-              children: buildChildren(page.id),
-            ),
-          )
-          .toList();
+      final entries = <PageTreeEntry>[];
+      for (final page in children) {
+        if (!visited.add(page.id)) continue;
+        entries.add(
+          PageTreeEntry(
+            page: page,
+            children: buildChildren(page.id),
+          ),
+        );
+      }
+      return entries;
     }
 
-    return buildChildren(null);
+    final roots = buildChildren(null);
+
+    // Jika masih ada halaman yang terjebak siklus parentId, tampilkan di root.
+    for (final page in pages) {
+      if (!visited.add(page.id)) continue;
+      roots.add(
+        PageTreeEntry(
+          page: page,
+          children: buildChildren(page.id),
+        ),
+      );
+    }
+
+    return roots;
   }
 
   /// Filter halaman berdasarkan kata kunci pencarian judul.

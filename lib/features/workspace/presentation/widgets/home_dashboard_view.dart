@@ -50,6 +50,8 @@ class HomeDashboardView extends ConsumerWidget {
     WidgetRef ref,
     TodayActivitiesSummary summary,
     List<SynchroTaskModel> tasks,
+    List<SynchroMeetingModel> meetings,
+    bool canEdit,
   ) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -146,6 +148,20 @@ class HomeDashboardView extends ConsumerWidget {
                                       task: matched,
                                     );
                                   }
+                                } else if (item.synchroMeetingId != null) {
+                                  final matched = meetings
+                                      .where(
+                                        (m) => m.id == item.synchroMeetingId,
+                                      )
+                                      .firstOrNull;
+                                  if (matched != null) {
+                                    showMeetingDetailPopup(
+                                      context: context,
+                                      ref: ref,
+                                      meeting: matched,
+                                      canEdit: canEdit,
+                                    );
+                                  }
                                 }
                               },
                             );
@@ -175,6 +191,7 @@ class HomeDashboardView extends ConsumerWidget {
         ref.watch(synchroMeetingsProvider).value ?? const <SynchroMeetingModel>[];
     final activities =
         ref.watch(synchroActivitiesProvider).value ?? const <SynchroActivityModel>[];
+    final unreadInboxCount = ref.watch(synchroUnreadInboxCountProvider);
     final commentCounts =
         ref.watch(synchroCommentCountsProvider).value ?? const <String, int>{};
     final attachmentCounts =
@@ -201,8 +218,13 @@ class HomeDashboardView extends ConsumerWidget {
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
+    return RefreshIndicator(
+      color: primaryInk,
+      onRefresh: () => ref.read(workspaceControllerProvider.notifier).sync(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         8,
         AppSpacing.md,
@@ -281,7 +303,7 @@ class HomeDashboardView extends ConsumerWidget {
                 onPressed: () =>
                     showSynchroInboxSheet(context: context, ref: ref),
                 icon: Icons.notifications_none_rounded,
-                badgeColor: activities.any((a) => a.isMention)
+                badgeColor: unreadInboxCount > 0
                     ? AppPalette.synchroOrange
                     : null,
               ),
@@ -305,7 +327,7 @@ class HomeDashboardView extends ConsumerWidget {
                   icon: Icons.login_outlined,
                 ),
               ),
-            if (workspace != null && role.canEdit)
+            if (workspace != null && role.canManageMembers)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: SynchroInviteButton(
@@ -437,8 +459,14 @@ class HomeDashboardView extends ConsumerWidget {
           commentCounts: commentCounts,
           attachmentCounts: attachmentCounts,
           canEdit: role.canEdit,
-          onOpenAgendaSheet: () =>
-              _showTodayActivitiesSheet(context, ref, todaySummary, tasks),
+          onOpenAgendaSheet: () => _showTodayActivitiesSheet(
+            context,
+            ref,
+            todaySummary,
+            tasks,
+            meetings,
+            role.canEdit,
+          ),
           onCreateProject: () =>
               showCreateSynchroProjectSheet(context: context, ref: ref),
           onTapProject: (project) =>
@@ -457,6 +485,12 @@ class HomeDashboardView extends ConsumerWidget {
               showSynchroTaskDetailModal(context: context, task: task),
           onTapProject: (project) =>
               showSynchroProjectDetailModal(context: context, project: project),
+          onTapMeeting: (meeting) => showMeetingDetailPopup(
+            context: context,
+            ref: ref,
+            meeting: meeting,
+            canEdit: role.canEdit,
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -484,7 +518,7 @@ class HomeDashboardView extends ConsumerWidget {
                   role: m.role.label,
                 ),
           ],
-          canEdit: workspace != null && role.canEdit,
+          canEdit: workspace != null && role.canManageMembers,
           onInvite: () {
             if (workspace == null) return;
             showWorkspaceMembersPopup(
@@ -501,8 +535,26 @@ class HomeDashboardView extends ConsumerWidget {
           canEdit: role.canEdit,
           onScheduleMeeting: () =>
               showScheduleSynchroMeetingSheet(context: context, ref: ref),
-          onDeleteMeeting: (id) =>
-              ref.read(synchroRepositoryProvider).deleteMeeting(id),
+          onDeleteMeeting: (id) async {
+            final target = meetings.where((m) => m.id == id).firstOrNull;
+            final confirmed = await showSynchroConfirmDialog(
+              context: context,
+              title: 'Hapus Meeting?',
+              message:
+                  'Jadwal meeting "${target?.title ?? 'ini'}" akan dihapus dari kalender workspace.',
+            );
+            if (!confirmed) return;
+            await ref.read(synchroRepositoryProvider).deleteMeeting(id);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Meeting "${target?.title ?? ''}" dihapus.',
+                  ),
+                ),
+              );
+            }
+          },
         ),
         const SizedBox(height: 12),
 
@@ -512,6 +564,7 @@ class HomeDashboardView extends ConsumerWidget {
           onOpenInbox: () => showSynchroInboxSheet(context: context, ref: ref),
         ),
       ],
+      ),
     );
   }
 
