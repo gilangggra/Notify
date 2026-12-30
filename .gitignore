@@ -56,3 +56,6 @@ devtools_options.yaml
 android/key.properties
 *.jks
 *.keystore
+
+# Local documentation & demo videos
+docs/
