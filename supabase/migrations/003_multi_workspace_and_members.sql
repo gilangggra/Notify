@@ -19,8 +19,8 @@ create index if not exists workspace_members_workspace_id_idx
 create index if not exists workspace_members_user_id_idx
   on public.workspace_members (user_id);
 
-create index if not exists workspace_members_email_idx
-  on public.workspace_members (lower(email));
+create unique index if not exists workspace_members_workspace_lower_email_uidx
+  on public.workspace_members (workspace_id, lower(email));
 
 -- 2. Backfill owner yang sudah ada sebelum migrasi 003 ke workspace_members
 insert into public.workspace_members (workspace_id, user_id, email, role)
@@ -143,6 +143,29 @@ create policy "workspaces_update_admin"
   on public.workspaces for update
   using (public.is_workspace_admin(id))
   with check (public.is_workspace_admin(id));
+
+-- Cegah admin mengubah owner_id untuk membajak kepemilikan workspace.
+create or replace function public.prevent_workspace_owner_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.owner_id is distinct from old.owner_id
+     and auth.uid() is not null
+     and old.owner_id is distinct from auth.uid() then
+    raise exception 'Only the workspace owner can transfer ownership';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists guard_workspaces_owner_change on public.workspaces;
+create trigger guard_workspaces_owner_change
+  before update on public.workspaces
+  for each row
+  execute function public.prevent_workspace_owner_change();
 
 -- pages policies
 drop policy if exists "pages_select_own_workspace" on public.pages;

@@ -19,6 +19,15 @@ type AiAction =
   | 'translate'
   | 'custom';
 
+const VALID_ACTIONS = new Set<AiAction>([
+  'summarize',
+  'rewrite',
+  'continue_writing',
+  'checklist',
+  'translate',
+  'custom',
+]);
+
 function buildPrompt(params: {
   action: AiAction;
   contextText: string;
@@ -93,14 +102,24 @@ Deno.serve(async (req) => {
     }
 
     const payload = await req.json();
+    const rawAction = String(payload.action ?? 'custom');
+    if (!VALID_ACTIONS.has(rawAction as AiAction)) {
+      return new Response(
+        JSON.stringify({ error: `Action tidak didukung: ${rawAction}` }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      );
+    }
     const prompt = buildPrompt({
-      action: payload.action ?? 'custom',
-      contextText: payload.context_text ?? '',
+      action: rawAction as AiAction,
+      contextText: String(payload.context_text ?? ''),
       customPrompt: payload.custom_prompt,
       targetLanguage: payload.target_language,
     });
 
-    if (!prompt.trim()) {
+    if (!prompt || !prompt.trim()) {
       return new Response(JSON.stringify({ error: 'Prompt tidak boleh kosong' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -118,16 +137,26 @@ Deno.serve(async (req) => {
       },
     );
 
-    const geminiJson = await geminiRes.json();
+    const rawBody = await geminiRes.text();
+    let geminiJson: Record<string, unknown> | null = null;
+    try {
+      geminiJson = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      geminiJson = null;
+    }
     if (!geminiRes.ok) {
-      const msg = geminiJson?.error?.message ?? 'Gemini API error';
+      const errObj = geminiJson?.error as { message?: string } | undefined;
+      const msg = errObj?.message ?? `Gemini API error (${geminiRes.status})`;
       return new Response(JSON.stringify({ error: msg }), {
         status: geminiRes.status,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const parts = geminiJson?.candidates?.[0]?.content?.parts ?? [];
+    const candidates = (geminiJson?.candidates ?? []) as Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+    const parts = candidates[0]?.content?.parts ?? [];
     const text = parts
       .map((p: { text?: string }) => p.text ?? '')
       .join('')
