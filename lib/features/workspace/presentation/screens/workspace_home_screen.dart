@@ -7,6 +7,8 @@ import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/core/notifications/notification_service.dart';
 import 'package:notify/core/notifications/notification_settings_sheet.dart';
 import 'package:notify/core/preferences/app_preferences.dart';
+import 'package:notify/core/sync/connectivity_sync_service.dart';
+import 'package:notify/core/sync/offline_sync_banner.dart';
 import 'package:notify/core/sync/realtime_sync_service.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
@@ -318,11 +320,18 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
             showGeminiApiKeyDialog(context: context, ref: ref),
       ),
       body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 160),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          child: buildBody(),
+        child: Column(
+          children: [
+            const OfflineSyncBanner(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: buildBody(),
+              ),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: keyboardOpen
@@ -423,6 +432,7 @@ class _SettingsTabBody extends ConsumerWidget {
     final role = ref.watch(activeWorkspaceRoleProvider);
     final themeMode = ref.watch(themeModeProvider);
     final notifSettings = ref.watch(notificationSettingsProvider);
+    final syncStatus = ref.watch(connectivitySyncCoordinatorProvider);
     final currentUser = ref.watch(currentUserProvider);
 
     final accountTitle = currentUser != null
@@ -568,6 +578,43 @@ class _SettingsTabBody extends ConsumerWidget {
                   ),
                 ),
               ],
+              hairline(),
+              ListTile(
+                leading: _synchroIconBadge(
+                  !syncStatus.isOnline
+                      ? Icons.cloud_off_rounded
+                      : (syncStatus.isSyncing
+                          ? Icons.sync_rounded
+                          : Icons.cloud_done_outlined),
+                  !syncStatus.isOnline ? peachBg : greenBg,
+                  !syncStatus.isOnline ? peachFg : greenFg,
+                ),
+                title: const Text('Status Sinkronisasi'),
+                subtitle: Text(
+                  !syncStatus.isOnline
+                      ? (syncStatus.pendingCount > 0
+                          ? 'Offline · ${syncStatus.pendingCount} perubahan tertunda'
+                          : 'Offline · Disimpan lokal')
+                      : syncStatus.isSyncing
+                          ? 'Sedang menyinkronkan...'
+                          : syncStatus.pendingCount > 0
+                              ? 'Online · ${syncStatus.pendingCount} perubahan menunggu'
+                              : 'Online · Semua data tersinkron',
+                  style: TextStyle(color: mutedInk),
+                ),
+                trailing: syncStatus.isSyncing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(Icons.refresh_rounded, color: mutedInk, size: 20),
+                onTap: (!syncStatus.isOnline || syncStatus.isSyncing)
+                    ? null
+                    : () => ref
+                        .read(connectivitySyncCoordinatorProvider.notifier)
+                        .syncNow(),
+              ),
             ],
           ),
         ),

@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ValueNotifier, debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -48,11 +49,30 @@ class SynchroCloudSync {
   static bool isSynchroRealtimeTable(String table) =>
       _realtimeTableSet.contains(table);
 
+  /// Notifier reaktif berisi total item Synchro yang menunggu sinkronisasi offline.
+  static final ValueNotifier<int> pendingCountNotifier = ValueNotifier<int>(0);
+
+  /// Jumlah total upsert & delete yang saat ini masih antre menunggu sinkronisasi.
+  static int get pendingCount =>
+      _pendingUpserts.length + _pendingDeletes.length;
+
+  static void _notifyPendingCount() {
+    final count = pendingCount;
+    if (pendingCountNotifier.value != count) {
+      pendingCountNotifier.value = count;
+    }
+  }
+
+  /// Memastikan antrean offline yang tersimpan di perangkat sudah dimuat ke memori.
+  static Future<void> ensureQueueLoaded() =>
+      _serialized(() => _ensureQueueLoaded());
+
   @visibleForTesting
   static void resetPendingForTest() {
     _pendingUpserts.clear();
     _pendingDeletes.clear();
     _queueLoaded = true;
+    _notifyPendingCount();
   }
 
   @visibleForTesting
@@ -63,12 +83,14 @@ class SynchroCloudSync {
   ]) {
     _queueLoaded = true;
     _pendingUpserts[_entryKey(table, id)] = Map<String, dynamic>.from(payload);
+    _notifyPendingCount();
   }
 
   @visibleForTesting
   static void markPendingDeleteForTest(String table, String id) {
     _queueLoaded = true;
     _pendingDeletes.add(_entryKey(table, id));
+    _notifyPendingCount();
   }
 
   static final Map<String, Map<String, dynamic>> _pendingUpserts = {};
@@ -118,9 +140,11 @@ class SynchroCloudSync {
     } catch (_) {
       // Aman di lingkungan test tanpa SharedPreferences native.
     }
+    _notifyPendingCount();
   }
 
   static Future<void> _persistQueue() async {
+    _notifyPendingCount();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_pendingUpsertsKey, jsonEncode(_pendingUpserts));
