@@ -82,6 +82,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  Future<void> _handleGoogleSignIn() async {
+    final ok =
+        await ref.read(authControllerProvider.notifier).signInWithGoogle();
+    if (!mounted || !ok) return;
+    if (ref.read(authRepositoryProvider).currentUser != null) {
+      context.go('/');
+    }
+  }
+
   Future<void> _handleForgotPassword() async {
     final email = await showTextPromptDialog(
       context: context,
@@ -274,6 +283,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : Text(
                                 _isRegisterMode ? 'Daftar' : 'Masuk',
                               ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Divider(color: theme.dividerColor),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'atau',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Divider(color: theme.dividerColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
+                        key: const ValueKey('auth_google_button'),
+                        onPressed: isLoading ? null : _handleGoogleSignIn,
+                        icon: Container(
+                          width: 20,
+                          height: 20,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: theme.colorScheme.surfaceContainerHighest,
+                          ),
+                          child: const Text(
+                            'G',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: Color(0xFF4285F4),
+                            ),
+                          ),
+                        ),
+                        label: const Text('Lanjutkan dengan Google'),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       TextButton(

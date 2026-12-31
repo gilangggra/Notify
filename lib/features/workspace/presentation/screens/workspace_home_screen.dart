@@ -15,6 +15,7 @@ import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart'
 import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:notify/features/auth/presentation/widgets/account_profile_sheets.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_projects_board_view.dart';
@@ -472,22 +473,11 @@ class _SettingsTabBody extends ConsumerWidget {
               horizontal: 14,
               vertical: 6,
             ),
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: primaryInk,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                initials,
-                style: TextStyle(
-                  color: isDark ? AppPalette.synchroBlack : Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            leading: UserAvatarBadge(
+              initials: initials,
+              avatarUrl: currentUser?.avatarUrl,
+              size: 44,
+              fontSize: 17,
             ),
             title: Text(
               accountTitle,
@@ -503,13 +493,13 @@ class _SettingsTabBody extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: currentUser == null
-                ? Icon(
-                    Icons.chevron_right_rounded,
-                    color: mutedInk,
-                  )
-                : null,
-            onTap: currentUser == null ? () => context.go('/login') : null,
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: mutedInk,
+            ),
+            onTap: currentUser == null
+                ? () => context.go('/login')
+                : () => showEditProfileDialog(context, ref, currentUser),
           ),
         ),
         _sectionLabel(context, 'WORKSPACE', mutedInk),
@@ -714,26 +704,60 @@ class _SettingsTabBody extends ConsumerWidget {
             cardBg: cardBg,
             borderColor: borderColor,
             isDark: isDark,
-            child: ListTile(
-              leading: _synchroIconBadge(Icons.logout_rounded, redBg, redFg),
-              title: Text(
-                'Keluar Akun',
-                style: TextStyle(
-                  color: redFg,
-                  fontWeight: FontWeight.w600,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: _synchroIconBadge(
+                    Icons.person_outline_rounded,
+                    blueBg,
+                    blueFg,
+                  ),
+                  title: const Text('Edit Profil'),
+                  subtitle: Text(
+                    'Ubah nama tampilan dan foto avatar',
+                    style: TextStyle(color: mutedInk),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
+                  onTap: () => showEditProfileDialog(context, ref, currentUser),
                 ),
-              ),
-              onTap: () async {
-                final confirmed = await showSynchroConfirmDialog(
-                  context: context,
-                  title: 'Keluar Akun?',
-                  message:
-                      'Anda akan keluar dari akun ${currentUser.email} di perangkat ini.',
-                  confirmLabel: 'Keluar',
-                );
-                if (!confirmed) return;
-                await ref.read(authControllerProvider.notifier).signOut();
-              },
+                hairline(),
+                ListTile(
+                  leading: _synchroIconBadge(
+                    Icons.lock_outline_rounded,
+                    purpleBg,
+                    purpleFg,
+                  ),
+                  title: const Text('Ubah Password'),
+                  subtitle: Text(
+                    'Perbarui kata sandi akun Anda',
+                    style: TextStyle(color: mutedInk),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
+                  onTap: () => showChangePasswordDialog(context, ref),
+                ),
+                hairline(),
+                ListTile(
+                  leading: _synchroIconBadge(Icons.logout_rounded, redBg, redFg),
+                  title: Text(
+                    'Keluar Akun',
+                    style: TextStyle(
+                      color: redFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () async {
+                    final confirmed = await showSynchroConfirmDialog(
+                      context: context,
+                      title: 'Keluar Akun?',
+                      message:
+                          'Anda akan keluar dari akun ${currentUser.email} di perangkat ini.',
+                      confirmLabel: 'Keluar',
+                    );
+                    if (!confirmed) return;
+                    await ref.read(authControllerProvider.notifier).signOut();
+                  },
+                ),
+              ],
             ),
           ),
         ],

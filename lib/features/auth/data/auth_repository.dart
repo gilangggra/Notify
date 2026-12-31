@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:notify/core/config/supabase_config.dart';
 import 'package:notify/features/auth/domain/auth_model.dart';
+
+/// Deep link redirect URL untuk alur OAuth mobile (Google Sign-In via Supabase).
+const String notifyOAuthRedirectUrl = 'com.gilang.notify://login-callback';
 
 /// Kontrak repositori autentikasi agar mudah di-test dan tidak terikat langsung ke UI.
 abstract class AuthRepository {
@@ -18,6 +23,18 @@ abstract class AuthRepository {
     required String email,
     required String password,
     String? displayName,
+  });
+  Future<bool> signInWithGoogle();
+  Future<AppUser?> updateProfile({
+    required String displayName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  });
+  Future<void> updatePassword(String newPassword);
+  Future<String?> uploadAvatar({
+    required Uint8List bytes,
+    required String fileExtension,
+    String? workspaceId,
   });
   Future<void> resetPasswordForEmail(String email);
   Future<void> signOut();
@@ -79,6 +96,71 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<bool> signInWithGoogle() async {
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? null : notifyOAuthRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+  }
+
+  @override
+  Future<AppUser?> updateProfile({
+    required String displayName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) async {
+    final cleanName = displayName.trim();
+    final data = <String, dynamic>{
+      'display_name': cleanName,
+      'full_name': cleanName,
+      if (clearAvatar)
+        'avatar_url': null
+      else if (avatarUrl != null)
+        'avatar_url': avatarUrl.trim(),
+    };
+    final response = await _client.auth.updateUser(UserAttributes(data: data));
+    final user = response.user;
+    return user == null ? null : AppUser.fromSupabase(user);
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
+  }
+
+  @override
+  Future<String?> uploadAvatar({
+    required Uint8List bytes,
+    required String fileExtension,
+    String? workspaceId,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null || workspaceId == null || workspaceId.isEmpty) {
+      return null;
+    }
+    final ext = fileExtension.replaceAll('.', '').toLowerCase();
+    final safeExt = ext.isEmpty ? 'jpg' : ext;
+    final path =
+        '$workspaceId/avatar_${user.id}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    final contentType = switch (safeExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+    await _client.storage.from('workspace-assets').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+    return _client.storage.from('workspace-assets').getPublicUrl(path);
+  }
+
+  @override
   Future<void> resetPasswordForEmail(String email) async {
     await _client.auth.resetPasswordForEmail(email);
   }
@@ -122,6 +204,39 @@ class UnconfiguredAuthRepository implements AuthRepository {
       '--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...',
     );
   }
+
+  @override
+  Future<bool> signInWithGoogle() {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Login Google memerlukan koneksi cloud Supabase.',
+    );
+  }
+
+  @override
+  Future<AppUser?> updateProfile({
+    required String displayName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Pembaruan profil memerlukan akun cloud Supabase.',
+    );
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) {
+    throw StateError(
+      'Supabase belum dikonfigurasi. Ubah password memerlukan akun cloud Supabase.',
+    );
+  }
+
+  @override
+  Future<String?> uploadAvatar({
+    required Uint8List bytes,
+    required String fileExtension,
+    String? workspaceId,
+  }) async =>
+      null;
 
   @override
   Future<void> resetPasswordForEmail(String email) {
