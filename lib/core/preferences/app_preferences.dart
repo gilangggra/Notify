@@ -193,9 +193,24 @@ final geminiApiKeyProvider = NotifierProvider<GeminiApiKeyNotifier, String>(
   GeminiApiKeyNotifier.new,
 );
 
+/// Bus event lokal (per ProviderContainer) setiap kali pengguna mengubah status Inbox
+/// secara lokal, agar koordinator cloud sync bisa langsung mendorong perubahan ke Supabase
+/// tanpa memicu loop saat menerapkan data dari cloud/Realtime.
+final _inboxLocalMutationBusProvider = Provider<StreamController<Set<String>>>((ref) {
+  final controller = StreamController<Set<String>>.broadcast();
+  ref.onDispose(() => unawaited(controller.close()));
+  return controller;
+});
+
+/// Stream daftar `activityId` yang status Inbox-nya baru diubah secara lokal oleh pengguna.
+final inboxLocalMutationStreamProvider = Provider<Stream<Set<String>>>((ref) {
+  return ref.watch(_inboxLocalMutationBusProvider).stream;
+});
+
 /// Helper dasar untuk menyimpan `Set<String>` secara persisten di [PreferencesGateway].
 abstract class _PersistedStringSetNotifier extends Notifier<Set<String>> {
   String get storageKey;
+  bool get emitInboxMutation => false;
   bool _updatedByUser = false;
 
   @override
@@ -212,29 +227,42 @@ abstract class _PersistedStringSetNotifier extends Notifier<Set<String>> {
     state = Set.unmodifiable(ids.toSet());
   }
 
-  Future<void> _save(Set<String> next) async {
+  Future<void> _save(
+    Set<String> next, {
+    Set<String> locallyMutatedIds = const {},
+  }) async {
     _updatedByUser = true;
     state = Set.unmodifiable(next);
     await ref
         .read(preferencesGatewayProvider)
         .setStringList(storageKey, next.toList(growable: false));
+    if (emitInboxMutation && locallyMutatedIds.isNotEmpty && ref.mounted) {
+      final bus = ref.read(_inboxLocalMutationBusProvider);
+      if (!bus.isClosed) {
+        bus.add(locallyMutatedIds);
+      }
+    }
   }
 
   Future<void> addId(String id) async {
     if (state.contains(id)) return;
-    await _save({...state, id});
+    await _save({...state, id}, locallyMutatedIds: {id});
   }
 
   Future<void> addAllIds(Iterable<String> ids) async {
-    final next = {...state, ...ids};
-    if (next.length == state.length) return;
-    await _save(next);
+    final added = <String>{};
+    final next = Set<String>.from(state);
+    for (final id in ids) {
+      if (next.add(id)) added.add(id);
+    }
+    if (added.isEmpty) return;
+    await _save(next, locallyMutatedIds: added);
   }
 
   Future<void> removeId(String id) async {
     if (!state.contains(id)) return;
     final next = Set<String>.from(state)..remove(id);
-    await _save(next);
+    await _save(next, locallyMutatedIds: {id});
   }
 
   Future<void> toggleId(String id) async {
@@ -242,6 +270,19 @@ abstract class _PersistedStringSetNotifier extends Notifier<Set<String>> {
     if (!next.add(id)) {
       next.remove(id);
     }
+    await _save(next, locallyMutatedIds: {id});
+  }
+
+  /// Menerapkan perubahan dari cloud/Realtime ke cache lokal tanpa memicu push ulang.
+  Future<void> applyRemoteBatch({
+    Set<String> add = const {},
+    Set<String> remove = const {},
+  }) async {
+    if (add.isEmpty && remove.isEmpty) return;
+    final next = Set<String>.from(state)
+      ..addAll(add)
+      ..removeAll(remove);
+    if (next.length == state.length && next.containsAll(state)) return;
     await _save(next);
   }
 }
@@ -250,6 +291,9 @@ abstract class _PersistedStringSetNotifier extends Notifier<Set<String>> {
 class InboxReadActivityIdsNotifier extends _PersistedStringSetNotifier {
   @override
   String get storageKey => 'notify_inbox_read_ids_v1';
+
+  @override
+  bool get emitInboxMutation => true;
 }
 
 final inboxReadActivityIdsProvider =
@@ -261,6 +305,9 @@ final inboxReadActivityIdsProvider =
 class InboxBookmarkedActivityIdsNotifier extends _PersistedStringSetNotifier {
   @override
   String get storageKey => 'notify_inbox_bookmarked_ids_v1';
+
+  @override
+  bool get emitInboxMutation => true;
 }
 
 final inboxBookmarkedActivityIdsProvider =
@@ -272,6 +319,9 @@ final inboxBookmarkedActivityIdsProvider =
 class InboxArchivedActivityIdsNotifier extends _PersistedStringSetNotifier {
   @override
   String get storageKey => 'notify_inbox_archived_ids_v1';
+
+  @override
+  bool get emitInboxMutation => true;
 }
 
 final inboxArchivedActivityIdsProvider =

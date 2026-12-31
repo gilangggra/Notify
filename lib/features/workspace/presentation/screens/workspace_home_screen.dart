@@ -16,6 +16,7 @@ import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart'
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:notify/features/auth/presentation/widgets/account_profile_sheets.dart';
+import 'package:notify/features/synchro/data/synchro_inbox_cloud_sync.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_projects_board_view.dart';
@@ -221,6 +222,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     final role = ref.watch(activeWorkspaceRoleProvider);
     final realtimeState = ref.watch(realtimeSyncCoordinatorProvider);
     ref.watch(notificationReminderCoordinatorProvider);
+    ref.watch(synchroInboxSyncCoordinatorProvider);
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     PreferredSizeWidget? buildTabAppBar() {
