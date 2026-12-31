@@ -12,6 +12,7 @@ import 'package:notify/core/sync/realtime_models.dart';
 import 'package:notify/core/sync/sync_service.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
+import 'package:notify/features/synchro/data/synchro_inbox_cloud_sync.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
@@ -91,6 +92,7 @@ class _SupabaseRealtimeWorkspaceSubscription
     for (final synchroTable in SynchroCloudSync.realtimeTables) {
       _listenTable(synchroTable);
     }
+    _listenTable(synchroInboxStatesTable);
 
     _channel
       ..onPresenceSync((_) => _emitPresence())
@@ -289,6 +291,20 @@ class RealtimeSyncCoordinator extends Notifier<RealtimeState> {
     );
 
     final eventSub = subscription.events.listen((event) {
+      if (event.table == synchroInboxStatesTable) {
+        unawaited(
+          ref
+              .read(synchroInboxSyncCoordinatorProvider.notifier)
+              .applyRealtimeEvent(event)
+              .catchError((Object error) {
+            debugPrint(
+              '[Realtime] Gagal menerapkan event status Inbox: $error',
+            );
+            return false;
+          }),
+        );
+        return;
+      }
       unawaited(
         syncService
             .applyRealtimeEvent(event, currentUserId: user.id)
@@ -338,6 +354,9 @@ class RealtimeSyncCoordinator extends Notifier<RealtimeState> {
       if (reconnected) {
         final db = ref.read(appDatabaseProvider);
         unawaited(SynchroCloudSync.pullWorkspace(db, workspace.id));
+        unawaited(
+          ref.read(synchroInboxSyncCoordinatorProvider.notifier).syncNow(),
+        );
       }
     });
 

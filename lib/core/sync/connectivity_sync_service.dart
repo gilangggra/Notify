@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
+import 'package:notify/features/synchro/data/synchro_inbox_cloud_sync.dart';
 import 'package:notify/features/workspace/presentation/controllers/workspace_controller.dart';
 
 /// Abstraksi deteksi status konektivitas jaringan agar mudah diuji tanpa plugin native.
@@ -124,6 +125,7 @@ final offlineAutoSyncRunnerProvider =
     Provider<Future<void> Function()>((ref) {
   return () async {
     await SynchroCloudSync.flushPending();
+    await ref.read(synchroInboxSyncCoordinatorProvider.notifier).syncNow();
     await ref.read(workspaceControllerProvider.notifier).sync();
   };
 });
