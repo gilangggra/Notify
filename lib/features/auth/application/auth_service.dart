@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -46,6 +48,28 @@ class AuthService {
     return null;
   }
 
+  String? validateDisplayName(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Nama tampilan wajib diisi.';
+    }
+    if (trimmed.length > 60) {
+      return 'Nama tampilan maksimal 60 karakter.';
+    }
+    return null;
+  }
+
+  String? validateConfirmPassword(String? value, String newPassword) {
+    final confirm = value ?? '';
+    if (confirm.isEmpty) {
+      return 'Konfirmasi password wajib diisi.';
+    }
+    if (confirm != newPassword) {
+      return 'Konfirmasi password tidak cocok.';
+    }
+    return null;
+  }
+
   Future<AppUser?> signIn({
     required String email,
     required String password,
@@ -79,6 +103,75 @@ class AuthService {
       throw AuthFailure(_mapSupabaseError(error.message));
     } on StateError catch (error) {
       throw AuthFailure(error.message);
+    }
+  }
+
+  Future<bool> signInWithGoogle() async {
+    try {
+      return await _repository.signInWithGoogle();
+    } on AuthException catch (error) {
+      throw AuthFailure(_mapSupabaseError(error.message));
+    } on StateError catch (error) {
+      throw AuthFailure(error.message);
+    }
+  }
+
+  Future<AppUser?> updateProfile({
+    required String displayName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) async {
+    final nameError = validateDisplayName(displayName);
+    if (nameError != null) {
+      throw AuthFailure(nameError);
+    }
+    try {
+      return await _repository.updateProfile(
+        displayName: displayName.trim(),
+        avatarUrl: avatarUrl,
+        clearAvatar: clearAvatar,
+      );
+    } on AuthException catch (error) {
+      throw AuthFailure(_mapSupabaseError(error.message));
+    } on StateError catch (error) {
+      throw AuthFailure(error.message);
+    }
+  }
+
+  Future<void> updatePassword({
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final pwdError = validatePassword(newPassword);
+    if (pwdError != null) {
+      throw AuthFailure(pwdError);
+    }
+    final confirmError = validateConfirmPassword(confirmPassword, newPassword);
+    if (confirmError != null) {
+      throw AuthFailure(confirmError);
+    }
+    try {
+      await _repository.updatePassword(newPassword);
+    } on AuthException catch (error) {
+      throw AuthFailure(_mapSupabaseError(error.message));
+    } on StateError catch (error) {
+      throw AuthFailure(error.message);
+    }
+  }
+
+  Future<String?> uploadAvatar({
+    required Uint8List bytes,
+    required String fileExtension,
+    String? workspaceId,
+  }) async {
+    try {
+      return await _repository.uploadAvatar(
+        bytes: bytes,
+        fileExtension: fileExtension,
+        workspaceId: workspaceId,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -124,6 +217,13 @@ class AuthService {
     }
     if (lower.contains('user already registered')) {
       return 'Email ini sudah terdaftar. Silakan masuk.';
+    }
+    if (lower.contains('same password') ||
+        lower.contains('different from the old password')) {
+      return 'Password baru harus berbeda dari password sebelumnya.';
+    }
+    if (lower.contains('provider is not enabled')) {
+      return 'Login Google belum diaktifkan di pengaturan Supabase.';
     }
     return message;
   }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,28 @@ class _CapturingAuthRepository implements AuthRepository {
     signUpDisplayName = displayName;
     return AppUser(id: 'u1', email: email, displayName: displayName);
   }
+
+  @override
+  Future<bool> signInWithGoogle() async => true;
+
+  @override
+  Future<AppUser?> updateProfile({
+    required String displayName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) async =>
+      AppUser(id: 'u1', email: 'u1@example.com', displayName: displayName);
+
+  @override
+  Future<void> updatePassword(String newPassword) async {}
+
+  @override
+  Future<String?> uploadAvatar({
+    required Uint8List bytes,
+    required String fileExtension,
+    String? workspaceId,
+  }) async =>
+      null;
 
   @override
   Future<void> resetPasswordForEmail(String email) async {}
