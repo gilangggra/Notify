@@ -176,7 +176,8 @@ void main() {
 
       expect(fakeGateway.lastAction, AiAction.summarize);
       expect(fakeGateway.lastContext, contains('Agenda'));
-      expect(find.text('- Poin ringkas dari Gemini'), findsOneWidget);
+      // Dirender sebagai bullet visual rapi (tanpa simbol "- " mentah)
+      expect(find.text('Poin ringkas dari Gemini'), findsOneWidget);
 
       await tester.tap(find.text('Terapkan'));
       await tester.pumpAndSettle();
