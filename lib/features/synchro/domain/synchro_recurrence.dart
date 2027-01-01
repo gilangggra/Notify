@@ -146,6 +146,7 @@ class SynchroRecurrenceRulesNotifier
       state[meetingKey(meetingId)] ?? SynchroRecurrence.none;
 
   Future<void> setTaskRule(String taskId, SynchroRecurrence rule) async {
+    if (ruleForTask(taskId) == rule) return;
     final next = Map<String, SynchroRecurrence>.from(state);
     if (rule.isRecurring) {
       next[taskKey(taskId)] = rule;
@@ -156,6 +157,7 @@ class SynchroRecurrenceRulesNotifier
   }
 
   Future<void> setMeetingRule(String meetingId, SynchroRecurrence rule) async {
+    if (ruleForMeeting(meetingId) == rule) return;
     final next = Map<String, SynchroRecurrence>.from(state);
     if (rule.isRecurring) {
       next[meetingKey(meetingId)] = rule;

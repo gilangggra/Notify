@@ -10,6 +10,7 @@ import 'package:notify/features/ai/presentation/widgets/workspace_qa_sheet.dart'
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_analytics_screen.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
@@ -499,6 +500,15 @@ class HomeDashboardView extends ConsumerWidget {
           tasks: tasks,
           projectsCount: projects.length,
           completedCount: todaySummary.completedCount,
+        ),
+        const SizedBox(height: 12),
+
+        // 7b. Statistik Produktivitas & Sparkline 7 Hari (ketuk untuk Analitik Lengkap)
+        SynchroProductivitySummaryCard(
+          tasks: tasks,
+          projects: projects,
+          meetings: meetings,
+          onOpenAnalytics: () => openSynchroAnalyticsScreen(context),
         ),
         const SizedBox(height: 12),
 
