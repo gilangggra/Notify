@@ -9,6 +9,7 @@ import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_cloud_sync.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/domain/synchro_recurrence.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
 /// Repositori lokal-pertama (Drift) untuk seluruh fungsionalitas manajemen proyek & tugas Synchro
@@ -17,10 +18,17 @@ class SynchroRepository {
   SynchroRepository({
     required this._db,
     Uuid? uuid,
+    this.getTaskRecurrence,
+    this.setTaskRecurrence,
+    this.removeMeetingRecurrence,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
   final Uuid _uuid;
+  final SynchroRecurrence Function(String taskId)? getTaskRecurrence;
+  final Future<void> Function(String taskId, SynchroRecurrence rule)?
+      setTaskRecurrence;
+  final Future<void> Function(String meetingId)? removeMeetingRecurrence;
 
   List<String> _decodeStringList(String raw) {
     try {
@@ -530,19 +538,18 @@ class SynchroRepository {
     String? actorName,
     String? taskTitleForLog,
   }) async {
+    final previousRow = await (_db.select(_db.synchroTasks)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+
     int? effectiveProgress;
     if (status == SynchroTaskStatus.done) {
       effectiveProgress = 100;
     } else if (status == SynchroTaskStatus.todo) {
       if (progress != null) {
         effectiveProgress = progress == 100 ? 0 : progress;
-      } else {
-        final current = await (_db.select(_db.synchroTasks)
-              ..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
-        if (current != null && current.progress == 100) {
-          effectiveProgress = 0;
-        }
+      } else if (previousRow != null && previousRow.progress == 100) {
+        effectiveProgress = 0;
       }
     } else {
       effectiveProgress = progress;
@@ -573,6 +580,10 @@ class SynchroRepository {
     );
     await _pushTaskById(id);
 
+    final transitionedToDone = status == SynchroTaskStatus.done &&
+        previousRow != null &&
+        previousRow.status != SynchroTaskStatus.done.value;
+
     if (status == SynchroTaskStatus.done &&
         workspaceId != null &&
         actorName != null &&
@@ -586,6 +597,62 @@ class SynchroRepository {
         targetId: id,
       );
     }
+
+    // Jika tugas berulang baru saja ditandai selesai, buat otomatis siklus berikutnya
+    // lengkap dengan salinan subtask (belum dicentang) dan pindahkan aturan pengulangan.
+    if (transitionedToDone) {
+      final recurrence =
+          getTaskRecurrence?.call(id) ?? SynchroRecurrence.none;
+      if (recurrence.isRecurring) {
+        await _spawnNextRecurringTask(
+          completedRow: previousRow,
+          recurrence: recurrence,
+          actorName: actorName ?? 'Notify',
+        );
+      }
+    }
+  }
+
+  Future<SynchroTaskModel> _spawnNextRecurringTask({
+    required SynchroTask completedRow,
+    required SynchroRecurrence recurrence,
+    required String actorName,
+  }) async {
+    // Hapus aturan dari tugas yang sudah selesai agar toggle ulang tidak menduplikasi
+    await setTaskRecurrence?.call(completedRow.id, SynchroRecurrence.none);
+
+    final nextDue = computeNextRecurrenceDate(completedRow.dueDate, recurrence);
+    final nextTask = await createTask(
+      workspaceId: completedRow.workspaceId,
+      projectId: completedRow.projectId,
+      title: completedRow.title,
+      description: completedRow.description,
+      status: SynchroTaskStatus.todo,
+      priority: SynchroPriority.fromValue(completedRow.priority),
+      progress: 0,
+      tags: _decodeStringList(completedRow.tagsJson),
+      assignees: _decodeStringList(completedRow.assigneesJson),
+      dueDate: nextDue,
+      timeSlot: completedRow.timeSlot,
+      actorName: actorName,
+    );
+
+    final existingSubtasks = await (_db.select(_db.synchroSubtasks)
+          ..where((t) => t.taskId.equals(completedRow.id))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .get();
+    for (final sub in existingSubtasks) {
+      await addSubtask(
+        taskId: nextTask.id,
+        workspaceId: completedRow.workspaceId,
+        title: sub.title,
+        sectionTitle: sub.sectionTitle,
+        note: sub.note,
+      );
+    }
+
+    await setTaskRecurrence?.call(nextTask.id, recurrence);
+    return nextTask;
   }
 
   Future<void> deleteTask(String id) async {
@@ -600,6 +667,7 @@ class SynchroRepository {
             ..where((t) => t.targetId.equals(id)))
           .go();
     });
+    await setTaskRecurrence?.call(id, SynchroRecurrence.none);
     await SynchroCloudSync.deleteWhereTarget('synchro_task_comments', id);
     await SynchroCloudSync.deleteWhereTarget('synchro_attachments', id);
     await SynchroCloudSync.deleteRow('synchro_tasks', id);
@@ -794,6 +862,7 @@ class SynchroRepository {
 
   Future<void> deleteMeeting(String id) async {
     await (_db.delete(_db.synchroMeetings)..where((t) => t.id.equals(id))).go();
+    await removeMeetingRecurrence?.call(id);
     await SynchroCloudSync.deleteRow('synchro_meetings', id);
   }
 
@@ -983,7 +1052,17 @@ class SynchroRepository {
 }
 
 final synchroRepositoryProvider = Provider<SynchroRepository>((ref) {
-  return SynchroRepository(db: ref.watch(appDatabaseProvider));
+  return SynchroRepository(
+    db: ref.watch(appDatabaseProvider),
+    getTaskRecurrence: (taskId) =>
+        ref.read(synchroRecurrenceRulesProvider.notifier).ruleForTask(taskId),
+    setTaskRecurrence: (taskId, rule) => ref
+        .read(synchroRecurrenceRulesProvider.notifier)
+        .setTaskRule(taskId, rule),
+    removeMeetingRecurrence: (meetingId) => ref
+        .read(synchroRecurrenceRulesProvider.notifier)
+        .removeMeetingRule(meetingId),
+  );
 });
 
 final synchroProjectsProvider = StreamProvider<List<SynchroProjectModel>>((ref) {

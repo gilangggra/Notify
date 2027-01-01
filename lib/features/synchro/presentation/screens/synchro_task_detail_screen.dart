@@ -15,6 +15,7 @@ import 'package:notify/features/ai/presentation/widgets/ai_subtask_generator_dia
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/domain/synchro_recurrence.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
@@ -673,6 +674,13 @@ class _SynchroTaskDetailScreenState
     final subtasks =
         ref.watch(synchroSubtasksProvider(task.id)).value ??
             const <SynchroSubtaskModel>[];
+    final taskRecurrence = ref.watch(
+      synchroRecurrenceRulesProvider.select(
+        (map) =>
+            map[SynchroRecurrenceRulesNotifier.taskKey(task.id)] ??
+            SynchroRecurrence.none,
+      ),
+    );
     final attachments =
         ref.watch(synchroAttachmentsProvider(task.id)).value ??
             const <SynchroAttachmentModel>[];
@@ -922,6 +930,75 @@ class _SynchroTaskDetailScreenState
                   color: primaryInk,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          _DetailPropertyRow(
+            icon: Icons.repeat_rounded,
+            label: 'Pengulangan',
+            mutedInk: mutedInk,
+            child: PopupMenuButton<SynchroRecurrence>(
+              enabled: canEdit,
+              tooltip: 'Ubah pola pengulangan',
+              onSelected: (next) {
+                ref
+                    .read(synchroRecurrenceRulesProvider.notifier)
+                    .setTaskRule(task.id, next);
+              },
+              itemBuilder: (_) => [
+                for (final r in SynchroRecurrence.values)
+                  PopupMenuItem(
+                    value: r,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          taskRecurrence == r
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          size: 15,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(r.label),
+                      ],
+                    ),
+                  ),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: taskRecurrence.isRecurring
+                      ? (isDark
+                          ? AppPalette.synchroBlueBgDark
+                          : AppPalette.synchroBlueBg)
+                      : softFill,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      taskRecurrence.label,
+                      style: TextStyle(
+                        color: taskRecurrence.isRecurring
+                            ? (isDark
+                                ? AppPalette.synchroBlueFgDark
+                                : AppPalette.synchroBlueFg)
+                            : mutedInk,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (canEdit) ...[
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 15,
+                        color: mutedInk,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
