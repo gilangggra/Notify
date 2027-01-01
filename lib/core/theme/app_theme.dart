@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Token jarak berbasis kelipatan 4dp/8dp untuk konsistensi layout mobile.
@@ -26,7 +27,15 @@ class AppShadows {
   const AppShadows._();
 
   static List<BoxShadow> card(bool isDark) {
-    if (isDark) return const [];
+    if (isDark) {
+      return [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ];
+    }
     return const [
       BoxShadow(
         color: Color(0x05000000),
@@ -69,20 +78,34 @@ class AppPalette {
   static const Color synchroMutedLight = Color(0xFF71717A);
   static const Color synchroSubtleLight = Color(0xFFA1A1AA);
 
-  // Core Synchro Surfaces & Ink (Dark)
-  static const Color synchroBgDark = Color(0xFF0F0F12);
-  static const Color synchroSidebarDark = Color(0xFF141418);
-  static const Color synchroCardDark = Color(0xFF18181B);
-  static const Color synchroSoftFillDark = Color(0xFF27272A);
-  static const Color synchroBorderDark = Color(0xFF2C2C32);
-  static const Color synchroWhite = Color(0xFFF4F4F5);
-  static const Color synchroMutedDark = Color(0xFFA1A1AA);
+  // Core Synchro Surfaces & Ink (Dark — Linear/Notion/M3 4-level neutral charcoal hierarchy)
+  static const Color synchroBgDark = Color(0xFF12141A); // Level 0: Canvas
+  static const Color synchroSidebarDark = Color(0xFF171A22); // Level 1: Drawer / Nav
+  static const Color synchroCardDark = Color(0xFF1B1F27); // Level 1: Section Card
+  static const Color synchroCardElevatedDark = Color(0xFF232834); // Level 2: Nested Card / Modal
+  static const Color synchroSoftFillDark = Color(0xFF2B3140); // Level 3: Input / Pill Fill
+  static const Color synchroBorderDark = Color(0xFF2D3342); // Quiet ~8% hairline border
+  static const Color synchroWhite = Color(0xFFECEFF4); // 93% off-white (no glare)
+  static const Color synchroMutedDark = Color(0xFF94A0B8); // 65% secondary metadata
+  static const Color synchroSubtleDark = Color(0xFF6C768C); // 45% placeholder / subtle
 
-  // Signature Coral Orange Accent (Milestone Actual Bar & Active Highlights)
+  // Signature Coral Orange Accent (Milestone Actual Bar & Dark Mode Primary CTA)
   static const Color synchroOrange = Color(0xFFFF6B35);
   static const Color synchroOrangeBright = Color(0xFFFF5E2B);
+  static const Color synchroAccentDark = Color(0xFFEA6736); // Desaturated warm coral for Dark CTA
   static const Color synchroBarTrackLight = Color(0xFFECEEF2);
-  static const Color synchroBarTrackDark = Color(0xFF2E2E35);
+  static const Color synchroBarTrackDark = Color(0xFF2C3344);
+
+  /// Warna background tombol aksi utama (CTA) yang adaptif Light & Dark Mode:
+  /// Light = Jet Black, Dark = Warm Coral Accent (menghindari tombol putih silau).
+  static Color ctaBg(bool isDark) => isDark ? synchroAccentDark : synchroBlack;
+
+  /// Warna teks/ikon di atas tombol CTA utama.
+  static Color ctaFg(bool isDark) => Colors.white;
+
+  /// Warna kartu bertingkat (kartu di dalam section, dialog, modal) agar terpisah jelas.
+  static Color elevatedCard(bool isDark) =>
+      isDark ? synchroCardElevatedDark : synchroCardLight;
 
   // Semantic Pastel Chips & Activity Pills (Light)
   static const Color synchroBlueBg = Color(0xFFEFF6FF);
@@ -99,16 +122,18 @@ class AppPalette {
   static const Color synchroAmberFg = Color(0xFFD97706);
 
   // Semantic Pastel Chips (Dark)
-  static const Color synchroBlueBgDark = Color(0xFF1E293B);
+  static const Color synchroBlueBgDark = Color(0xFF1B2B44);
   static const Color synchroBlueFgDark = Color(0xFF60A5FA);
-  static const Color synchroPeachBgDark = Color(0xFF332016);
+  static const Color synchroPeachBgDark = Color(0xFF3A2317);
   static const Color synchroPeachFgDark = Color(0xFFFB923C);
-  static const Color synchroPurpleBgDark = Color(0xFF2B1D3D);
-  static const Color synchroPurpleFgDark = Color(0xFFA78BFA);
-  static const Color synchroRedBgDark = Color(0xFF3B1A1E);
+  static const Color synchroPurpleBgDark = Color(0xFF2E2047);
+  static const Color synchroPurpleFgDark = Color(0xFFC084FC);
+  static const Color synchroRedBgDark = Color(0xFF3F1C22);
   static const Color synchroRedFgDark = Color(0xFFF87171);
-  static const Color synchroGreenBgDark = Color(0xFF142E23);
+  static const Color synchroGreenBgDark = Color(0xFF133326);
   static const Color synchroGreenFgDark = Color(0xFF4ADE80);
+  static const Color synchroAmberBgDark = Color(0xFF3A2B12);
+  static const Color synchroAmberFgDark = Color(0xFFFBBF24);
 
   // Alias kompatibilitas komponen lain agar tetap mulus
   static const Color iosBlue = synchroBlack;
@@ -146,7 +171,7 @@ class AppTheme {
   /// Warna surface kartu/popup Synchro sesuai kecerahan tema aktif.
   static Color cardBackgroundOf(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark
-        ? AppPalette.synchroCardDark
+        ? AppPalette.synchroCardElevatedDark
         : AppPalette.synchroCardLight;
   }
 
@@ -181,6 +206,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackground: AppPalette.synchroBgLight,
       cardBackground: AppPalette.synchroCardLight,
+      elevatedSurface: AppPalette.synchroCardLight,
       borderColor: AppPalette.synchroBorderLight,
       softFill: AppPalette.synchroSoftFillLight,
     );
@@ -188,13 +214,18 @@ class AppTheme {
 
   static ThemeData get dark {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppPalette.synchroOrange,
+      seedColor: AppPalette.synchroAccentDark,
       brightness: Brightness.dark,
-      primary: AppPalette.synchroWhite,
-      onPrimary: AppPalette.synchroBlack,
+      primary: AppPalette.synchroAccentDark,
+      onPrimary: Colors.white,
       secondary: AppPalette.synchroOrange,
+      onSecondary: Colors.white,
       surface: AppPalette.synchroCardDark,
       onSurface: AppPalette.synchroWhite,
+      onSurfaceVariant: AppPalette.synchroMutedDark,
+      surfaceContainerHigh: AppPalette.synchroCardElevatedDark,
+      surfaceContainerHighest: AppPalette.synchroSoftFillDark,
+      outline: AppPalette.synchroBorderDark,
       outlineVariant: AppPalette.synchroBorderDark,
     );
 
@@ -202,6 +233,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackground: AppPalette.synchroBgDark,
       cardBackground: AppPalette.synchroCardDark,
+      elevatedSurface: AppPalette.synchroCardElevatedDark,
       borderColor: AppPalette.synchroBorderDark,
       softFill: AppPalette.synchroSoftFillDark,
     );
@@ -211,6 +243,7 @@ class AppTheme {
     required ColorScheme colorScheme,
     required Color scaffoldBackground,
     required Color cardBackground,
+    required Color elevatedSurface,
     required Color borderColor,
     required Color softFill,
   }) {
@@ -224,7 +257,11 @@ class AppTheme {
     );
 
     final isDark = colorScheme.brightness == Brightness.dark;
-    final modalShadowColor = Colors.black.withValues(alpha: isDark ? 0.5 : 0.16);
+    final mutedInk =
+        isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+    final subtleInk =
+        isDark ? AppPalette.synchroSubtleDark : AppPalette.synchroSubtleLight;
+    final modalShadowColor = Colors.black.withValues(alpha: isDark ? 0.65 : 0.16);
     final dialogShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       side: BorderSide(color: borderColor, width: 1),
@@ -255,17 +292,17 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: cardBackground,
+        backgroundColor: elevatedSurface,
         surfaceTintColor: Colors.transparent,
         shadowColor: modalShadowColor,
         shape: dialogShape,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: cardBackground,
-        modalBackgroundColor: cardBackground,
+        backgroundColor: elevatedSurface,
+        modalBackgroundColor: elevatedSurface,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
-        dragHandleColor: borderColor,
+        modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.68 : 0.45),
+        dragHandleColor: isDark ? subtleInk : borderColor,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.vertical(
@@ -275,49 +312,124 @@ class AppTheme {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: cardBackground,
+        color: elevatedSurface,
         surfaceTintColor: Colors.transparent,
         shadowColor: modalShadowColor,
         shape: menuShape,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? AppPalette.synchroWhite : AppPalette.synchroBlack,
+        backgroundColor: isDark ? softFill : AppPalette.synchroBlack,
         contentTextStyle: baseTextTheme.bodyMedium?.copyWith(
-          color: isDark ? AppPalette.synchroBlack : Colors.white,
+          color: isDark ? AppPalette.synchroWhite : Colors.white,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
+          side: isDark ? BorderSide(color: borderColor) : BorderSide.none,
         ),
         elevation: 6,
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: cardBackground,
+        backgroundColor: elevatedSurface,
         surfaceTintColor: Colors.transparent,
         shape: dialogShape,
       ),
       timePickerTheme: TimePickerThemeData(
-        backgroundColor: cardBackground,
+        backgroundColor: elevatedSurface,
         shape: dialogShape,
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(cardBackground),
+          backgroundColor: WidgetStatePropertyAll(elevatedSurface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: WidgetStatePropertyAll(menuShape),
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: cardBackground,
+        backgroundColor: isDark ? scaffoldBackground : cardBackground,
+        foregroundColor: colorScheme.onSurface,
+        iconTheme: IconThemeData(color: colorScheme.onSurface),
+        actionsIconTheme: IconThemeData(color: colorScheme.onSurface),
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: isDark
+            ? const SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
+                systemNavigationBarColor: AppPalette.synchroSidebarDark,
+                systemNavigationBarIconBrightness: Brightness.light,
+              )
+            : const SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: Brightness.dark,
+                statusBarBrightness: Brightness.light,
+                systemNavigationBarColor: AppPalette.synchroCardLight,
+                systemNavigationBarIconBrightness: Brightness.dark,
+              ),
         elevation: 0,
         centerTitle: false,
         titleTextStyle: baseTextTheme.titleLarge?.copyWith(
           fontSize: 17,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.3,
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: mutedInk,
+        textColor: colorScheme.onSurface,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white;
+          }
+          return mutedInk;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return isDark
+                ? AppPalette.synchroAccentDark
+                : AppPalette.synchroBlack;
+          }
+          return softFill;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.transparent;
+          }
+          return borderColor;
+        }),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        side: BorderSide(color: mutedInk, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return isDark
+                ? AppPalette.synchroAccentDark
+                : AppPalette.synchroBlack;
+          }
+          return Colors.transparent;
+        }),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: softFill,
+        selectedColor:
+            isDark ? AppPalette.synchroAccentDark : AppPalette.synchroBlack,
+        labelStyle: baseTextTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+        secondaryLabelStyle: baseTextTheme.bodySmall?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+        side: BorderSide(color: borderColor),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
       ),
       textTheme: baseTextTheme.copyWith(
@@ -360,6 +472,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          foregroundColor: colorScheme.onSurface,
           minimumSize: const Size(44, 42),
           side: BorderSide(color: borderColor, width: 1),
           padding: const EdgeInsets.symmetric(
@@ -371,6 +484,11 @@ class AppTheme {
           ),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: colorScheme.onSurface,
+        ),
+      ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size(40, 40),
@@ -380,6 +498,10 @@ class AppTheme {
         filled: true,
         fillColor: softFill,
         floatingLabelBehavior: FloatingLabelBehavior.never,
+        hintStyle: TextStyle(color: subtleInk, fontSize: 13.5),
+        labelStyle: TextStyle(color: mutedInk, fontSize: 13.5),
+        prefixIconColor: mutedInk,
+        suffixIconColor: mutedInk,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: borderColor),
@@ -390,7 +512,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
+          borderSide: BorderSide(
+            color: colorScheme.primary,
+            width: 1.5,
+          ),
         ),
       ),
     );

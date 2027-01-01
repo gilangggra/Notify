@@ -166,9 +166,8 @@ Future<SynchroMeetingModel?> showScheduleSynchroMeetingSheet({
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: primaryInk,
-                      foregroundColor:
-                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      backgroundColor: AppPalette.ctaBg(isDark),
+                      foregroundColor: AppPalette.ctaFg(isDark),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -430,7 +429,9 @@ Future<void> showMeetingDetailPopup({
                   children: [
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                        foregroundColor: AppPalette.synchroRedFg,
+                        foregroundColor: isDark
+                            ? AppPalette.synchroRedFgDark
+                            : AppPalette.synchroRedFg,
                         minimumSize: const Size(0, 34),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -482,9 +483,8 @@ Future<void> showMeetingDetailPopup({
                         const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: primaryInk,
-                            foregroundColor:
-                                isDark ? AppPalette.synchroBlack : Colors.white,
+                            backgroundColor: AppPalette.ctaBg(isDark),
+                            foregroundColor: AppPalette.ctaFg(isDark),
                             minimumSize: const Size(0, 34),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             padding: const EdgeInsets.symmetric(horizontal: 14),

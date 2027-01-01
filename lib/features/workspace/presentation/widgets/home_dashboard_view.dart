@@ -118,7 +118,9 @@ class HomeDashboardView extends ConsumerWidget {
                                     ? Icons.check_circle_rounded
                                     : Icons.radio_button_unchecked_rounded,
                                 color: item.isDone
-                                    ? AppPalette.synchroGreenFg
+                                    ? (isDark
+                                        ? AppPalette.synchroGreenFgDark
+                                        : AppPalette.synchroGreenFg)
                                     : primaryInk,
                               ),
                               title: Text(
@@ -293,7 +295,9 @@ class HomeDashboardView extends ConsumerWidget {
                   onPressed: onOpenPresence,
                   icon: Icons.people_outline_rounded,
                   badgeColor: realtimeState.isConnected
-                      ? AppPalette.synchroGreenFg
+                      ? (isDark
+                          ? AppPalette.synchroGreenFgDark
+                          : AppPalette.synchroGreenFg)
                       : AppPalette.synchroOrange,
                 ),
               ),
@@ -358,7 +362,7 @@ class HomeDashboardView extends ConsumerWidget {
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: cardBg,
+                    color: isDark ? AppPalette.synchroSoftFillDark : cardBg,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(color: borderColor, width: 1),
                   ),
@@ -389,8 +393,15 @@ class HomeDashboardView extends ConsumerWidget {
               child: Tooltip(
                 message: 'Tanya Workspace',
                 child: Material(
-                  color: primaryInk,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: isDark
+                      ? const Color(0xFF272145)
+                      : AppPalette.synchroBlack,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    side: isDark
+                        ? const BorderSide(color: Color(0xFF5B4B9E), width: 1)
+                        : BorderSide.none,
+                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     onTap: () =>
@@ -401,17 +412,19 @@ class HomeDashboardView extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.auto_awesome,
                             size: 14,
-                            color: AppPalette.synchroOrange,
+                            color: isDark
+                                ? AppPalette.synchroPurpleFgDark
+                                : AppPalette.synchroOrange,
                           ),
                           const SizedBox(width: 5),
                           Text(
                             'AI mode',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: isDark
-                                  ? AppPalette.synchroBlack
+                                  ? AppPalette.synchroWhite
                                   : Colors.white,
                               fontWeight: FontWeight.w600,
                               fontSize: 12.5,

@@ -186,11 +186,15 @@ class _MentionHighlightController extends TextEditingController {
       if (match.start > lastEnd) {
         spans.add(TextSpan(text: value.substring(lastEnd, match.start)));
       }
+      final effectiveMentionColor =
+          Theme.of(context).brightness == Brightness.dark
+              ? AppPalette.synchroBlueFgDark
+              : mentionColor;
       spans.add(
         TextSpan(
           text: value.substring(match.start, match.end),
           style: TextStyle(
-            color: mentionColor,
+            color: effectiveMentionColor,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -816,11 +820,13 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                     : Icons.donut_large_rounded,
                                 size: 15,
                                 color: switch (_status) {
-                                  SynchroTaskStatus.done =>
-                                    AppPalette.synchroGreenFg,
+                                  SynchroTaskStatus.done => isDark
+                                      ? AppPalette.synchroGreenFgDark
+                                      : AppPalette.synchroGreenFg,
                                   SynchroTaskStatus.inProgress => primaryInk,
-                                  SynchroTaskStatus.review =>
-                                    AppPalette.synchroBlueFg,
+                                  SynchroTaskStatus.review => isDark
+                                      ? AppPalette.synchroBlueFgDark
+                                      : AppPalette.synchroBlueFg,
                                   SynchroTaskStatus.todo => mutedInk,
                                 },
                               ),
@@ -883,7 +889,9 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                     dropdownColor: cardBg,
                                     underline: const SizedBox.shrink(),
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: AppPalette.synchroBlueFg,
+                                      color: isDark
+                                          ? AppPalette.synchroBlueFgDark
+                                          : AppPalette.synchroBlueFg,
                                       fontWeight: FontWeight.w600,
                                     ),
                                     items: availableSlots

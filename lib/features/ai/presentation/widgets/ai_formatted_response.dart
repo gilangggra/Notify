@@ -338,7 +338,9 @@ class AiFormattedResponse extends StatelessWidget {
                           : Icons.check_box_outline_blank_rounded,
                       size: 17,
                       color: blocks[i].checked
-                          ? AppPalette.synchroGreenFg
+                          ? (isDark
+                              ? AppPalette.synchroGreenFgDark
+                              : AppPalette.synchroGreenFg)
                           : mutedInk,
                     ),
                   ),

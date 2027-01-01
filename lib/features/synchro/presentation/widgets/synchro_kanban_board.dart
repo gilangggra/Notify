@@ -402,7 +402,8 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
     final subtitle = task.description.trim().isNotEmpty
         ? task.description.trim()
         : (task.tags.isNotEmpty ? task.tags.first : 'Create Wireframe');
-    final barColor = synchroProgressColor(task.progress, task.status);
+    final barColor =
+        synchroProgressColor(task.progress, task.status, isDark: isDark);
 
     return GestureDetector(
       excludeFromSemantics: true,
@@ -413,7 +414,7 @@ class _SynchroKanbanTaskCardState extends State<_SynchroKanbanTaskCard> {
         scale: _pressed ? 0.98 : 1.0,
         duration: const Duration(milliseconds: 110),
         child: Material(
-          color: cardBg,
+          color: AppPalette.elevatedCard(isDark),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: borderColor, width: 1),

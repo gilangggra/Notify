@@ -454,10 +454,10 @@ class _SynchroTaskCalendarCardState extends State<SynchroTaskCalendarCard> {
     final useDarkFill = entry.isHighlightedDark || isSelected;
 
     final pillBg = useDarkFill
-        ? AppPalette.synchroBlack
-        : cardBg;
+        ? AppPalette.ctaBg(isDark)
+        : AppPalette.elevatedCard(isDark);
     final pillFg = useDarkFill
-        ? Colors.white
+        ? AppPalette.ctaFg(isDark)
         : primaryInk;
     final pillBorder = entry.isMeeting && !useDarkFill
         ? Border.all(color: primaryInk, width: 1.4)

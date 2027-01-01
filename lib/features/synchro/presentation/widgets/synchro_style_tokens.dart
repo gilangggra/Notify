@@ -48,8 +48,8 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
         label: priority.label,
       ),
     SynchroPriority.medium => (
-        bg: isDark ? AppPalette.synchroPeachBgDark : AppPalette.synchroAmberBg,
-        fg: isDark ? AppPalette.synchroPeachFgDark : AppPalette.synchroAmberFg,
+        bg: isDark ? AppPalette.synchroAmberBgDark : AppPalette.synchroAmberBg,
+        fg: isDark ? AppPalette.synchroAmberFgDark : AppPalette.synchroAmberFg,
         label: priority.label,
       ),
     SynchroPriority.normal => (
@@ -60,15 +60,19 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
   };
 }
 
-/// Warna bar progress mengikuti referensi Synchro Kanban (teal/slate konsisten).
-Color synchroProgressColor(int progress, SynchroTaskStatus status) {
+/// Warna bar progress mengikuti referensi Synchro Kanban (teal/emerald adaptif Light & Dark).
+Color synchroProgressColor(
+  int progress,
+  SynchroTaskStatus status, {
+  bool isDark = false,
+}) {
   if (status == SynchroTaskStatus.done || progress >= 100) {
-    return const Color(0xFF3E7B74);
+    return isDark ? AppPalette.synchroGreenFgDark : const Color(0xFF3E7B74);
   }
   if (progress <= 0) {
-    return const Color(0xFFE5E7EB);
+    return isDark ? AppPalette.synchroBarTrackDark : const Color(0xFFE5E7EB);
   }
-  return const Color(0xFF3E7B74);
+  return isDark ? const Color(0xFF2DD4BF) : const Color(0xFF3E7B74);
 }
 
 /// Pasangan warna chip Assignee (indigo pastel, hijau mint pastel, amber pastel, peach).
@@ -425,11 +429,12 @@ class SynchroHeaderAvatar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: CircleAvatar(
             radius: SynchroControlSizes.headerAvatarRadius,
-            backgroundColor: primaryInk,
+            backgroundColor:
+                isDark ? AppPalette.synchroSoftFillDark : primaryInk,
             child: Text(
               initials,
               style: TextStyle(
-                color: isDark ? AppPalette.synchroBlack : Colors.white,
+                color: isDark ? AppPalette.synchroWhite : Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -534,8 +539,8 @@ class SynchroInviteButton extends StatelessWidget {
       message: 'Undang anggota',
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          backgroundColor: primaryInk,
-          foregroundColor: isDark ? AppPalette.synchroBlack : Colors.white,
+          backgroundColor: AppPalette.ctaBg(isDark),
+          foregroundColor: AppPalette.ctaFg(isDark),
           minimumSize: const Size(0, SynchroControlSizes.headerHeight),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -350,9 +350,8 @@ class _SynchroTaskDetailScreenState
                       const SizedBox(width: 8),
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: primaryInk,
-                          foregroundColor:
-                              isDark ? AppPalette.synchroBlack : Colors.white,
+                          backgroundColor: AppPalette.ctaBg(isDark),
+                          foregroundColor: AppPalette.ctaFg(isDark),
                         ),
                         onPressed: () async {
                           final clean = titleCtrl.text.trim();
@@ -827,9 +826,8 @@ class _SynchroTaskDetailScreenState
                     ),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: primaryInk,
-                        foregroundColor:
-                            isDark ? AppPalette.synchroBlack : Colors.white,
+                        backgroundColor: AppPalette.ctaBg(isDark),
+                        foregroundColor: AppPalette.ctaFg(isDark),
                         minimumSize: const Size(0, 34),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         shape: RoundedRectangleBorder(
@@ -1228,11 +1226,15 @@ class _SynchroTaskDetailScreenState
                   child: Text(
                     'Download All',
                     style: TextStyle(
-                      color: AppPalette.synchroBlueFg,
+                      color: isDark
+                          ? AppPalette.synchroBlueFgDark
+                          : AppPalette.synchroBlueFg,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       decoration: TextDecoration.underline,
-                      decorationColor: AppPalette.synchroBlueFg,
+                      decorationColor: isDark
+                          ? AppPalette.synchroBlueFgDark
+                          : AppPalette.synchroBlueFg,
                     ),
                   ),
                 ),
@@ -1658,6 +1660,7 @@ class _SynchroTaskDetailScreenState
                                       synchroProgressColor(
                                         sectionPct,
                                         task.status,
+                                        isDark: isDark,
                                       ),
                                     ),
                                   ),
@@ -2296,7 +2299,10 @@ class _SynchroTaskDetailScreenState
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: AppPalette.synchroBlueFg,
+                            color: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? AppPalette.synchroBlueFgDark
+                                : AppPalette.synchroBlueFg,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -2448,7 +2454,9 @@ class _SynchroTaskDetailScreenState
                     Text(
                       'Preview',
                       style: TextStyle(
-                        color: AppPalette.synchroBlueFg,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppPalette.synchroBlueFgDark
+                            : AppPalette.synchroBlueFg,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -2766,11 +2774,17 @@ class _AttachmentFileCard extends StatelessWidget {
                           child: Text(
                             'Download file',
                             style: TextStyle(
-                              color: AppPalette.synchroBlueFg,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppPalette.synchroBlueFgDark
+                                  : AppPalette.synchroBlueFg,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               decoration: TextDecoration.underline,
-                              decorationColor: AppPalette.synchroBlueFg,
+                              decorationColor: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppPalette.synchroBlueFgDark
+                                  : AppPalette.synchroBlueFg,
                             ),
                           ),
                         ),

@@ -165,9 +165,8 @@ Future<SynchroProjectModel?> showCreateSynchroProjectSheet({
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: primaryInk,
-                      foregroundColor:
-                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      backgroundColor: AppPalette.ctaBg(isDark),
+                      foregroundColor: AppPalette.ctaFg(isDark),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),

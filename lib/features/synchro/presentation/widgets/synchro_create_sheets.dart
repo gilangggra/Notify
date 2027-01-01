@@ -634,8 +634,11 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                                 Text(
                                                   'Preview',
                                                   style: TextStyle(
-                                                    color: AppPalette
-                                                        .synchroBlueFg,
+                                                    color: isDark
+                                                        ? AppPalette
+                                                            .synchroBlueFgDark
+                                                        : AppPalette
+                                                            .synchroBlueFg,
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -1149,10 +1152,8 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                 const SizedBox(width: 8),
                                 FilledButton(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: primaryInk,
-                                    foregroundColor: isDark
-                                        ? AppPalette.synchroBlack
-                                        : Colors.white,
+                                    backgroundColor: AppPalette.ctaBg(isDark),
+                                    foregroundColor: AppPalette.ctaFg(isDark),
                                     minimumSize: const Size(0, 34),
                                     tapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
