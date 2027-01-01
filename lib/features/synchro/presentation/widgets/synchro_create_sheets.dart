@@ -6,6 +6,7 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/domain/synchro_recurrence.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
@@ -54,6 +55,7 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
   SynchroTaskStatus status = initialStatus;
   SynchroPriority priority = SynchroPriority.urgent;
   DateTime dueDate = initialDueDate ?? DateTime.now();
+  SynchroRecurrence recurrence = SynchroRecurrence.none;
   final selectedTags = <String>{
     if (initialTag != null && initialTag.trim().isNotEmpty)
       initialTag.trim()
@@ -254,6 +256,62 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                       ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              _ModalPropRow(
+                                icon: Icons.repeat_rounded,
+                                label: 'Pengulangan',
+                                mutedInk: mutedInk,
+                                child: PopupMenuButton<SynchroRecurrence>(
+                                  tooltip: 'Pilih pola pengulangan',
+                                  onSelected: (v) =>
+                                      setState(() => recurrence = v),
+                                  itemBuilder: (_) => [
+                                    for (final r in SynchroRecurrence.values)
+                                      PopupMenuItem(
+                                        value: r,
+                                        child: Text(r.label),
+                                      ),
+                                  ],
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: recurrence.isRecurring
+                                          ? (isDark
+                                              ? AppPalette.synchroBlueBgDark
+                                              : AppPalette.synchroBlueBg)
+                                          : softFill,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          recurrence.label,
+                                          style: TextStyle(
+                                            color: recurrence.isRecurring
+                                                ? (isDark
+                                                    ? AppPalette
+                                                        .synchroBlueFgDark
+                                                    : AppPalette.synchroBlueFg)
+                                                : primaryInk,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 14,
+                                          color: mutedInk,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -1133,6 +1191,14 @@ Future<SynchroTaskModel?> showCreateSynchroTaskSheet({
                                       dueDate: dueDate,
                                       actorName: actorName,
                                     );
+                                    if (recurrence.isRecurring) {
+                                      await ref
+                                          .read(
+                                            synchroRecurrenceRulesProvider
+                                                .notifier,
+                                          )
+                                          .setTaskRule(created.id, recurrence);
+                                    }
                                     if (pickedAttachmentName != null) {
                                       await repo.addAttachment(
                                         targetType: 'task',
