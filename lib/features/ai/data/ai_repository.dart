@@ -199,8 +199,7 @@ class UnconfiguredAiGateway implements AiGateway {
     String? targetLanguage,
   }) async {
     throw StateError(
-      'AI belum dikonfigurasi. Atur Gemini API Key di Pengaturan AI atau '
-      'deploy Edge Function ai-assistant di Supabase.',
+      'Masuk ke akun Notify untuk menggunakan fitur AI.',
     );
   }
 }

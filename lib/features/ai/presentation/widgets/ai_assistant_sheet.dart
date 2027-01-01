@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/preferences/app_preferences.dart';
@@ -172,15 +173,9 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Notify AI (Gemini)',
+                      'Notify AI',
                       style: theme.textTheme.titleLarge,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Pengaturan Gemini API',
-                    onPressed: () =>
-                        showGeminiApiKeyDialog(context: context, ref: ref),
-                    icon: const Icon(Icons.key_outlined),
                   ),
                 ],
               ),
@@ -194,16 +189,20 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Atur Gemini API Key atau login ke Supabase dengan Edge Function ai-assistant.',
+                            'Masuk ke akun Notify untuk menggunakan fitur AI.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSecondaryContainer,
                             ),
                           ),
                         ),
                         TextButton(
-                          onPressed: () =>
-                              showGeminiApiKeyDialog(context: context, ref: ref),
-                          child: const Text('Atur Key'),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            if (widget.hostContext.mounted) {
+                              widget.hostContext.go('/login');
+                            }
+                          },
+                          child: const Text('Masuk'),
                         ),
                       ],
                     ),

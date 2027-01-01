@@ -318,10 +318,7 @@ class _WorkspaceHomeScreenState extends ConsumerState<WorkspaceHomeScreen> {
     return Scaffold(
       key: _scaffoldKey,
       appBar: buildTabAppBar(),
-      drawer: WorkspaceDrawer(
-        onOpenAiSettings: () =>
-            showGeminiApiKeyDialog(context: context, ref: ref),
-      ),
+      drawer: const WorkspaceDrawer(),
       body: SafeArea(
         child: Column(
           children: [
@@ -680,22 +677,6 @@ class _SettingsTabBody extends ConsumerWidget {
                 ),
                 trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
                 onTap: () => showWorkspaceQaSheet(context: context, ref: ref),
-              ),
-              hairline(),
-              ListTile(
-                leading: _synchroIconBadge(
-                  Icons.key_rounded,
-                  peachBg,
-                  peachFg,
-                ),
-                title: const Text('Pengaturan AI (Gemini)'),
-                subtitle: Text(
-                  'Atur Gemini API Key pribadi (BYOK)',
-                  style: TextStyle(color: mutedInk),
-                ),
-                trailing: Icon(Icons.chevron_right_rounded, color: mutedInk),
-                onTap: () =>
-                    showGeminiApiKeyDialog(context: context, ref: ref),
               ),
             ],
           ),

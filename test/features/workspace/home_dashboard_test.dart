@@ -297,6 +297,11 @@ void main() {
       await tester.tap(find.text('ABC Dashboard').last);
       await tester.pumpAndSettle();
       expect(find.text('Attachment (0)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Subtasks'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Subtasks'), findsOneWidget);
 
       await tester.drag(find.byType(ListView), const Offset(0, -260));

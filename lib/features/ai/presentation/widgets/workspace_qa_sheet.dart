@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
@@ -8,7 +9,6 @@ import 'package:notify/features/ai/application/synchro_ai_actions.dart';
 import 'package:notify/features/ai/application/workspace_qa_service.dart';
 import 'package:notify/features/ai/data/workspace_qa_repository.dart';
 import 'package:notify/features/ai/domain/workspace_qa_models.dart';
-import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
@@ -395,12 +395,6 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
                     onPressed: busy ? null : _indexWorkspace,
                     icon: const Icon(Icons.cloud_upload_outlined),
                   ),
-                IconButton(
-                  tooltip: 'Pengaturan Gemini API',
-                  onPressed: () =>
-                      showGeminiApiKeyDialog(context: context, ref: ref),
-                  icon: const Icon(Icons.key_outlined),
-                ),
               ],
             ),
             Flexible(
@@ -420,7 +414,7 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Atur Gemini API Key atau login Supabase dengan Edge Function workspace-qa.',
+                                  'Masuk ke akun Notify untuk menggunakan Tanya Workspace AI.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color:
                                         theme.colorScheme.onSecondaryContainer,
@@ -428,11 +422,13 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
                                 ),
                               ),
                               TextButton(
-                                onPressed: () => showGeminiApiKeyDialog(
-                                  context: context,
-                                  ref: ref,
-                                ),
-                                child: const Text('Atur Key'),
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  if (widget.hostContext.mounted) {
+                                    widget.hostContext.go('/login');
+                                  }
+                                },
+                                child: const Text('Masuk'),
                               ),
                             ],
                           ),

@@ -8,6 +8,7 @@ import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_analytics_screen.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
@@ -298,6 +299,20 @@ class WorkspaceDrawer extends ConsumerWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       showSynchroInboxSheet(context: context, ref: ref);
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: activeTileShape,
+                    visualDensity: const VisualDensity(vertical: -1),
+                    leading: const Icon(Icons.insights_rounded, size: 19),
+                    title: const Text(
+                      'Statistik',
+                      style: TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      openSynchroAnalyticsScreen(context);
                     },
                   ),
                   ListTile(
