@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
+import 'package:notify/features/ai/application/synchro_ai_actions.dart';
 import 'package:notify/features/ai/application/workspace_qa_service.dart';
 import 'package:notify/features/ai/data/workspace_qa_repository.dart';
 import 'package:notify/features/ai/domain/workspace_qa_models.dart';
@@ -50,16 +51,29 @@ class _WorkspaceQaSheet extends ConsumerStatefulWidget {
 
 class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
   final _questionController = TextEditingController();
+  final _scrollController = ScrollController();
   bool _loading = false;
   bool _indexing = false;
   String? _error;
   String? _statusMessage;
-  WorkspaceQaAnswer? _answer;
+  final List<WorkspaceChatMessage> _messages = [];
 
   @override
   void dispose() {
     _questionController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   List<PageNode> _buildSynchroVirtualPages({
@@ -195,15 +209,21 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
 
   Future<void> _ask([String? preset]) async {
     final question = (preset ?? _questionController.text).trim();
-    if (preset != null) {
-      _questionController.text = preset;
+    if (question.isEmpty) {
+      setState(() => _error = 'Pertanyaan tidak boleh kosong.');
+      return;
     }
 
+    final priorHistory = List<WorkspaceChatMessage>.from(_messages);
+    _questionController.clear();
+
     setState(() {
+      _messages.add(WorkspaceChatMessage(isUser: true, text: question));
       _loading = true;
       _error = null;
       _statusMessage = null;
     });
+    _scrollToBottom();
 
     try {
       final workspace = await ref.read(activeWorkspaceProvider.future);
@@ -225,16 +245,71 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
           meetings: meetings,
         ),
       ];
+      final contextualQuestion = buildMultiTurnQuestionPrompt(
+        question: question,
+        history: priorHistory,
+      );
       final res = await ref.read(workspaceQaServiceProvider).ask(
             workspaceId: workspace.id,
-            question: question,
+            question: contextualQuestion,
             localPages: combinedContext,
           );
       if (!mounted) return;
       setState(() {
-        _answer = res;
+        _messages.add(
+          WorkspaceChatMessage(
+            isUser: false,
+            text: res.answer,
+            sources: res.sources,
+          ),
+        );
         _loading = false;
       });
+      _scrollToBottom();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error is FormatException ? error.message : error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _generateWeeklyDigest() async {
+    setState(() {
+      _messages.add(
+        const WorkspaceChatMessage(
+          isUser: true,
+          text: 'Buat ringkasan progress mingguan workspace ini.',
+        ),
+      );
+      _loading = true;
+      _error = null;
+      _statusMessage = null;
+    });
+    _scrollToBottom();
+
+    try {
+      final projects =
+          ref.read(synchroProjectsProvider).value ??
+              const <SynchroProjectModel>[];
+      final tasks =
+          ref.read(synchroTasksProvider).value ?? const <SynchroTaskModel>[];
+      final meetings =
+          ref.read(synchroMeetingsProvider).value ??
+              const <SynchroMeetingModel>[];
+      final summary =
+          await ref.read(synchroAiActionServiceProvider).generateWeeklySummary(
+                projects: projects,
+                tasks: tasks,
+                meetings: meetings,
+              );
+      if (!mounted) return;
+      setState(() {
+        _messages.add(WorkspaceChatMessage(isUser: false, text: summary));
+        _loading = false;
+      });
+      _scrollToBottom();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -286,182 +361,250 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
           AppSpacing.md,
           MediaQuery.of(context).viewInsets.bottom + AppSpacing.md,
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.question_answer_outlined,
-                    color: theme.colorScheme.primary,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.question_answer_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Tanya Workspace (AI Q&A)',
+                    style: theme.textTheme.titleLarge,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Tanya Workspace (AI Q&A)',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  if (qaService.isCloudIndexSupported)
-                    IconButton(
-                      tooltip: 'Indeks Catatan ke Cloud (pgvector)',
-                      onPressed: busy ? null : _indexWorkspace,
-                      icon: const Icon(Icons.cloud_upload_outlined),
-                    ),
+                ),
+                if (_messages.isNotEmpty)
                   IconButton(
-                    tooltip: 'Pengaturan Gemini API',
-                    onPressed: () =>
-                        showGeminiApiKeyDialog(context: context, ref: ref),
-                    icon: const Icon(Icons.key_outlined),
+                    tooltip: 'Reset Percakapan',
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                              _messages.clear();
+                              _error = null;
+                            }),
+                    icon: const Icon(Icons.delete_sweep_outlined),
                   ),
-                ],
-              ),
-              if (!qaService.isConfigured) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Card(
-                  color: theme.colorScheme.secondaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Atur Gemini API Key atau login Supabase dengan Edge Function workspace-qa.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSecondaryContainer,
-                            ),
+                if (qaService.isCloudIndexSupported)
+                  IconButton(
+                    tooltip: 'Indeks Catatan ke Cloud (pgvector)',
+                    onPressed: busy ? null : _indexWorkspace,
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                  ),
+                IconButton(
+                  tooltip: 'Pengaturan Gemini API',
+                  onPressed: () =>
+                      showGeminiApiKeyDialog(context: context, ref: ref),
+                  icon: const Icon(Icons.key_outlined),
+                ),
+              ],
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!qaService.isConfigured) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Card(
+                        color: theme.colorScheme.secondaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Atur Gemini API Key atau login Supabase dengan Edge Function workspace-qa.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => showGeminiApiKeyDialog(
+                                  context: context,
+                                  ref: ref,
+                                ),
+                                child: const Text('Atur Key'),
+                              ),
+                            ],
                           ),
                         ),
-                        TextButton(
-                          onPressed: () =>
-                              showGeminiApiKeyDialog(context: context, ref: ref),
-                          child: const Text('Atur Key'),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.insights_rounded, size: 16),
+                          label: const Text('Ringkasan Mingguan'),
+                          onPressed: busy ? null : _generateWeeklyDigest,
+                        ),
+                        ActionChip(
+                          label: const Text('Ringkasan proyek'),
+                          onPressed: busy
+                              ? null
+                              : () => _ask('Apa ringkasan proyek di catatan?'),
+                        ),
+                        ActionChip(
+                          label: const Text('Daftar tugas'),
+                          onPressed: busy
+                              ? null
+                              : () => _ask(
+                                    'Apa saja action items atau tugas yang tercatat?',
+                                  ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  ActionChip(
-                    label: const Text('Ringkasan proyek'),
-                    onPressed:
-                        busy ? null : () => _ask('Apa ringkasan proyek di catatan?'),
-                  ),
-                  ActionChip(
-                    label: const Text('Daftar tugas'),
-                    onPressed: busy
-                        ? null
-                        : () => _ask('Apa saja action items atau tugas yang tercatat?'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _questionController,
-                      enabled: !busy,
-                      decoration: const InputDecoration(
-                        hintText: 'Tanya tentang catatan di workspace...',
-                        isDense: true,
-                      ),
-                      onSubmitted: (_) => _ask(),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  FilledButton(
-                    onPressed: busy ? null : () => _ask(),
-                    child: const Text('Tanya'),
-                  ),
-                ],
-              ),
-              if (busy) ...[
-                const SizedBox(height: AppSpacing.md),
-                const LinearProgressIndicator(),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  _indexing
-                      ? 'Mengindeks catatan ke pgvector...'
-                      : 'Mencari catatan & merangkum jawaban...',
-                ),
-              ],
-              if (_statusMessage != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  _statusMessage!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  _error!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ],
-              if (_answer != null && !busy) ...[
-                const SizedBox(height: AppSpacing.md),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
-                    ),
-                  ),
-                  child: SelectableText(
-                    _answer!.answer,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ),
-                if (_answer!.sources.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Sumber Catatan:',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  ..._answer!.sources.map(
-                    (src) => Card(
-                      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.description_outlined, size: 18),
-                        title: Text(
-                          src.pageTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: AppSpacing.sm),
+                    if (_messages.isNotEmpty) ...[
+                      for (final msg in _messages) ...[
+                        Align(
+                          alignment: msg.isUser
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            constraints: BoxConstraints(
+                              maxWidth: msg.isUser ? 340 : 480,
+                            ),
+                            decoration: BoxDecoration(
+                              color: msg.isUser
+                                  ? theme.colorScheme.primaryContainer
+                                  : theme.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              border: Border.all(
+                                color: msg.isUser
+                                    ? theme.colorScheme.primary
+                                        .withValues(alpha: 0.25)
+                                    : theme.colorScheme.outlineVariant,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SelectableText(
+                                  msg.text,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: msg.isUser
+                                        ? theme.colorScheme.onPrimaryContainer
+                                        : null,
+                                  ),
+                                ),
+                                if (!msg.isUser && msg.sources.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Sumber Catatan:',
+                                    style:
+                                        theme.textTheme.labelMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  ...msg.sources.map(
+                                    (src) => Card(
+                                      margin: const EdgeInsets.only(
+                                        bottom: AppSpacing.xs,
+                                      ),
+                                      child: ListTile(
+                                        dense: true,
+                                        leading: const Icon(
+                                          Icons.description_outlined,
+                                          size: 18,
+                                        ),
+                                        title: Text(
+                                          src.pageTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        subtitle: Text(
+                                          src.excerpt,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        trailing: const Icon(
+                                          Icons.open_in_new,
+                                          size: 16,
+                                        ),
+                                        onTap: () => _openSource(src),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
-                        subtitle: Text(
-                          src.excerpt,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.open_in_new, size: 16),
-                        onTap: () => _openSource(src),
+                      ],
+                    ],
+                    if (busy) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      const LinearProgressIndicator(),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _indexing
+                            ? 'Mengindeks catatan ke pgvector...'
+                            : 'Mencari catatan & merangkum jawaban...',
                       ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    if (_statusMessage != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _statusMessage!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _error!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _questionController,
+                    enabled: !busy,
+                    decoration: InputDecoration(
+                      hintText: _messages.isEmpty
+                          ? 'Tanya tentang catatan di workspace...'
+                          : 'Tanya lanjutan...',
+                      isDense: true,
                     ),
+                    onSubmitted: (_) => _ask(),
                   ),
-                ],
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                FilledButton(
+                  onPressed: busy ? null : () => _ask(),
+                  child: const Text('Tanya'),
+                ),
               ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

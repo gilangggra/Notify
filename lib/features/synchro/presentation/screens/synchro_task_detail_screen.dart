@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:notify/core/preferences/app_preferences.dart';
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_subtask_generator_dialog.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
@@ -775,28 +776,74 @@ class _SynchroTaskDetailScreenState
                 ],
               ),
               if (canEdit)
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primaryInk,
-                    foregroundColor:
-                        isDark ? AppPalette.synchroBlack : Colors.white,
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const ValueKey('task_detail_ai_subtasks_button'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark
+                            ? AppPalette.synchroPurpleFgDark
+                            : AppPalette.synchroPurpleFg,
+                        side: BorderSide(
+                          color: (isDark
+                                  ? AppPalette.synchroPurpleFgDark
+                                  : AppPalette.synchroPurpleFg)
+                              .withValues(alpha: 0.45),
+                        ),
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        setState(() => _activeTabIndex = 0);
+                        showAiSubtaskGeneratorDialog(
+                          context: context,
+                          ref: ref,
+                          task: task,
+                          existingSubtasks: subtasks,
+                          defaultSection: _sectionCtrl.text,
+                        );
+                      },
+                      icon: const Icon(Icons.auto_awesome, size: 15),
+                      label: const Text(
+                        'AI Subtask',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _activeTabIndex = 0;
-                      _showSubtaskComposer = true;
-                    });
-                  },
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text(
-                    'New subtask',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primaryInk,
+                        foregroundColor:
+                            isDark ? AppPalette.synchroBlack : Colors.white,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _activeTabIndex = 0;
+                          _showSubtaskComposer = true;
+                        });
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text(
+                        'New subtask',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),
