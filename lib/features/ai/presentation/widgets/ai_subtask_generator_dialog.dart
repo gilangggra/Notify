@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/ai/application/synchro_ai_actions.dart';
-import 'package:notify/features/ai/presentation/widgets/ai_assistant_sheet.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
@@ -85,7 +85,7 @@ class _AiSubtaskGeneratorDialogBodyState
       setState(() {
         _loading = false;
         _error =
-            'AI belum dikonfigurasi. Atur Gemini API Key atau login cloud terlebih dahulu.';
+            'Masuk ke akun Notify untuk menggunakan fitur AI Subtask.';
       });
       return;
     }
@@ -233,15 +233,14 @@ class _AiSubtaskGeneratorDialogBodyState
                   if (!aiConfigured) ...[
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        await showGeminiApiKeyDialog(
-                          context: context,
-                          ref: ref,
-                        );
-                        if (mounted) _generate();
+                      onPressed: () {
+                        widget.onClose();
+                        if (widget.hostContext.mounted) {
+                          widget.hostContext.go('/login');
+                        }
                       },
-                      icon: const Icon(Icons.key_rounded, size: 16),
-                      label: const Text('Atur Gemini API Key'),
+                      icon: const Icon(Icons.login_rounded, size: 16),
+                      label: const Text('Masuk Akun'),
                     ),
                   ],
                 ] else if (_proposals.isNotEmpty) ...[
