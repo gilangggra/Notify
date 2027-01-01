@@ -168,7 +168,48 @@ async function embedText(text: string, geminiKey: string): Promise<number[]> {
   return embedding?.values ?? [];
 }
 
-Deno.serve(async (req) => {
+interface EmbeddingRow {
+  workspace_id: string;
+  page_id: string;
+  chunk_index: number;
+  content_text: string;
+  embedding: string;
+  updated_at: string;
+}
+
+interface SynchroProjectRow {
+  id: string;
+  title: string;
+  description?: string | null;
+  status?: string | null;
+  priority?: string | null;
+  progress?: number | null;
+  due_date?: string | null;
+  tags_json?: unknown;
+}
+
+interface SynchroTaskRow {
+  id: string;
+  title: string;
+  description?: string | null;
+  status?: string | null;
+  priority?: string | null;
+  progress?: number | null;
+  due_date?: string | null;
+  time_slot?: string | null;
+  tags_json?: unknown;
+  assignees_json?: unknown;
+}
+
+interface SynchroMeetingRow {
+  id: string;
+  title: string;
+  meeting_date?: string | null;
+  time_range?: string | null;
+  participants_json?: unknown;
+}
+
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -210,8 +251,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    const body = await req.json();
-    const mode = body.mode ?? 'ask';
+    const body = (await req.json()) as Record<string, unknown>;
+    const mode = String(body.mode ?? 'ask');
 
     if (mode === 'index_page') {
       const workspaceId = String(body.workspace_id ?? '');
@@ -247,7 +288,7 @@ Deno.serve(async (req) => {
       // agar kegagalan Gemini di tengah proses tidak menghapus indeks lama.
       const fullText = `${title}\n\n${contentText}`.trim();
       const chunks = chunkText(fullText);
-      const rows = [];
+      const rows: EmbeddingRow[] = [];
       for (let i = 0; i < chunks.length; i++) {
         const vector = await embedText(chunks[i], geminiKey);
         rows.push({
@@ -262,7 +303,9 @@ Deno.serve(async (req) => {
       if (rows.length > 0) {
         const { error: upsertErr } = await supabase
           .from('page_embeddings')
-          .upsert(rows, { onConflict: 'page_id,chunk_index' });
+          .upsert(rows as unknown as Array<Record<string, unknown>>, {
+            onConflict: 'page_id,chunk_index',
+          });
         if (upsertErr) throw upsertErr;
       }
 
@@ -317,7 +360,11 @@ Deno.serve(async (req) => {
       content_text: string;
     }> = [];
 
-    for (const p of projRes.data ?? []) {
+    const projects = (projRes.data ?? []) as unknown as SynchroProjectRow[];
+    const tasks = (taskRes.data ?? []) as unknown as SynchroTaskRow[];
+    const meetings = (meetRes.data ?? []) as unknown as SynchroMeetingRow[];
+
+    for (const p of projects) {
       const details = [
         `Status: ${formatStatusLabel(p.status)}`,
         `Prioritas: ${formatPriorityLabel(p.priority)}`,
@@ -334,7 +381,7 @@ Deno.serve(async (req) => {
         content_text: `${details.join(' · ')}.`,
       });
     }
-    for (const t of taskRes.data ?? []) {
+    for (const t of tasks) {
       const deadlineText = t.time_slot
         ? `${formatReadableDate(t.due_date)} (${t.time_slot})`
         : formatReadableDate(t.due_date);
@@ -356,7 +403,7 @@ Deno.serve(async (req) => {
         content_text: `${details.join(' · ')}.`,
       });
     }
-    for (const m of meetRes.data ?? []) {
+    for (const m of meetings) {
       const details = [
         `Tanggal: ${formatReadableDate(m.meeting_date)}${m.time_range ? ` (${m.time_range})` : ''}`,
       ];

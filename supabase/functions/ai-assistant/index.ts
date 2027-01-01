@@ -75,7 +75,7 @@ function buildPrompt(params: {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const payload = await req.json();
+    const payload = (await req.json()) as Record<string, unknown>;
     const rawAction = String(payload.action ?? 'custom');
     if (!VALID_ACTIONS.has(rawAction as AiAction)) {
       return new Response(
@@ -131,8 +131,14 @@ Deno.serve(async (req) => {
     const prompt = buildPrompt({
       action: rawAction as AiAction,
       contextText: String(payload.context_text ?? ''),
-      customPrompt: payload.custom_prompt,
-      targetLanguage: payload.target_language,
+      customPrompt:
+        typeof payload.custom_prompt === 'string'
+          ? payload.custom_prompt
+          : undefined,
+      targetLanguage:
+        typeof payload.target_language === 'string'
+          ? payload.target_language
+          : undefined,
     });
 
     if (!prompt || !prompt.trim()) {
