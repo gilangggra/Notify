@@ -28,6 +28,15 @@ const VALID_ACTIONS = new Set<AiAction>([
   'custom',
 ]);
 
+const AI_ASSISTANT_SYSTEM_INSTRUCTION = [
+  'Anda adalah Notify AI, asisten penulisan dan produktivitas profesional.',
+  'Aturan format jawaban:',
+  '- Langsung berikan hasil inti tanpa kalimat pembuka/penutup basa-basi seperti "Tentu, berikut hasilnya" atau "Semoga membantu".',
+  '- Gunakan struktur Markdown yang rapi, ringkas, dan mudah dipindai (heading ### bila perlu, bullet -, **tebal** untuk poin kunci, checklist - [ ] untuk daftar tugas).',
+  '- Pertahankan nada profesional, jelas, dan alami sesuai bahasa konteks atau permintaan pengguna.',
+  '- Jika instruksi pengguna meminta format ketat tertentu (misalnya hanya daftar bernomor), ikuti format tersebut secara persis.',
+].join('\n');
+
 function buildPrompt(params: {
   action: AiAction;
   contextText: string;
@@ -39,27 +48,34 @@ function buildPrompt(params: {
 
   switch (action) {
     case 'summarize':
-      return `Ringkas catatan berikut dalam poin-poin Markdown yang jelas dan padat (gunakan bahasa yang sama dengan catatan):\n\n${body}`;
+      return [
+        'Ringkas catatan berikut secara profesional dan mudah dipindai (gunakan bahasa yang sama dengan catatan):',
+        '- Mulai dengan 1 kalimat ringkasan inti.',
+        '- Lanjutkan dengan bagian "### Poin Utama" berisi 3-6 bullet dengan **kata kunci tebal**.',
+        '- Jika ada keputusan atau tindak lanjut penting, tambahkan bagian "### Tindak Lanjut".',
+        '',
+        body,
+      ].join('\n');
     case 'rewrite':
-      return `Perbaiki tata bahasa, struktur, dan kejelasan tulisan berikut tanpa mengubah maksud aslinya. Kembalikan dalam Markdown:\n\n${body}`;
+      return `Perbaiki tata bahasa, alur, dan kejelasan tulisan berikut agar terdengar lebih profesional dan enak dibaca tanpa mengubah maksud aslinya. Kembalikan langsung versi hasil perbaikan dalam Markdown bersih:\n\n${body}`;
     case 'continue_writing':
-      return `Lanjutkan tulisan berikut secara alami dan relevan (2-4 paragraf atau poin yang cocok). Kembalikan hanya kelanjutannya dalam Markdown:\n\n${body}`;
+      return `Lanjutkan tulisan berikut secara alami, koheren, dan relevan (2-4 paragraf atau poin yang sesuai nada tulisan). Kembalikan hanya bagian lanjutannya dalam Markdown bersih:\n\n${body}`;
     case 'checklist':
-      return `Ekstrak action items dari catatan berikut menjadi daftar checklist Markdown (- [ ] ...):\n\n${body}`;
+      return `Ekstrak seluruh action items konkret dari catatan berikut menjadi daftar checklist Markdown (- [ ] ...) yang singkat, diawali kata kerja aktif, dan langsung bisa dikerjakan:\n\n${body}`;
     case 'translate': {
       const lang = (targetLanguage ?? 'Inggris').trim() || 'Inggris';
-      return `Terjemahkan catatan berikut ke bahasa ${lang} secara alami dengan tetap mempertahankan struktur Markdown:\n\n${body}`;
+      return `Terjemahkan catatan berikut ke bahasa ${lang} secara alami dan profesional dengan tetap mempertahankan struktur Markdown:\n\n${body}`;
     }
     case 'custom': {
       const prompt = (customPrompt ?? '').trim();
       return body.length > 0
-        ? `Instruksi pengguna: ${prompt}\n\nKonteks catatan:\n${body}`
+        ? `Instruksi pengguna:\n${prompt}\n\nKonteks:\n${body}`
         : prompt;
     }
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -101,7 +117,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const payload = await req.json();
+    const payload = (await req.json()) as Record<string, unknown>;
     const rawAction = String(payload.action ?? 'custom');
     if (!VALID_ACTIONS.has(rawAction as AiAction)) {
       return new Response(
@@ -115,8 +131,14 @@ Deno.serve(async (req) => {
     const prompt = buildPrompt({
       action: rawAction as AiAction,
       contextText: String(payload.context_text ?? ''),
-      customPrompt: payload.custom_prompt,
-      targetLanguage: payload.target_language,
+      customPrompt:
+        typeof payload.custom_prompt === 'string'
+          ? payload.custom_prompt
+          : undefined,
+      targetLanguage:
+        typeof payload.target_language === 'string'
+          ? payload.target_language
+          : undefined,
     });
 
     if (!prompt || !prompt.trim()) {
@@ -132,6 +154,9 @@ Deno.serve(async (req) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: AI_ASSISTANT_SYSTEM_INSTRUCTION }],
+          },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
         }),
       },

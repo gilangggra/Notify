@@ -770,7 +770,8 @@ class _ModernBottomBar extends StatelessWidget {
         isDark ? AppPalette.secondaryLabelDark : AppPalette.secondaryLabelLight;
     final separatorColor =
         isDark ? AppPalette.separatorDark : AppPalette.separatorLight;
-    final barBg = isDark ? AppPalette.cardBgDark : AppPalette.cardBgLight;
+    final barBg =
+        isDark ? AppPalette.synchroSidebarDark : AppPalette.cardBgLight;
 
     Widget buildNavItem({
       required WorkspaceTab tab,
@@ -812,10 +813,10 @@ class _ModernBottomBar extends StatelessWidget {
                   const SizedBox(height: 3),
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    width: selected ? 16 : 0,
+                    width: selected ? 18 : 0,
                     height: 2.5,
                     decoration: BoxDecoration(
-                      color: primaryInk,
+                      color: isDark ? AppPalette.synchroOrange : primaryInk,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                   ),
@@ -841,7 +842,9 @@ class _ModernBottomBar extends StatelessWidget {
               child: CustomPaint(
                 painter: _NotchedBottomBarPainter(
                   backgroundColor: barBg,
-                  borderColor: separatorColor.withValues(alpha: 0.45),
+                  borderColor: separatorColor.withValues(
+                    alpha: isDark ? 0.9 : 0.45,
+                  ),
                   isDark: isDark,
                 ),
                 child: Row(
@@ -909,12 +912,11 @@ class _ModernBottomBar extends StatelessWidget {
                           height: 54,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: primaryInk,
+                            color: AppPalette.ctaBg(isDark),
                           ),
                           child: Icon(
                             Icons.add_rounded,
-                            color:
-                                isDark ? AppPalette.synchroBlack : Colors.white,
+                            color: AppPalette.ctaFg(isDark),
                             size: 28,
                           ),
                         ),

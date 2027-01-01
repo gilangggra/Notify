@@ -264,8 +264,10 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     Container(
                       width: 7,
                       height: 7,
-                      decoration: const BoxDecoration(
-                        color: AppPalette.synchroGreenFg,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppPalette.synchroGreenFgDark
+                            : AppPalette.synchroGreenFg,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -292,9 +294,8 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                       const SizedBox(width: 8),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: primaryInk,
-                          foregroundColor:
-                              isDark ? AppPalette.synchroBlack : Colors.white,
+                          backgroundColor: AppPalette.ctaBg(isDark),
+                          foregroundColor: AppPalette.ctaFg(isDark),
                           minimumSize: const Size(0, 34),
                           padding: const EdgeInsets.symmetric(horizontal: 11),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -520,10 +521,14 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: popupFilterCount > 0 ? primaryInk : cardBg,
+                      color: popupFilterCount > 0
+                          ? AppPalette.ctaBg(isDark)
+                          : (isDark ? AppPalette.synchroSoftFillDark : cardBg),
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
-                        color: popupFilterCount > 0 ? primaryInk : borderColor,
+                        color: popupFilterCount > 0
+                            ? AppPalette.ctaBg(isDark)
+                            : borderColor,
                       ),
                     ),
                     child: Row(
@@ -533,7 +538,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                           Icons.tune_rounded,
                           size: 16,
                           color: popupFilterCount > 0
-                              ? (isDark ? AppPalette.synchroBlack : Colors.white)
+                              ? AppPalette.ctaFg(isDark)
                               : primaryInk,
                         ),
                         if (popupFilterCount > 0) ...[
@@ -541,9 +546,7 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                           Text(
                             '$popupFilterCount',
                             style: TextStyle(
-                              color: isDark
-                                  ? AppPalette.synchroBlack
-                                  : Colors.white,
+                              color: AppPalette.ctaFg(isDark),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1047,10 +1050,8 @@ class _SynchroMyTasksTabViewState extends ConsumerState<SynchroMyTasksTabView> {
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: primaryInk,
-                            foregroundColor: isDark
-                                ? AppPalette.synchroBlack
-                                : Colors.white,
+                            backgroundColor: AppPalette.ctaBg(isDark),
+                            foregroundColor: AppPalette.ctaFg(isDark),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -1189,17 +1190,15 @@ class _QuickFilterPill extends StatelessWidget {
     final Color border;
 
     if (selected) {
-      bg = accentDanger ? dangerFg : primaryInk;
-      fg = accentDanger
-          ? Colors.white
-          : (isDark ? AppPalette.synchroBlack : Colors.white);
+      bg = accentDanger ? dangerFg : AppPalette.ctaBg(isDark);
+      fg = Colors.white;
       border = bg;
     } else if (accentDanger) {
       bg = dangerBg;
       fg = dangerFg;
       border = dangerFg.withValues(alpha: 0.35);
     } else {
-      bg = cardBg;
+      bg = isDark ? AppPalette.synchroCardElevatedDark : cardBg;
       fg = primaryInk;
       border = borderColor;
     }

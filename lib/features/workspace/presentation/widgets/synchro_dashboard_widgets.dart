@@ -339,7 +339,9 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: summary.totalCount > 0
-                              ? AppPalette.synchroPeachBg
+                              ? (isDark
+                                  ? AppPalette.synchroPeachBgDark
+                                  : AppPalette.synchroPeachBg)
                               : softFill,
                           borderRadius: BorderRadius.circular(6),
                         ),
@@ -347,7 +349,9 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                           progressText,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: summary.totalCount > 0
-                                ? AppPalette.synchroPeachFg
+                                ? (isDark
+                                    ? AppPalette.synchroPeachFgDark
+                                    : AppPalette.synchroPeachFg)
                                 : mutedInk,
                             fontWeight: FontWeight.w600,
                             fontSize: 11,
@@ -393,7 +397,8 @@ class SynchroTodayProjectsSection extends StatelessWidget {
                   if (canEdit)
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: primaryInk,
+                        backgroundColor: AppPalette.ctaBg(isDark),
+                        foregroundColor: AppPalette.ctaFg(isDark),
                         minimumSize:
                             const Size(0, SynchroControlSizes.compactHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -479,8 +484,7 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg =
-        isDark ? AppPalette.synchroCardDark : AppPalette.synchroCardLight;
+    final cardBg = AppPalette.elevatedCard(isDark);
     final borderColor =
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final primaryInk =
@@ -571,7 +575,9 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
                         backgroundColor: isDark
                             ? AppPalette.synchroBarTrackDark
                             : AppPalette.synchroBarTrackLight,
-                        valueColor: AlwaysStoppedAnimation<Color>(primaryInk),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isDark ? AppPalette.synchroAccentDark : primaryInk,
+                        ),
                       ),
                     ),
                   ),
@@ -597,23 +603,23 @@ class _SynchroProjectCarouselCard extends StatelessWidget {
                     maxVisible: 3,
                   ),
                   const Spacer(),
-                  Icon(Icons.sms_outlined, size: 14, color: primaryInk),
+                  Icon(Icons.sms_outlined, size: 14, color: mutedInk),
                   const SizedBox(width: 4),
                   Text(
                     '$commentCount',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: primaryInk,
+                      color: mutedInk,
                       fontWeight: FontWeight.w500,
                       fontSize: 11,
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Icon(Icons.link_rounded, size: 15, color: primaryInk),
+                  Icon(Icons.link_rounded, size: 15, color: mutedInk),
                   const SizedBox(width: 4),
                   Text(
                     '$attachmentCount',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: primaryInk,
+                      color: mutedInk,
                       fontWeight: FontWeight.w500,
                       fontSize: 11,
                     ),
@@ -655,6 +661,7 @@ class SynchroKpiGrid extends StatelessWidget {
     final completedCount =
         tasks.where((t) => t.status == SynchroTaskStatus.done).length;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Row(
@@ -664,7 +671,8 @@ class SynchroKpiGrid extends StatelessWidget {
                 label: 'Total Projects',
                 value: '$activeProjects',
                 caption: 'Proyek Aktif',
-                accentColor: AppPalette.synchroBlueFg,
+                accentColor:
+                    isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
                 onTap: () => onTapKpiFilter(null),
               ),
             ),
@@ -688,7 +696,9 @@ class SynchroKpiGrid extends StatelessWidget {
                 label: 'In Progress',
                 value: '$inProgressCount',
                 caption: 'Sedang Berjalan',
-                accentColor: AppPalette.synchroPurpleFg,
+                accentColor: isDark
+                    ? AppPalette.synchroPurpleFgDark
+                    : AppPalette.synchroPurpleFg,
                 onTap: () => onTapKpiFilter(SynchroTaskStatus.inProgress),
               ),
             ),
@@ -698,7 +708,9 @@ class SynchroKpiGrid extends StatelessWidget {
                 label: 'Completed',
                 value: '$completedCount',
                 caption: 'Tugas Selesai',
-                accentColor: AppPalette.synchroGreenFg,
+                accentColor: isDark
+                    ? AppPalette.synchroGreenFgDark
+                    : AppPalette.synchroGreenFg,
                 onTap: () => onTapKpiFilter(SynchroTaskStatus.done),
               ),
             ),
@@ -1578,9 +1590,14 @@ class _SynchroMilestoneTrackerCardState
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppPalette.synchroBlack,
+                      color: isDark
+                          ? AppPalette.synchroSoftFillDark
+                          : AppPalette.synchroBlack,
                       borderRadius: BorderRadius.circular(8),
-                      boxShadow: AppShadows.card(false),
+                      border: isDark
+                          ? Border.all(color: AppPalette.synchroBorderDark)
+                          : null,
+                      boxShadow: AppShadows.card(isDark),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1597,8 +1614,10 @@ class _SynchroMilestoneTrackerCardState
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(
-                            color: AppPalette.synchroGreenFg,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppPalette.synchroGreenFgDark
+                                : AppPalette.synchroGreenFg,
                             shape: BoxShape.circle,
                           ),
                         ),

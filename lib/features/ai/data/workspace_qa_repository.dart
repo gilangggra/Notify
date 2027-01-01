@@ -165,8 +165,11 @@ class LocalRagWorkspaceQaGateway implements WorkspaceQaGateway {
       action: AiAction.custom,
       contextText: contextBuffer.toString(),
       customPrompt:
-          'Jawab pertanyaan berikut secara akurat hanya berdasarkan catatan workspace di atas. '
-          'Sebutkan judul halaman sumbernya bila relevan.\n\nPertanyaan: $question',
+          'Jawab pertanyaan berikut secara akurat, profesional, dan mudah dipindai '
+          'dalam bahasa Indonesia berdasarkan catatan workspace di atas. '
+          'Awali dengan jawaban langsung 1-2 kalimat, lalu gunakan bullet (-) dengan '
+          'label **tebal** jika ada beberapa poin, serta sebutkan judul halaman sumbernya '
+          'secara alami tanpa kalimat basa-basi pembuka/penutup.\n\nPertanyaan: $question',
     );
 
     return WorkspaceQaAnswer(

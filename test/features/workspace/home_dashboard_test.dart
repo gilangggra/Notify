@@ -449,7 +449,7 @@ void main() {
       await tester.tap(find.byTooltip('Tambah ke To-do'));
       await tester.pumpAndSettle();
       expect(find.text('Create Task'), findsWidgets);
-      expect(find.text('Collaborators'), findsOneWidget);
+      expect(find.text('Opsi Lanjutan'), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

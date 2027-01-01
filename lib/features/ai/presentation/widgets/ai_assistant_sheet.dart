@@ -9,6 +9,7 @@ import 'package:notify/features/synchro/presentation/widgets/synchro_style_token
 import 'package:notify/core/widgets/text_prompt_dialog.dart';
 import 'package:notify/features/ai/application/ai_service.dart';
 import 'package:notify/features/ai/domain/ai_models.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_formatted_response.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
@@ -290,7 +291,7 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
               if (_resultText != null && !_loading) ...[
                 const SizedBox(height: AppSpacing.md),
                 Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest
                         .withValues(alpha: 0.4),
@@ -299,9 +300,29 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                       color: theme.colorScheme.outlineVariant,
                     ),
                   ),
-                  child: SelectableText(
-                    _resultText!,
-                    style: theme.textTheme.bodyMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_awesome,
+                            size: 14,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Hasil Notify AI',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      AiFormattedResponse(text: _resultText!),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),

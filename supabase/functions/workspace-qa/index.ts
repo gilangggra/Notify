@@ -11,6 +11,126 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+function formatReadableDate(value: unknown): string {
+  if (value === null || value === undefined) return 'Belum dijadwalkan';
+  const raw = String(value).trim();
+  if (!raw) return 'Belum dijadwalkan';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  const day = parsed.getUTCDate();
+  const month = MONTHS_ID[parsed.getUTCMonth()] ?? '';
+  const year = parsed.getUTCFullYear();
+  return `${day} ${month} ${year}`;
+}
+
+function formatStatusLabel(value: unknown): string {
+  const key = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  switch (key) {
+    case 'todo':
+    case 'to_do':
+    case 'to-do':
+      return 'To-do';
+    case 'in_progress':
+    case 'inprogress':
+    case 'in-progress':
+      return 'In Progress';
+    case 'review':
+    case 'in_review':
+    case 'in-review':
+      return 'In Review';
+    case 'done':
+    case 'completed':
+      return 'Selesai';
+    case 'on_hold':
+    case 'paused':
+      return 'Tertunda';
+    default:
+      return key ? key.replace(/[_-]+/g, ' ') : 'To-do';
+  }
+}
+
+function formatPriorityLabel(value: unknown): string {
+  const key = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  switch (key) {
+    case 'urgent':
+      return 'Urgent';
+    case 'high':
+      return 'Tinggi';
+    case 'medium':
+      return 'Menengah';
+    case 'normal':
+    case 'low':
+      return 'Normal';
+    default:
+      return key ? key.replace(/[_-]+/g, ' ') : 'Normal';
+  }
+}
+
+function formatJsonList(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let items: unknown[] = [];
+  if (Array.isArray(value)) {
+    items = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === '[]' || trimmed === 'null') return '';
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        items = parsed;
+      } else {
+        return trimmed;
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+  const labels = items
+    .map((item) => {
+      if (typeof item === 'string') return item.trim();
+      if (item && typeof item === 'object') {
+        const obj = item as Record<string, unknown>;
+        return String(obj.name ?? obj.label ?? obj.email ?? '').trim();
+      }
+      return '';
+    })
+    .filter((label) => label.length > 0);
+  return labels.join(', ');
+}
+
+const WORKSPACE_QA_SYSTEM_INSTRUCTION = [
+  'Anda adalah Notify AI, asisten produktivitas profesional untuk workspace Notify.',
+  'Gaya komunikasi: bahasa Indonesia yang ringkas, sopan, terstruktur, dan langsung ke inti tanpa basa-basi pembuka/penutup seperti "Tentu, berikut..." atau "Semoga membantu".',
+  'Format jawaban menggunakan Markdown bersih agar mudah dipindai:',
+  '- Awali dengan ringkasan langsung 1-2 kalimat yang menjawab pertanyaan inti.',
+  '- Gunakan heading singkat (###) hanya bila ada lebih dari satu kelompok informasi.',
+  '- Gunakan bullet (-) dengan label **tebal** untuk daftar proyek, tugas, atau jadwal rapat.',
+  '- Gunakan daftar bernomor (1., 2., 3.) bila menyarankan langkah tindak lanjut.',
+  'Aturan ketat:',
+  '- DILARANG menampilkan kode internal atau format mentah seperti JSON array (["..."]), status snake_case (in_progress), timestamp ISO (2026-05-01T00:00:00Z), atau tag referensi teknis ([S1], [P1], task:id).',
+  '- Sebutkan nama proyek, tugas, rapat, atau halaman secara alami.',
+  '- Jawab hanya berdasarkan konteks workspace yang tersedia; jika tidak ada data yang cocok, sampaikan dengan jujur dan singkat.',
+].join('\n');
+
 function chunkText(text: string, maxChars = 1200): string[] {
   const clean = text.trim();
   if (!clean) return [];
@@ -48,7 +168,48 @@ async function embedText(text: string, geminiKey: string): Promise<number[]> {
   return embedding?.values ?? [];
 }
 
-Deno.serve(async (req) => {
+interface EmbeddingRow {
+  workspace_id: string;
+  page_id: string;
+  chunk_index: number;
+  content_text: string;
+  embedding: string;
+  updated_at: string;
+}
+
+interface SynchroProjectRow {
+  id: string;
+  title: string;
+  description?: string | null;
+  status?: string | null;
+  priority?: string | null;
+  progress?: number | null;
+  due_date?: string | null;
+  tags_json?: unknown;
+}
+
+interface SynchroTaskRow {
+  id: string;
+  title: string;
+  description?: string | null;
+  status?: string | null;
+  priority?: string | null;
+  progress?: number | null;
+  due_date?: string | null;
+  time_slot?: string | null;
+  tags_json?: unknown;
+  assignees_json?: unknown;
+}
+
+interface SynchroMeetingRow {
+  id: string;
+  title: string;
+  meeting_date?: string | null;
+  time_range?: string | null;
+  participants_json?: unknown;
+}
+
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -90,8 +251,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    const body = await req.json();
-    const mode = body.mode ?? 'ask';
+    const body = (await req.json()) as Record<string, unknown>;
+    const mode = String(body.mode ?? 'ask');
 
     if (mode === 'index_page') {
       const workspaceId = String(body.workspace_id ?? '');
@@ -127,7 +288,7 @@ Deno.serve(async (req) => {
       // agar kegagalan Gemini di tengah proses tidak menghapus indeks lama.
       const fullText = `${title}\n\n${contentText}`.trim();
       const chunks = chunkText(fullText);
-      const rows = [];
+      const rows: EmbeddingRow[] = [];
       for (let i = 0; i < chunks.length; i++) {
         const vector = await embedText(chunks[i], geminiKey);
         rows.push({
@@ -142,7 +303,9 @@ Deno.serve(async (req) => {
       if (rows.length > 0) {
         const { error: upsertErr } = await supabase
           .from('page_embeddings')
-          .upsert(rows, { onConflict: 'page_id,chunk_index' });
+          .upsert(rows as unknown as Array<Record<string, unknown>>, {
+            onConflict: 'page_id,chunk_index',
+          });
         if (upsertErr) throw upsertErr;
       }
 
@@ -197,25 +360,59 @@ Deno.serve(async (req) => {
       content_text: string;
     }> = [];
 
-    for (const p of projRes.data ?? []) {
+    const projects = (projRes.data ?? []) as unknown as SynchroProjectRow[];
+    const tasks = (taskRes.data ?? []) as unknown as SynchroTaskRow[];
+    const meetings = (meetRes.data ?? []) as unknown as SynchroMeetingRow[];
+
+    for (const p of projects) {
+      const details = [
+        `Status: ${formatStatusLabel(p.status)}`,
+        `Prioritas: ${formatPriorityLabel(p.priority)}`,
+        `Progress: ${p.progress ?? 0}%`,
+        `Deadline: ${formatReadableDate(p.due_date)}`,
+      ];
+      const tags = formatJsonList(p.tags_json);
+      if (tags) details.push(`Tag: ${tags}`);
+      const desc = String(p.description ?? '').trim();
+      if (desc) details.push(`Deskripsi: ${desc}`);
       synchroDocs.push({
         page_id: `project:${p.id}`,
         page_title: `Proyek: ${p.title}`,
-        content_text: `Status: ${p.status}. Prioritas: ${p.priority}. Progress: ${p.progress}%. Deadline: ${p.due_date}. Tags: ${p.tags_json}. ${p.description ?? ''}`.trim(),
+        content_text: `${details.join(' · ')}.`,
       });
     }
-    for (const t of taskRes.data ?? []) {
+    for (const t of tasks) {
+      const deadlineText = t.time_slot
+        ? `${formatReadableDate(t.due_date)} (${t.time_slot})`
+        : formatReadableDate(t.due_date);
+      const details = [
+        `Status: ${formatStatusLabel(t.status)}`,
+        `Prioritas: ${formatPriorityLabel(t.priority)}`,
+        `Progress: ${t.progress ?? 0}%`,
+        `Deadline: ${deadlineText}`,
+      ];
+      const assignees = formatJsonList(t.assignees_json);
+      if (assignees) details.push(`Penanggung jawab: ${assignees}`);
+      const tags = formatJsonList(t.tags_json);
+      if (tags) details.push(`Tag: ${tags}`);
+      const desc = String(t.description ?? '').trim();
+      if (desc) details.push(`Deskripsi: ${desc}`);
       synchroDocs.push({
         page_id: `task:${t.id}`,
         page_title: `Task: ${t.title}`,
-        content_text: `Status: ${t.status}. Prioritas: ${t.priority}. Progress: ${t.progress}%. Deadline: ${t.due_date}${t.time_slot ? ` (${t.time_slot})` : ''}. Assignee: ${t.assignees_json}. Tags: ${t.tags_json}. ${t.description ?? ''}`.trim(),
+        content_text: `${details.join(' · ')}.`,
       });
     }
-    for (const m of meetRes.data ?? []) {
+    for (const m of meetings) {
+      const details = [
+        `Tanggal: ${formatReadableDate(m.meeting_date)}${m.time_range ? ` (${m.time_range})` : ''}`,
+      ];
+      const participants = formatJsonList(m.participants_json);
+      if (participants) details.push(`Peserta: ${participants}`);
       synchroDocs.push({
         page_id: `meeting:${m.id}`,
         page_title: `Meeting: ${m.title}`,
-        content_text: `Tanggal: ${m.meeting_date} (${m.time_range}). Peserta: ${m.participants_json}.`.trim(),
+        content_text: `${details.join(' · ')}.`,
       });
     }
 
@@ -273,19 +470,16 @@ Deno.serve(async (req) => {
     ];
 
     const contextSections = [
-      ...pickedSynchro.map(
-        (d, idx) => `[S${idx + 1}] ${d.page_title}:\n${d.content_text}`,
-      ),
+      ...pickedSynchro.map((d) => `${d.page_title}\n${d.content_text}`),
       ...pageMatches.map(
-        (m, idx) =>
-          `[P${idx + 1}] Halaman "${m.page_title}":\n${m.content_text}`,
+        (m) => `Halaman "${m.page_title}"\n${m.content_text}`,
       ),
     ];
     const contextBlock = contextSections.join('\n\n---\n\n');
 
     const prompt = contextBlock
-      ? `Jawab pertanyaan pengguna secara akurat dalam bahasa Indonesia berdasarkan data proyek, tugas, rapat, dan catatan workspace berikut. Sebutkan judul proyek/tugas/halaman sumbernya jika relevan.\n\nKonteks Workspace:\n${contextBlock}\n\nPertanyaan: ${question}`
-      : `Workspace ini belum memiliki proyek, tugas, rapat, atau catatan yang tercatat untuk menjawab pertanyaan: "${question}". Jawab dengan jujur dan singkat dalam bahasa Indonesia.`;
+      ? `Konteks Workspace:\n${contextBlock}\n\nPertanyaan Pengguna:\n${question}`
+      : `Workspace ini belum memiliki proyek, tugas, rapat, atau catatan yang tersimpan.\n\nPertanyaan Pengguna:\n${question}\n\nJelaskan dengan singkat, sopan, dan jujur bahwa data belum tersedia, lalu beri 1 saran langkah praktis.`;
 
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
@@ -293,6 +487,9 @@ Deno.serve(async (req) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: WORKSPACE_QA_SYSTEM_INSTRUCTION }],
+          },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
         }),
       },

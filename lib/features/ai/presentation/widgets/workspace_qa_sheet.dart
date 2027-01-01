@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:notify/features/ai/application/synchro_ai_actions.dart';
 import 'package:notify/features/ai/application/workspace_qa_service.dart';
 import 'package:notify/features/ai/data/workspace_qa_repository.dart';
 import 'package:notify/features/ai/domain/workspace_qa_models.dart';
+import 'package:notify/features/ai/presentation/widgets/ai_formatted_response.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
@@ -490,14 +492,79 @@ class _WorkspaceQaSheetState extends ConsumerState<_WorkspaceQaSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SelectableText(
-                                  msg.text,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: msg.isUser
-                                        ? theme.colorScheme.onPrimaryContainer
-                                        : null,
+                                if (!msg.isUser) ...[
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.auto_awesome,
+                                        size: 14,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Notify AI',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: () async {
+                                          await Clipboard.setData(
+                                            ClipboardData(text: msg.text),
+                                          );
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content:
+                                                  Text('Jawaban AI disalin'),
+                                            ),
+                                          );
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.copy_rounded,
+                                                size: 13,
+                                                color: theme.colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Salin',
+                                                style: theme
+                                                    .textTheme.labelSmall
+                                                    ?.copyWith(
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
+                                  const SizedBox(height: 6),
+                                  AiFormattedResponse(text: msg.text),
+                                ] else
+                                  SelectableText(
+                                    msg.text,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
+                                    ),
+                                  ),
                                 if (!msg.isUser && msg.sources.isNotEmpty) ...[
                                   const SizedBox(height: AppSpacing.sm),
                                   Text(

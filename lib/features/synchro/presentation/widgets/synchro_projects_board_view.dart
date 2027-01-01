@@ -364,8 +364,12 @@ class _SynchroProjectsBoardViewState
                                   height: 18,
                                   decoration: BoxDecoration(
                                     color: activeProject.isFavorite
-                                        ? AppPalette.synchroPeachBg
-                                        : AppPalette.synchroBlueBg,
+                                        ? (isDark
+                                            ? AppPalette.synchroPeachBgDark
+                                            : AppPalette.synchroPeachBg)
+                                        : (isDark
+                                            ? AppPalette.synchroBlueBgDark
+                                            : AppPalette.synchroBlueBg),
                                     borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: Icon(
@@ -374,8 +378,12 @@ class _SynchroProjectsBoardViewState
                                         : Icons.grid_view_rounded,
                                     size: 12,
                                     color: activeProject.isFavorite
-                                        ? AppPalette.synchroPeachFg
-                                        : AppPalette.synchroBlueFg,
+                                        ? (isDark
+                                            ? AppPalette.synchroPeachFgDark
+                                            : AppPalette.synchroPeachFg)
+                                        : (isDark
+                                            ? AppPalette.synchroBlueFgDark
+                                            : AppPalette.synchroBlueFg),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -508,9 +516,8 @@ class _SynchroProjectsBoardViewState
                     if (widget.canEdit)
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: primaryInk,
-                          foregroundColor:
-                              isDark ? AppPalette.synchroBlack : Colors.white,
+                          backgroundColor: AppPalette.ctaBg(isDark),
+                          foregroundColor: AppPalette.ctaFg(isDark),
                           minimumSize: const Size(0, 34),
                           padding: const EdgeInsets.symmetric(horizontal: 11),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,

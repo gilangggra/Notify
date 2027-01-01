@@ -154,9 +154,8 @@ class WorkspaceDrawer extends ConsumerWidget {
                   message: 'Create Task',
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: primaryInk,
-                      foregroundColor:
-                          isDark ? AppPalette.synchroBlack : Colors.white,
+                      backgroundColor: AppPalette.ctaBg(isDark),
+                      foregroundColor: AppPalette.ctaFg(isDark),
                       minimumSize: const Size(double.infinity, 36),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -237,13 +236,17 @@ class WorkspaceDrawer extends ConsumerWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppPalette.synchroPeachBg,
+                              color: isDark
+                                  ? AppPalette.synchroPeachBgDark
+                                  : AppPalette.synchroPeachBg,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               '$synchroTasksCount',
-                              style: const TextStyle(
-                                color: AppPalette.synchroPeachFg,
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppPalette.synchroPeachFgDark
+                                    : AppPalette.synchroPeachFg,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -488,15 +491,21 @@ class WorkspaceDrawer extends ConsumerWidget {
                       dense: true,
                       shape: activeTileShape,
                       visualDensity: VisualDensity.compact,
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.logout_outlined,
-                        color: AppPalette.synchroRedFg,
+                        color: isDark
+                            ? AppPalette.synchroRedFgDark
+                            : AppPalette.synchroRedFg,
                       ),
                       title: Text(
                         'Keluar (${currentUser.email})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppPalette.synchroRedFg),
+                        style: TextStyle(
+                          color: isDark
+                              ? AppPalette.synchroRedFgDark
+                              : AppPalette.synchroRedFg,
+                        ),
                       ),
                       onTap: () async {
                         final confirmed = await showSynchroConfirmDialog(

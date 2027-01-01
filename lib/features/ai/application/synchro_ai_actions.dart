@@ -241,10 +241,15 @@ class SynchroAiActionService {
       action: AiAction.custom,
       contextText: summaryContext,
       customPrompt:
-          'Buat Ringkasan Progress Mingguan yang ringkas, terstruktur, dan actionable '
-          'dalam bahasa Indonesia berdasarkan data workspace di atas. Sertakan: '
-          '(1) Capaian & Persentase Selesai, (2) Risiko / Bottleneck (tugas terlambat atau urgent), '
-          'dan (3) 3 Rekomendasi Fokus Prioritas berikutnya.',
+          'Buat Ringkasan Progress Mingguan yang profesional, ringkas, dan mudah dipindai '
+          'dalam bahasa Indonesia berdasarkan data workspace di atas. Langsung ke isi tanpa '
+          'kalimat basa-basi pembuka/penutup. Gunakan format Markdown bersih dengan struktur:\n'
+          '### Ringkasan Eksekutif\n'
+          '- 2-3 poin singkat dengan **angka capaian & persentase selesai** ditebalkan.\n'
+          '### Risiko & Bottleneck\n'
+          '- Soroti tugas terlambat atau prioritas urgent beserta progresnya (jika tidak ada, nyatakan kondisi aman).\n'
+          '### Fokus Prioritas Berikutnya\n'
+          '1. Tiga langkah konkret dan actionable yang paling berdampak.',
     );
     return result.text;
   }

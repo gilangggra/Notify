@@ -151,7 +151,9 @@ class SynchroProductivitySummaryCard extends StatelessWidget {
                       label: 'Tepat Waktu',
                       value: '${stats.onTimePercent}%',
                       bg: softFill,
-                      fg: AppPalette.synchroGreenFg,
+                      fg: isDark
+                          ? AppPalette.synchroGreenFgDark
+                          : AppPalette.synchroGreenFg,
                       muted: mutedInk,
                     ),
                   ),
@@ -480,7 +482,9 @@ class _SynchroAnalyticsScreenState
                       _HeroStatRow(
                         label: 'Ketepatan Deadline',
                         value: '${stats.onTimePercent}%',
-                        valueColor: AppPalette.synchroGreenFg,
+                        valueColor: isDark
+                            ? AppPalette.synchroGreenFgDark
+                            : AppPalette.synchroGreenFg,
                         mutedInk: mutedInk,
                       ),
                       const SizedBox(height: 6),
@@ -495,7 +499,9 @@ class _SynchroAnalyticsScreenState
                         label: 'Terlambat (Overdue)',
                         value: '${stats.overdueTasks}',
                         valueColor: stats.overdueTasks > 0
-                            ? AppPalette.synchroRedFg
+                            ? (isDark
+                                ? AppPalette.synchroRedFgDark
+                                : AppPalette.synchroRedFg)
                             : mutedInk,
                         mutedInk: mutedInk,
                       ),
@@ -1038,13 +1044,17 @@ class _WorkloadRow extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppPalette.synchroRedBg,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppPalette.synchroRedBgDark
+                      : AppPalette.synchroRedBg,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   '${stat.overdue} telat',
-                  style: const TextStyle(
-                    color: AppPalette.synchroRedFg,
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppPalette.synchroRedFgDark
+                        : AppPalette.synchroRedFg,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1083,6 +1093,7 @@ class _ProjectHealthRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1108,8 +1119,10 @@ class _ProjectHealthRow extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 '· ${stat.overdueTasks} telat',
-                style: const TextStyle(
-                  color: AppPalette.synchroRedFg,
+                style: TextStyle(
+                  color: isDark
+                      ? AppPalette.synchroRedFgDark
+                      : AppPalette.synchroRedFg,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1126,7 +1139,9 @@ class _ProjectHealthRow extends StatelessWidget {
             backgroundColor: trackColor,
             color: stat.overdueTasks > 0
                 ? AppPalette.synchroOrange
-                : AppPalette.synchroGreenFg,
+                : (isDark
+                    ? AppPalette.synchroGreenFgDark
+                    : AppPalette.synchroGreenFg),
           ),
         ),
       ],

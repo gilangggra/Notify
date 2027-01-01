@@ -375,8 +375,8 @@ void main() {
         await tester.pumpAndSettle();
 
         final notifTile = find.text('Notifikasi & Pengingat');
-        await tester.scrollUntilVisible(notifTile, 200);
-        await tester.drag(find.byType(ListView).first, const Offset(0, -140));
+        await tester.scrollUntilVisible(notifTile, 160);
+        await tester.ensureVisible(notifTile);
         await tester.pumpAndSettle();
         expect(notifTile, findsOneWidget);
         await tester.tap(notifTile);
