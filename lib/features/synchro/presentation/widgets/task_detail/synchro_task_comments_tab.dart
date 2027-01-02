@@ -9,7 +9,7 @@ import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_detail_shared_widgets.dart';
 
-/// Tab Comments pada halaman Detail Tugas (threaded replies, @mention, lampiran, & like).
+/// Tab Comments mobile-first (threaded replies, @mention highlight, timestamp relatif, lampiran, & like).
 class SynchroTaskCommentsTab extends ConsumerStatefulWidget {
   const SynchroTaskCommentsTab({
     super.key,
@@ -144,7 +144,7 @@ class _SynchroTaskCommentsTabState
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: EdgeInsets.only(bottom: 10, left: isReply ? 24 : 0),
+      margin: EdgeInsets.only(bottom: 10, left: isReply ? 22 : 0),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isReply ? widget.softFill : widget.cardBg,
@@ -164,23 +164,49 @@ class _SynchroTaskCommentsTabState
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  c.authorName,
-                  style: TextStyle(
-                    color: widget.primaryInk,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        c.authorName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.primaryInk,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: Text(
+                        '•',
+                        style: TextStyle(color: widget.mutedInk, fontSize: 11),
+                      ),
+                    ),
+                    Text(
+                      formatSynchroRelativeTime(c.createdAt),
+                      style: TextStyle(color: widget.mutedInk, fontSize: 11),
+                    ),
+                  ],
                 ),
               ),
               if (widget.canEdit)
                 InkWell(
+                  borderRadius: BorderRadius.circular(6),
                   onTap: () => ref
                       .read(synchroRepositoryProvider)
                       .deleteComment(c.id),
-                  child: Text(
-                    'Delete',
-                    style: TextStyle(color: widget.mutedInk, fontSize: 11.5),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      'Hapus',
+                      style: TextStyle(color: widget.mutedInk, fontSize: 11.5),
+                    ),
                   ),
                 ),
             ],
@@ -188,10 +214,14 @@ class _SynchroTaskCommentsTabState
           const SizedBox(height: 6),
           Text(
             c.content,
-            style: TextStyle(color: widget.primaryInk, fontSize: 13),
+            style: TextStyle(
+              color: widget.primaryInk,
+              fontSize: 13,
+              height: 1.4,
+            ),
           ),
           if (c.attachmentName != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () {
@@ -203,7 +233,7 @@ class _SynchroTaskCommentsTabState
                 );
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   color: isReply ? widget.cardBg : widget.softFill,
                   borderRadius: BorderRadius.circular(8),
@@ -212,12 +242,8 @@ class _SynchroTaskCommentsTabState
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.attach_file_rounded,
-                      size: 14,
-                      color: widget.mutedInk,
-                    ),
-                    const SizedBox(width: 4),
+                    SynchroFileExtensionBadge(fileName: c.attachmentName!),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         '${c.attachmentName!} (${c.attachmentSize ?? ""})',
@@ -241,37 +267,42 @@ class _SynchroTaskCommentsTabState
           Row(
             children: [
               InkWell(
+                borderRadius: BorderRadius.circular(6),
                 onTap: () => ref
                     .read(synchroRepositoryProvider)
                     .toggleCommentLike(c),
-                child: Row(
-                  children: [
-                    Icon(
-                      c.isLiked
-                          ? Icons.thumb_up_alt_rounded
-                          : Icons.thumb_up_alt_outlined,
-                      size: 14,
-                      color: c.isLiked
-                          ? AppPalette.synchroOrange
-                          : widget.mutedInk,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      c.likesCount > 0 ? 'Liked (${c.likesCount})' : 'Like',
-                      style: TextStyle(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        c.isLiked
+                            ? Icons.thumb_up_alt_rounded
+                            : Icons.thumb_up_alt_outlined,
+                        size: 14,
                         color: c.isLiked
                             ? AppPalette.synchroOrange
                             : widget.mutedInk,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        c.likesCount > 0 ? 'Liked (${c.likesCount})' : 'Like',
+                        style: TextStyle(
+                          color: c.isLiked
+                              ? AppPalette.synchroOrange
+                              : widget.mutedInk,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (widget.canEdit) ...[
                 const SizedBox(width: 16),
                 InkWell(
+                  borderRadius: BorderRadius.circular(6),
                   onTap: () {
                     setState(() {
                       _replyParentId = isReply ? c.parentCommentId : c.id;
@@ -281,9 +312,12 @@ class _SynchroTaskCommentsTabState
                         c.authorName.toLowerCase().replaceAll(' ', '');
                     _commentCtrl.text = '@$handle ';
                   },
-                  child: Text(
-                    'Reply',
-                    style: TextStyle(color: widget.mutedInk, fontSize: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      'Reply',
+                      style: TextStyle(color: widget.mutedInk, fontSize: 12),
+                    ),
                   ),
                 ),
               ],
@@ -306,16 +340,32 @@ class _SynchroTaskCommentsTabState
       key: const ValueKey('comments_tab'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final c in threads.roots) ...[
-          _buildCommentCard(c, attachmentPathByName: attachmentPathByName),
-          for (final reply
-              in threads.repliesByParent[c.id] ?? const <SynchroCommentModel>[])
-            _buildCommentCard(
-              reply,
-              attachmentPathByName: attachmentPathByName,
-              isReply: true,
+        if (threads.roots.isEmpty)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: BoxDecoration(
+              color: widget.softFill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: widget.borderColor),
             ),
-        ],
+            child: Text(
+              'Belum ada komentar. Ketik @mention untuk menyebut rekan tim.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: widget.mutedInk, fontSize: 12.5),
+            ),
+          )
+        else
+          for (final c in threads.roots) ...[
+            _buildCommentCard(c, attachmentPathByName: attachmentPathByName),
+            for (final reply in threads.repliesByParent[c.id] ??
+                const <SynchroCommentModel>[])
+              _buildCommentCard(
+                reply,
+                attachmentPathByName: attachmentPathByName,
+                isReply: true,
+              ),
+          ],
         if (_replyParentAuthor != null)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -462,12 +512,12 @@ class _SynchroTaskCommentsTabState
                 onPressed: _pickCommentAttachment,
                 icon: Icon(
                   Icons.attach_file_rounded,
-                  size: 19,
+                  size: 20,
                   color: widget.mutedInk,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(34, 34),
+                  minimumSize: const Size(40, 40),
                   padding: EdgeInsets.zero,
                 ),
               ),
@@ -480,8 +530,12 @@ class _SynchroTaskCommentsTabState
                     isDense: true,
                     filled: true,
                     fillColor: widget.softFill,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(11),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -490,7 +544,12 @@ class _SynchroTaskCommentsTabState
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: widget.primaryInk,
+                  backgroundColor: AppPalette.ctaBg(isDark),
+                  foregroundColor: AppPalette.ctaFg(isDark),
+                  minimumSize: const Size(0, 42),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
                 ),
                 onPressed: _submitComment,
                 child: const Text('Save'),

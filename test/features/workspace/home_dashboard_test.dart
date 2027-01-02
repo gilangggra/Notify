@@ -120,7 +120,7 @@ void main() {
       await tester.tap(find.text('Review Desain Home UI').first);
       await tester.pumpAndSettle();
       expect(find.text('Assignee'), findsOneWidget);
-      expect(find.text('Priority'), findsOneWidget);
+      expect(find.byTooltip('Priority'), findsOneWidget);
       expect(find.byTooltip('Menu Tugas'), findsOneWidget);
 
       await tester.scrollUntilVisible(

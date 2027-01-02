@@ -7,7 +7,8 @@ import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_detail_shared_widgets.dart';
 
-/// Tab Subtasks pada halaman Detail Tugas (section collapse, progress bar, inline composer, & edit popup).
+/// Tab Subtasks mobile-first: 1 bar aksi tunggal (`New subtask` + `AI Subtask`),
+/// tanpa tombol duplikat, section collapse rapi, dan composer inline bersih.
 class SynchroTaskSubtasksTab extends ConsumerStatefulWidget {
   const SynchroTaskSubtasksTab({
     super.key,
@@ -20,8 +21,8 @@ class SynchroTaskSubtasksTab extends ConsumerStatefulWidget {
     required this.borderColor,
     required this.primaryInk,
     required this.mutedInk,
-    required this.openComposerVersion,
     required this.defaultSectionName,
+    required this.onTapAiSubtasks,
     this.onDefaultSectionChanged,
   });
 
@@ -34,10 +35,8 @@ class SynchroTaskSubtasksTab extends ConsumerStatefulWidget {
   final Color borderColor;
   final Color primaryInk;
   final Color mutedInk;
-
-  /// Counter yang dinaikkan parent ketika tombol `New subtask` di header ditekan.
-  final int openComposerVersion;
   final String defaultSectionName;
+  final VoidCallback onTapAiSubtasks;
   final ValueChanged<String>? onDefaultSectionChanged;
 
   @override
@@ -66,9 +65,6 @@ class _SynchroTaskSubtasksTabState
     _sectionCtrl.addListener(() {
       widget.onDefaultSectionChanged?.call(_sectionCtrl.text);
     });
-    if (widget.openComposerVersion > 0) {
-      _showSubtaskComposer = true;
-    }
   }
 
   @override
@@ -82,8 +78,6 @@ class _SynchroTaskSubtasksTabState
       _subtaskDescCtrl.clear();
       _subtaskNoteCtrl.clear();
       _sectionCtrl.text = widget.defaultSectionName;
-    } else if (widget.openComposerVersion != oldWidget.openComposerVersion) {
-      _showSubtaskComposer = true;
     }
   }
 
@@ -264,29 +258,107 @@ class _SynchroTaskSubtasksTabState
       key: const ValueKey('subtasks_tab'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (grouped.isEmpty)
+        // 1 Bar Aksi Tunggal (tanpa 3 tombol duplikat!)
+        if (widget.canEdit) ...[
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppPalette.ctaBg(isDark),
+                    foregroundColor: AppPalette.ctaFg(isDark),
+                    minimumSize: const Size(0, 42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  onPressed: () => setState(() {
+                    if (grouped.isNotEmpty && !_inlineShowSectionField) {
+                      _sectionCtrl.text = grouped.keys.first;
+                    }
+                    _showSubtaskComposer = true;
+                  }),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text(
+                    'New subtask',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('task_detail_ai_subtasks_button'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: isDark
+                      ? AppPalette.synchroPurpleFgDark
+                      : AppPalette.synchroPurpleFg,
+                  backgroundColor: (isDark
+                          ? AppPalette.synchroPurpleBgDark
+                          : AppPalette.synchroPurpleBg)
+                      .withValues(alpha: 0.55),
+                  side: BorderSide(
+                    color: (isDark
+                            ? AppPalette.synchroPurpleFgDark
+                            : AppPalette.synchroPurpleFg)
+                        .withValues(alpha: 0.35),
+                  ),
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                onPressed: widget.onTapAiSubtasks,
+                icon: const Icon(Icons.auto_awesome, size: 16),
+                label: const Text(
+                  'AI Subtask',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        if (_showSubtaskComposer && widget.canEdit)
+          _buildInlineComposer(isDark: isDark, sectionCount: grouped.length),
+
+        if (grouped.isEmpty && !_showSubtaskComposer)
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             decoration: BoxDecoration(
-              color: widget.cardBg,
+              color: widget.softFill,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: widget.borderColor),
             ),
             child: Column(
               children: [
-                Text(
-                  'Belum ada subtask di tugas ini.',
-                  style: TextStyle(color: widget.mutedInk, fontSize: 13),
+                Icon(
+                  Icons.checklist_rounded,
+                  size: 26,
+                  color: widget.mutedInk.withValues(alpha: 0.7),
                 ),
-                if (widget.canEdit) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        setState(() => _showSubtaskComposer = true),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Tambah Subtask Pertama'),
+                const SizedBox(height: 6),
+                Text(
+                  'Belum ada subtask',
+                  style: TextStyle(
+                    color: widget.primaryInk,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.canEdit
+                      ? 'Pecah tugas jadi langkah kecil secara manual atau pakai AI Subtask.'
+                      : 'Belum ada daftar langkah di tugas ini.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: widget.mutedInk, fontSize: 12),
+                ),
               ],
             ),
           )
@@ -297,9 +369,6 @@ class _SynchroTaskSubtasksTabState
               items: entry.value,
               isDark: isDark,
             ),
-        if (_showSubtaskComposer && widget.canEdit)
-          _buildInlineComposer(isDark: isDark),
-        if (widget.canEdit) _buildBottomActionBar(grouped),
       ],
     );
   }
@@ -316,18 +385,19 @@ class _SynchroTaskSubtasksTabState
         : ((sectionDone / items.length) * 100).round().clamp(0, 100);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
+            borderRadius: BorderRadius.circular(8),
             onTap: () => setState(() {
               if (!_collapsedSections.add(sectionTitle)) {
                 _collapsedSections.remove(sectionTitle);
               }
             }),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
               child: Row(
                 children: [
                   Expanded(
@@ -335,19 +405,19 @@ class _SynchroTaskSubtasksTabState
                       sectionTitle,
                       style: TextStyle(
                         color: widget.primaryInk,
-                        fontSize: 15.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
                       ),
                     ),
                   ),
                   SizedBox(
-                    width: 78,
+                    width: 64,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
                         value: sectionPct / 100.0,
-                        minHeight: 4.5,
+                        minHeight: 5,
                         backgroundColor: isDark
                             ? AppPalette.synchroBarTrackDark
                             : AppPalette.synchroBarTrackLight,
@@ -361,12 +431,12 @@ class _SynchroTaskSubtasksTabState
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Text(
                     'Progress : $sectionPct%',
                     style: TextStyle(
                       color: widget.mutedInk,
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -383,7 +453,7 @@ class _SynchroTaskSubtasksTabState
             ),
           ),
           if (isExpanded) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             for (final item in items) _buildSubtaskRow(item),
           ],
         ],
@@ -392,457 +462,282 @@ class _SynchroTaskSubtasksTabState
   }
 
   Widget _buildSubtaskRow(SynchroSubtaskModel item) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 12, right: 6),
-            child: Icon(
-              Icons.drag_indicator_rounded,
-              size: 17,
-              color: widget.mutedInk.withValues(alpha: 0.6),
-            ),
-          ),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(8, 8, 10, 10),
-              decoration: BoxDecoration(
-                color: widget.cardBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: widget.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: item.isDone,
-                        activeColor: widget.primaryInk,
-                        visualDensity: VisualDensity.compact,
-                        onChanged: widget.canEdit
-                            ? (_) => ref
-                                .read(synchroRepositoryProvider)
-                                .toggleSubtask(item)
-                            : null,
-                      ),
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          style: TextStyle(
-                            color: widget.primaryInk,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            decoration:
-                                item.isDone ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                      ),
-                      if (widget.canEdit) ...[
-                        IconButton(
-                          tooltip: 'Edit subtask',
-                          icon: Icon(
-                            Icons.edit_outlined,
-                            size: 15,
-                            color: widget.mutedInk,
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () => _editSubtaskPopup(item),
-                        ),
-                        IconButton(
-                          tooltip: 'Hapus subtask',
-                          icon: Icon(
-                            Icons.close,
-                            size: 16,
-                            color: widget.mutedInk,
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () => ref
-                              .read(synchroRepositoryProvider)
-                              .deleteSubtask(item),
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (item.note.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      margin: const EdgeInsets.only(left: 10),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: widget.softFill,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Note: ${item.note}',
-                        style: TextStyle(
-                          color: widget.mutedInk,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInlineComposer({required bool isDark}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 14, right: 6),
-            child: Icon(
-              Icons.drag_indicator_rounded,
-              size: 17,
-              color: widget.mutedInk.withValues(alpha: 0.6),
-            ),
-          ),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              decoration: BoxDecoration(
-                color: widget.cardBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: widget.primaryInk, width: 1.2),
-                boxShadow: AppShadows.card(isDark),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_inlineShowSectionField) ...[
-                    SynchroLabeledField(
-                      label: 'Nama Section',
-                      child: TextField(
-                        controller: _sectionCtrl,
-                        style: const TextStyle(fontSize: 12.5),
-                        decoration: const InputDecoration(
-                          hintText: 'Misal: Our Design Process',
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_box_outline_blank_rounded,
-                        size: 19,
-                        color: widget.mutedInk,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _subtaskCtrl,
-                          autofocus: true,
-                          style: TextStyle(
-                            color: widget.primaryInk,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'New subtask',
-                            hintStyle: TextStyle(
-                              color: widget.mutedInk,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 4,
-                            ),
-                          ),
-                          onSubmitted: (_) => _submitInlineSubtask(
-                            sortOrder: widget.subtasks.length,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_inlineShowDescription) ...[
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _subtaskDescCtrl,
-                      style: TextStyle(color: widget.primaryInk, fontSize: 12.5),
-                      decoration: InputDecoration(
-                        hintText: 'Description',
-                        hintStyle: TextStyle(
-                          color: widget.mutedInk,
-                          fontSize: 12.5,
-                        ),
-                        filled: true,
-                        fillColor: widget.softFill,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: widget.borderColor),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: widget.primaryInk),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (_inlineShowNote) ...[
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _subtaskNoteCtrl,
-                      style: TextStyle(color: widget.primaryInk, fontSize: 12),
-                      decoration: InputDecoration(
-                        hintText: 'Note: tambahkan catatan singkat...',
-                        hintStyle: TextStyle(
-                          color: widget.mutedInk,
-                          fontSize: 12,
-                        ),
-                        filled: true,
-                        fillColor: widget.softFill,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: widget.borderColor),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: widget.primaryInk),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SynchroInlineComposerActionChip(
-                            icon: Icons.note_add_outlined,
-                            label: _inlineShowNote ? 'Hide Note' : 'Add Note',
-                            active: _inlineShowNote,
-                            softFill: widget.softFill,
-                            borderColor: widget.borderColor,
-                            primaryInk: widget.primaryInk,
-                            mutedInk: widget.mutedInk,
-                            onTap: () => setState(
-                              () => _inlineShowNote = !_inlineShowNote,
-                            ),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Pilih Assignee',
-                            onSelected: (name) => setState(
-                              () => _inlineSubtaskAssignee =
-                                  name == '__clear__' ? null : name,
-                            ),
-                            itemBuilder: (_) => [
-                              if (_inlineSubtaskAssignee != null)
-                                const PopupMenuItem(
-                                  value: '__clear__',
-                                  child: Text('Hapus Assignee'),
-                                ),
-                              for (final c in widget.assigneeCandidates)
-                                PopupMenuItem(value: c, child: Text(c)),
-                            ],
-                            child: SynchroInlineComposerActionChip(
-                              icon: Icons.person_add_alt_1_outlined,
-                              label: _inlineSubtaskAssignee ?? 'Add Assign',
-                              active: _inlineSubtaskAssignee != null,
-                              softFill: widget.softFill,
-                              borderColor: widget.borderColor,
-                              primaryInk: widget.primaryInk,
-                              mutedInk: widget.mutedInk,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 32),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            onPressed: () => setState(() {
-                              _showSubtaskComposer = false;
-                              _inlineShowSectionField = false;
-                              _inlineSubtaskAssignee = null;
-                            }),
-                            child: const Text(
-                              'Batal',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: widget.primaryInk,
-                              foregroundColor: isDark
-                                  ? AppPalette.synchroBlack
-                                  : Colors.white,
-                              minimumSize: const Size(0, 32),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            onPressed: () => _submitInlineSubtask(
-                              sortOrder: widget.subtasks.length,
-                            ),
-                            child: const Text(
-                              'Simpan',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomActionBar(Map<String, List<SynchroSubtaskModel>> grouped) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(6, 6, 4, 8),
       decoration: BoxDecoration(
-        color: widget.softFill,
-        borderRadius: BorderRadius.circular(10),
+        color: widget.cardBg,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: widget.borderColor),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => setState(() {
-              if (grouped.isNotEmpty && !_inlineShowSectionField) {
-                _sectionCtrl.text = grouped.keys.first;
-              }
-              _showSubtaskComposer = true;
-            }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.add_rounded, size: 17, color: widget.primaryInk),
-                  const SizedBox(width: 6),
-                  Text(
-                    'New subtask',
-                    style: TextStyle(
-                      color: widget.primaryInk,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+          Row(
+            children: [
+              Checkbox(
+                value: item.isDone,
+                activeColor: widget.primaryInk,
+                visualDensity: VisualDensity.compact,
+                onChanged: widget.canEdit
+                    ? (_) => ref
+                        .read(synchroRepositoryProvider)
+                        .toggleSubtask(item)
+                    : null,
+              ),
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: TextStyle(
+                    color: item.isDone ? widget.mutedInk : widget.primaryInk,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    decoration:
+                        item.isDone ? TextDecoration.lineThrough : null,
                   ),
-                ],
+                ),
+              ),
+              if (widget.canEdit)
+                PopupMenuButton<String>(
+                  tooltip: 'Opsi subtask',
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    size: 18,
+                    color: widget.mutedInk,
+                  ),
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      _editSubtaskPopup(item);
+                    } else if (action == 'delete') {
+                      ref.read(synchroRepositoryProvider).deleteSubtask(item);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit subtask')),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Hapus subtask'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          if (item.note.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 8, 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: widget.softFill,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Note: ${item.note}',
+                style: TextStyle(color: widget.mutedInk, fontSize: 12),
               ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInlineComposer({
+    required bool isDark,
+    required int sectionCount,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: widget.cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: widget.primaryInk, width: 1.2),
+        boxShadow: AppShadows.card(isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_inlineShowSectionField) ...[
+            SynchroLabeledField(
+              label: 'Nama Section',
+              child: TextField(
+                controller: _sectionCtrl,
+                style: const TextStyle(fontSize: 12.5),
+                decoration: const InputDecoration(
+                  hintText: 'Misal: Our Design Process',
+                  isDense: true,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          TextField(
+            controller: _subtaskCtrl,
+            autofocus: true,
+            style: TextStyle(
+              color: widget.primaryInk,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              hintText: 'New subtask',
+              hintStyle: TextStyle(
+                color: widget.mutedInk,
+                fontWeight: FontWeight.w500,
+              ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+            ),
+            onSubmitted: (_) => _submitInlineSubtask(
+              sortOrder: widget.subtasks.length,
+            ),
           ),
+          if (_inlineShowDescription) ...[
+            const SizedBox(height: 6),
+            TextField(
+              controller: _subtaskDescCtrl,
+              style: TextStyle(color: widget.primaryInk, fontSize: 12.5),
+              decoration: InputDecoration(
+                hintText: 'Description',
+                hintStyle: TextStyle(color: widget.mutedInk, fontSize: 12.5),
+                filled: true,
+                fillColor: widget.softFill,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: widget.borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: widget.primaryInk),
+                ),
+              ),
+            ),
+          ],
+          if (_inlineShowNote) ...[
+            const SizedBox(height: 6),
+            TextField(
+              controller: _subtaskNoteCtrl,
+              style: TextStyle(color: widget.primaryInk, fontSize: 12),
+              decoration: InputDecoration(
+                hintText: 'Catatan singkat...',
+                hintStyle: TextStyle(color: widget.mutedInk, fontSize: 12),
+                filled: true,
+                fillColor: widget.softFill,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: widget.borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: widget.primaryInk),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               SynchroInlineComposerActionChip(
-                icon: Icons.subject_rounded,
-                label: 'Add Description',
-                active: _showSubtaskComposer && _inlineShowDescription,
-                softFill: widget.cardBg,
+                icon: Icons.playlist_add_rounded,
+                label: 'Section',
+                active: _inlineShowSectionField,
+                softFill: widget.softFill,
                 borderColor: widget.borderColor,
                 primaryInk: widget.primaryInk,
                 mutedInk: widget.mutedInk,
                 onTap: () => setState(() {
-                  if (grouped.isNotEmpty) {
-                    _sectionCtrl.text = grouped.keys.first;
+                  _inlineShowSectionField = !_inlineShowSectionField;
+                  if (_inlineShowSectionField && _sectionCtrl.text.isEmpty) {
+                    _sectionCtrl.text = 'Section ${sectionCount + 1}';
                   }
-                  _showSubtaskComposer = true;
-                  _inlineShowDescription = true;
                 }),
               ),
               SynchroInlineComposerActionChip(
                 icon: Icons.note_add_outlined,
-                label: 'Add Note',
-                active: _showSubtaskComposer && _inlineShowNote,
-                softFill: widget.cardBg,
+                label: _inlineShowNote ? 'Tutup Catatan' : 'Catatan',
+                active: _inlineShowNote,
+                softFill: widget.softFill,
                 borderColor: widget.borderColor,
                 primaryInk: widget.primaryInk,
                 mutedInk: widget.mutedInk,
-                onTap: () => setState(() {
-                  if (grouped.isNotEmpty) {
-                    _sectionCtrl.text = grouped.keys.first;
-                  }
-                  _showSubtaskComposer = true;
-                  _inlineShowNote = true;
-                }),
+                onTap: () => setState(
+                  () => _inlineShowNote = !_inlineShowNote,
+                ),
               ),
-              SynchroInlineComposerActionChip(
-                icon: Icons.playlist_add_rounded,
-                label: 'Add Section',
-                active: _showSubtaskComposer && _inlineShowSectionField,
-                softFill: widget.cardBg,
-                borderColor: widget.borderColor,
-                primaryInk: widget.primaryInk,
-                mutedInk: widget.mutedInk,
-                onTap: () => setState(() {
-                  _sectionCtrl.text = 'Section ${grouped.length + 1}';
-                  _inlineShowSectionField = true;
-                  _showSubtaskComposer = true;
+              PopupMenuButton<String>(
+                tooltip: 'Pilih Assignee',
+                onSelected: (name) => setState(
+                  () => _inlineSubtaskAssignee =
+                      name == '__clear__' ? null : name,
+                ),
+                itemBuilder: (_) => [
+                  if (_inlineSubtaskAssignee != null)
+                    const PopupMenuItem(
+                      value: '__clear__',
+                      child: Text('Hapus Assignee'),
+                    ),
+                  for (final c in widget.assigneeCandidates)
+                    PopupMenuItem(value: c, child: Text(c)),
+                ],
+                child: SynchroInlineComposerActionChip(
+                  icon: Icons.person_add_alt_1_outlined,
+                  label: _inlineSubtaskAssignee ?? 'Assignee',
+                  active: _inlineSubtaskAssignee != null,
+                  softFill: widget.softFill,
+                  borderColor: widget.borderColor,
+                  primaryInk: widget.primaryInk,
+                  mutedInk: widget.mutedInk,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(0, 36)),
+                onPressed: () => setState(() {
+                  _showSubtaskComposer = false;
+                  _inlineShowSectionField = false;
+                  _inlineSubtaskAssignee = null;
                 }),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppPalette.ctaBg(isDark),
+                  foregroundColor: AppPalette.ctaFg(isDark),
+                  minimumSize: const Size(0, 36),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+                onPressed: () => _submitInlineSubtask(
+                  sortOrder: widget.subtasks.length,
+                ),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),

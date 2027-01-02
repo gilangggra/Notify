@@ -13,7 +13,6 @@ import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/domain/synchro_recurrence.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
-import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_detail_shared_widgets.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_task_activities_tab.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_task_comments_tab.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_task_cover_header.dart';
@@ -21,7 +20,7 @@ import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_task_subtasks_tab.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
 
-/// Navigasi halus bergaya slide+fade menuju halaman Detail Task terpadu.
+/// Navigasi halus bergaya slide+fade menuju halaman Detail Task mobile-first terpadu.
 Future<void> openSynchroTaskDetailScreen(
   BuildContext context,
   SynchroTaskModel task, {
@@ -56,10 +55,13 @@ Future<void> openSynchroTaskDetailScreen(
   );
 }
 
-/// Halaman Detail Tugas terpadu (sumber kebenaran tunggal untuk seluruh aplikasi):
-/// - Cover Banner (`SynchroTaskCoverSection`)
-/// - Judul, CTA AI/Subtask, Properti Inline, Deskripsi & Lampiran (`SynchroTaskPropertiesSection`)
-/// - 3 Tab tersegmentasi: `Subtasks`, `Comments`, & `Activities`.
+/// Halaman Detail Tugas mobile-first terpadu:
+/// - AppBar bersih (Atur Cover dipindah ke menu `⋮`)
+/// - Cover Banner (hanya tampil bila aktif)
+/// - Hero Centang Cepat + Judul & Deskripsi full-width
+/// - Baris Quick Pills (Status • Tenggat • Prioritas — 1x tanpa duplikasi)
+/// - Kartu Grouped Detail & Lampiran (Assignee, Tag | Pengulangan, Lampiran)
+/// - Segmented Control full-width: `Subtasks`, `Comments`, `Activities`.
 class SynchroTaskDetailScreen extends ConsumerStatefulWidget {
   const SynchroTaskDetailScreen({
     super.key,
@@ -86,7 +88,6 @@ class _SynchroTaskDetailScreenState
   final FocusNode _descFocus = FocusNode();
   Timer? _descDebounce;
   bool _descDirty = false;
-  int _openSubtaskComposerVersion = 0;
   String _defaultSubtaskSection = 'Our Design Process';
 
   @override
@@ -116,7 +117,6 @@ class _SynchroTaskDetailScreenState
         );
       }
       _descCtrl.text = widget.initialTask.description;
-      _openSubtaskComposerVersion = 0;
       _defaultSubtaskSection = 'Our Design Process';
     }
   }
@@ -237,18 +237,17 @@ class _SynchroTaskDetailScreenState
 
     final contentListView = ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(16, widget.embedded ? 14 : 16, 16, 40),
+      padding: EdgeInsets.fromLTRB(16, widget.embedded ? 12 : 14, 16, 40),
       children: [
+        // Cover banner hanya muncul bila pengguna memasang cover
         SynchroTaskCoverSection(
           task: task,
           coverValue: coverValue,
           canEdit: canEdit,
           softFill: softFill,
-          borderColor: borderColor,
-          mutedInk: mutedInk,
         ),
-        if (coverValue != null || canEdit) const SizedBox(height: 12),
 
+        // Hero + Quick Meta Pills + Grouped Details & Attachments Card
         SynchroTaskPropertiesSection(
           task: task,
           taskRecurrence: taskRecurrence,
@@ -260,80 +259,61 @@ class _SynchroTaskDetailScreenState
           descFocus: _descFocus,
           onDescriptionChanged: _onDescriptionChanged,
           onEditTitle: () => _editTitle(task),
-          onTapAiSubtasks: () {
-            setState(() => _activeTabIndex = 0);
-            showAiSubtaskGeneratorDialog(
-              context: context,
-              ref: ref,
-              task: task,
-              existingSubtasks: subtasks,
-              defaultSection: _defaultSubtaskSection,
-            );
-          },
-          onTapNewSubtask: () {
-            setState(() {
-              _activeTabIndex = 0;
-              _openSubtaskComposerVersion++;
-            });
-          },
           cardBg: cardBg,
           softFill: softFill,
           borderColor: borderColor,
           primaryInk: primaryInk,
           mutedInk: mutedInk,
         ),
-        const SizedBox(height: 18),
-        Divider(height: 1, thickness: 1, color: borderColor),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
 
-        // Segmented Pill Tabs: Subtasks | Comments | Activities
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: softFill,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: borderColor, width: 1),
+        // Full-Width Segmented Control: Subtasks | Comments | Activities
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: softFill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _FullWidthSegmentTab(
+                  label: 'Subtasks',
+                  count: subtasks.length,
+                  isActive: _activeTabIndex == 0,
+                  cardBg: cardBg,
+                  primaryInk: primaryInk,
+                  mutedInk: mutedInk,
+                  onTap: () => setState(() => _activeTabIndex = 0),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SynchroSegmentedDetailTabButton(
-                    label: 'Subtasks',
-                    count: 0,
-                    isActive: _activeTabIndex == 0,
-                    cardBg: cardBg,
-                    primaryInk: primaryInk,
-                    mutedInk: mutedInk,
-                    onTap: () => setState(() => _activeTabIndex = 0),
-                  ),
-                  SynchroSegmentedDetailTabButton(
-                    label: 'Comments',
-                    count: comments.length,
-                    isActive: _activeTabIndex == 1,
-                    cardBg: cardBg,
-                    primaryInk: primaryInk,
-                    mutedInk: mutedInk,
-                    onTap: () => setState(() => _activeTabIndex = 1),
-                  ),
-                  SynchroSegmentedDetailTabButton(
-                    label: 'Activities',
-                    count: activities.length,
-                    isActive: _activeTabIndex == 2,
-                    cardBg: cardBg,
-                    primaryInk: primaryInk,
-                    mutedInk: mutedInk,
-                    onTap: () => setState(() => _activeTabIndex = 2),
-                  ),
-                ],
+              Expanded(
+                child: _FullWidthSegmentTab(
+                  label: 'Comments',
+                  count: comments.length,
+                  isActive: _activeTabIndex == 1,
+                  cardBg: cardBg,
+                  primaryInk: primaryInk,
+                  mutedInk: mutedInk,
+                  onTap: () => setState(() => _activeTabIndex = 1),
+                ),
               ),
-            ),
+              Expanded(
+                child: _FullWidthSegmentTab(
+                  label: 'Activities',
+                  count: activities.length,
+                  isActive: _activeTabIndex == 2,
+                  cardBg: cardBg,
+                  primaryInk: primaryInk,
+                  mutedInk: mutedInk,
+                  onTap: () => setState(() => _activeTabIndex = 2),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
@@ -348,8 +328,16 @@ class _SynchroTaskDetailScreenState
                 borderColor: borderColor,
                 primaryInk: primaryInk,
                 mutedInk: mutedInk,
-                openComposerVersion: _openSubtaskComposerVersion,
                 defaultSectionName: _defaultSubtaskSection,
+                onTapAiSubtasks: () {
+                  showAiSubtaskGeneratorDialog(
+                    context: context,
+                    ref: ref,
+                    task: task,
+                    existingSubtasks: subtasks,
+                    defaultSection: _defaultSubtaskSection,
+                  );
+                },
                 onDefaultSectionChanged: (value) {
                   _defaultSubtaskSection = value;
                 },
@@ -395,43 +383,26 @@ class _SynchroTaskDetailScreenState
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Row(
-          children: [
-            Text(
-              'All Task',
-              style: TextStyle(
-                color: mutedInk,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 15,
-                color: mutedInk,
-              ),
-            ),
-            Expanded(
-              child: Text(
-                task.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: primaryInk,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+        title: Text(
+          'Detail Tugas',
+          style: TextStyle(
+            color: primaryInk,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Menu Tugas',
             onSelected: (value) async {
-              if (value == 'copy') {
+              if (value == 'cover' && canEdit) {
+                await showSynchroTaskCoverPickerSheet(
+                  context: context,
+                  ref: ref,
+                  task: task,
+                  currentCover: coverValue,
+                );
+              } else if (value == 'copy') {
                 await Clipboard.setData(
                   ClipboardData(text: 'synchro://task/${task.id}'),
                 );
@@ -460,11 +431,63 @@ class _SynchroTaskDetailScreenState
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'copy', child: Text('Salin Tautan')),
+              if (canEdit)
+                PopupMenuItem(
+                  value: 'cover',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Text(coverValue == null ? 'Tambah Cover' : 'Ubah Cover'),
+                    ],
+                  ),
+                ),
+              const PopupMenuItem(
+                value: 'copy',
+                child: Row(
+                  children: [
+                    Icon(Icons.link_rounded, size: 18),
+                    SizedBox(width: 8),
+                    Text('Salin Tautan'),
+                  ],
+                ),
+              ),
               if (canEdit) ...[
-                const PopupMenuItem(value: 'rename', child: Text('Ubah Judul')),
+                const PopupMenuItem(
+                  value: 'rename',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 18),
+                      SizedBox(width: 8),
+                      Text('Ubah Judul'),
+                    ],
+                  ),
+                ),
                 const PopupMenuDivider(),
-                const PopupMenuItem(value: 'delete', child: Text('Hapus Tugas')),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: isDark
+                            ? AppPalette.synchroRedFgDark
+                            : AppPalette.synchroRedFg,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Hapus Tugas',
+                        style: TextStyle(
+                          color: isDark
+                              ? AppPalette.synchroRedFgDark
+                              : AppPalette.synchroRedFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),
@@ -475,6 +498,89 @@ class _SynchroTaskDetailScreenState
         ),
       ),
       body: contentListView,
+    );
+  }
+}
+
+class _FullWidthSegmentTab extends StatelessWidget {
+  const _FullWidthSegmentTab({
+    required this.label,
+    required this.count,
+    required this.isActive,
+    required this.cardBg,
+    required this.primaryInk,
+    required this.mutedInk,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool isActive;
+  final Color cardBg;
+  final Color primaryInk;
+  final Color mutedInk;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? cardBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: isActive
+              ? const [
+                  BoxShadow(
+                    color: Color(0x0F000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : const [],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isActive ? primaryInk : mutedInk,
+                  fontSize: 12.5,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? mutedInk.withValues(alpha: 0.14)
+                      : cardBg.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    color: primaryInk,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
