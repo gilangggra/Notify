@@ -114,14 +114,33 @@ void main() {
       expect(find.textContaining('Review Desain Home UI'), findsWidgets);
       expect(find.text('0/1 Selesai'), findsOneWidget);
 
-      // Buka Detail Modal dari kartu Review Desain Home UI & kirim komentar @mention + Reply ber-thread
+      // Buka SynchroTaskDetailScreen terpadu dari kartu Review Desain Home UI & kirim komentar @mention + Reply ber-thread
       await tester.ensureVisible(find.text('Review Desain Home UI').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Review Desain Home UI').first);
       await tester.pumpAndSettle();
       expect(find.text('Assignee'), findsOneWidget);
       expect(find.text('Priority'), findsOneWidget);
-      expect(find.byTooltip('Salin tautan'), findsOneWidget);
+      expect(find.byTooltip('Menu Tugas'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Subtasks'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Subtasks'), findsOneWidget);
+
+      // Pindah ke tab Comments lalu kirim komentar @mention
+      await tester.ensureVisible(find.text('Comments'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comments'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Save'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(
           TextField,
@@ -152,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Siap dicek!'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Tutup'));
+      await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
 
       // Footer card kini menampilkan jumlah komentar (2)

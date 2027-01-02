@@ -7,40 +7,32 @@ import 'package:notify/core/theme/app_theme.dart';
 import 'package:notify/features/auth/data/auth_repository.dart';
 import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_viewer.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
+import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_detail_shared_widgets.dart';
 import 'package:notify/features/workspace/data/workspace_repository.dart';
+import 'package:notify/features/workspace/presentation/widgets/synchro_project_detail_parts.dart';
 
-/// Membuka Detail Modal Synchro untuk Tugas (`SynchroTaskModel`) dengan persistensi penuh ke Drift.
+/// Kompatibilitas mundur: seluruh tampilan detail Tugas kini terpadu ke `SynchroTaskDetailScreen`
+/// agar fitur Subtasks, AI Subtask, Pengulangan, Cover, & Activities konsisten di semua layar.
 Future<void> showSynchroTaskDetailModal({
   required BuildContext context,
   required SynchroTaskModel task,
-  int initialTabIndex = 1,
-}) async {
-  await _openSynchroDetailDialog(
-    context: context,
-    target: _SynchroModalTarget.task(task),
+  int initialTabIndex = 0,
+}) {
+  return openSynchroTaskDetailScreen(
+    context,
+    task,
     initialTabIndex: initialTabIndex,
   );
 }
 
-/// Membuka Detail Modal Synchro untuk Proyek (`SynchroProjectModel`) dengan persistensi penuh ke Drift.
+/// Membuka Detail Modal Synchro khusus Proyek (`SynchroProjectModel`) dengan persistensi penuh ke Drift.
 Future<void> showSynchroProjectDetailModal({
   required BuildContext context,
   required SynchroProjectModel project,
   int initialTabIndex = 1,
-}) async {
-  await _openSynchroDetailDialog(
-    context: context,
-    target: _SynchroModalTarget.project(project),
-    initialTabIndex: initialTabIndex,
-  );
-}
-
-Future<void> _openSynchroDetailDialog({
-  required BuildContext context,
-  required _SynchroModalTarget target,
-  required int initialTabIndex,
 }) async {
   await showGeneralDialog<void>(
     context: context,
@@ -57,8 +49,8 @@ Future<void> _openSynchroDetailDialog({
             AppSpacing.md,
             MediaQuery.of(dialogContext).viewInsets.bottom + AppSpacing.md,
           ),
-          child: _SynchroDetailModal(
-            target: target,
+          child: _SynchroProjectDetailModal(
+            project: project,
             initialTabIndex: initialTabIndex,
             onClose: () => Navigator.of(dialogContext).pop(),
           ),
@@ -81,148 +73,39 @@ Future<void> _openSynchroDetailDialog({
   );
 }
 
-enum _TargetKind { task, project }
+enum _ProjectDetailTab { description, comment, setting }
 
-class _SynchroModalTarget {
-  const _SynchroModalTarget._({
-    required this.kind,
-    required this.id,
-    required this.workspaceId,
-    required this.title,
-    required this.description,
-    required this.status,
-    required this.priority,
-    required this.progress,
-    required this.tags,
-    required this.assignees,
-    required this.dueDate,
-    this.timeSlot,
-    this.isFavorite = false,
-  });
-
-  factory _SynchroModalTarget.task(SynchroTaskModel t) => _SynchroModalTarget._(
-        kind: _TargetKind.task,
-        id: t.id,
-        workspaceId: t.workspaceId,
-        title: t.title,
-        description: t.description,
-        status: t.status,
-        priority: t.priority,
-        progress: t.progress,
-        tags: t.tags,
-        assignees: t.assignees,
-        dueDate: t.dueDate,
-        timeSlot: t.timeSlot,
-      );
-
-  factory _SynchroModalTarget.project(SynchroProjectModel p) =>
-      _SynchroModalTarget._(
-        kind: _TargetKind.project,
-        id: p.id,
-        workspaceId: p.workspaceId,
-        title: p.title,
-        description: p.description,
-        status: p.status,
-        priority: p.priority,
-        progress: p.progress,
-        tags: p.tags,
-        assignees: p.assignees,
-        dueDate: p.dueDate,
-        isFavorite: p.isFavorite,
-      );
-
-  final _TargetKind kind;
-  final String id;
-  final String workspaceId;
-  final String title;
-  final String description;
-  final SynchroTaskStatus status;
-  final SynchroPriority priority;
-  final int progress;
-  final List<String> tags;
-  final List<String> assignees;
-  final DateTime dueDate;
-  final String? timeSlot;
-  final bool isFavorite;
-}
-
-enum _DetailTab { description, comment, setting }
-
-class _SynchroDetailModal extends ConsumerStatefulWidget {
-  const _SynchroDetailModal({
-    required this.target,
+class _SynchroProjectDetailModal extends ConsumerStatefulWidget {
+  const _SynchroProjectDetailModal({
+    required this.project,
     required this.initialTabIndex,
     required this.onClose,
   });
 
-  final _SynchroModalTarget target;
+  final SynchroProjectModel project;
   final int initialTabIndex;
   final VoidCallback onClose;
 
   @override
-  ConsumerState<_SynchroDetailModal> createState() =>
-      _SynchroDetailModalState();
+  ConsumerState<_SynchroProjectDetailModal> createState() =>
+      _SynchroProjectDetailModalState();
 }
 
-class _MentionHighlightController extends TextEditingController {
-  _MentionHighlightController({required this.mentionColor});
-
-  final Color mentionColor;
-
-  @override
-  TextSpan buildTextSpan({
-    required BuildContext context,
-    TextStyle? style,
-    required bool withComposing,
-  }) {
-    final value = text;
-    if (value.isEmpty) {
-      return TextSpan(style: style, text: '');
-    }
-    final spans = <InlineSpan>[];
-    final pattern = RegExp(r'@[A-Za-z0-9_.-]+');
-    var lastEnd = 0;
-    for (final match in pattern.allMatches(value)) {
-      if (match.start > lastEnd) {
-        spans.add(TextSpan(text: value.substring(lastEnd, match.start)));
-      }
-      final effectiveMentionColor =
-          Theme.of(context).brightness == Brightness.dark
-              ? AppPalette.synchroBlueFgDark
-              : mentionColor;
-      spans.add(
-        TextSpan(
-          text: value.substring(match.start, match.end),
-          style: TextStyle(
-            color: effectiveMentionColor,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-      lastEnd = match.end;
-    }
-    if (lastEnd < value.length) {
-      spans.add(TextSpan(text: value.substring(lastEnd)));
-    }
-    return TextSpan(style: style, children: spans);
-  }
-}
-
-class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
-  final _commentController = _MentionHighlightController(
+class _SynchroProjectDetailModalState
+    extends ConsumerState<_SynchroProjectDetailModal> {
+  final _commentController = MentionHighlightController(
     mentionColor: AppPalette.synchroBlueFg,
   );
   late final TextEditingController _descController;
   final FocusNode _commentFocus = FocusNode();
 
-  late _DetailTab _tab;
+  late _ProjectDetailTab _tab;
   late SynchroTaskStatus _status;
   late SynchroPriority _priority;
   late DateTime _dueDate;
   late int _progress;
   late List<String> _assignees;
   late List<String> _tags;
-  String? _timeSlot;
   String? _pendingAttachmentName;
   String? _pendingAttachmentSize;
   String? _pendingAttachmentPath;
@@ -231,32 +114,21 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
   String? _mentionQuery;
   bool _submitting = false;
 
-  static const _timeSlots = [
-    null,
-    '09:00 AM',
-    '10:00 AM',
-    '11:00 AM',
-    '01:00 PM',
-    '02:00 PM',
-    '03:00 PM',
-  ];
-
   @override
   void initState() {
     super.initState();
     _tab = switch (widget.initialTabIndex) {
-      0 => _DetailTab.description,
-      2 => _DetailTab.setting,
-      _ => _DetailTab.comment,
+      0 => _ProjectDetailTab.description,
+      2 => _ProjectDetailTab.setting,
+      _ => _ProjectDetailTab.comment,
     };
-    _status = widget.target.status;
-    _priority = widget.target.priority;
-    _dueDate = widget.target.dueDate;
-    _progress = widget.target.progress;
-    _assignees = [...widget.target.assignees];
-    _tags = [...widget.target.tags];
-    _timeSlot = widget.target.timeSlot;
-    _descController = TextEditingController(text: widget.target.description);
+    _status = widget.project.status;
+    _priority = widget.project.priority;
+    _dueDate = widget.project.dueDate;
+    _progress = widget.project.progress;
+    _assignees = [...widget.project.assignees];
+    _tags = [...widget.project.tags];
+    _descController = TextEditingController(text: widget.project.description);
     _commentController.addListener(_detectMentionTrigger);
   }
 
@@ -301,51 +173,23 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
   }
 
   Future<void> _persistMetadata() async {
-    final repo = ref.read(synchroRepositoryProvider);
-    final actor = ref.read(synchroActorNameProvider);
-    if (widget.target.kind == _TargetKind.task) {
-      await repo.updateTask(
-        id: widget.target.id,
-        status: _status,
-        priority: _priority,
-        progress: _progress,
-        tags: _tags,
-        assignees: _assignees,
-        dueDate: _dueDate,
-        timeSlot: _timeSlot,
-        clearTimeSlot: _timeSlot == null,
-        workspaceId: widget.target.workspaceId,
-        actorName: actor,
-        taskTitleForLog: widget.target.title,
-      );
-    } else if (widget.target.kind == _TargetKind.project) {
-      await repo.updateProject(
-        id: widget.target.id,
-        status: _status,
-        priority: _priority,
-        progress: _progress,
-        tags: _tags,
-        assignees: _assignees,
-        dueDate: _dueDate,
-      );
-    }
+    await ref.read(synchroRepositoryProvider).updateProject(
+          id: widget.project.id,
+          status: _status,
+          priority: _priority,
+          progress: _progress,
+          tags: _tags,
+          assignees: _assignees,
+          dueDate: _dueDate,
+        );
   }
 
   Future<void> _saveDescription() async {
-    final repo = ref.read(synchroRepositoryProvider);
-    if (widget.target.kind == _TargetKind.task) {
-      await repo.updateTask(
-        id: widget.target.id,
-        description: _descController.text,
-        progress: _progress,
-      );
-    } else if (widget.target.kind == _TargetKind.project) {
-      await repo.updateProject(
-        id: widget.target.id,
-        description: _descController.text,
-        progress: _progress,
-      );
-    }
+    await ref.read(synchroRepositoryProvider).updateProject(
+          id: widget.project.id,
+          description: _descController.text,
+          progress: _progress,
+        );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Perubahan disimpan')),
@@ -376,7 +220,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
           : '${sizeKb.round()} KB';
       final savedPath = await persistPickedAttachmentPath(
         file,
-        workspaceId: widget.target.workspaceId,
+        workspaceId: widget.project.workspaceId,
       );
       if (!mounted) return;
       setState(() {
@@ -453,8 +297,9 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
               const SizedBox(height: 8),
               TextField(
                 controller: ctrl,
-                decoration:
-                    const InputDecoration(hintText: 'Atau ketik nama...'),
+                decoration: const InputDecoration(
+                  hintText: 'Atau ketik nama...',
+                ),
               ),
             ],
           ),
@@ -486,11 +331,10 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
       final user = ref.read(currentUserProvider);
       final actorName = ref.read(synchroActorNameProvider);
       await ref.read(synchroRepositoryProvider).addComment(
-            workspaceId: widget.target.workspaceId,
-            targetType:
-                widget.target.kind == _TargetKind.project ? 'project' : 'task',
-            targetId: widget.target.id,
-            targetTitle: widget.target.title,
+            workspaceId: widget.project.workspaceId,
+            targetType: 'project',
+            targetId: widget.project.id,
+            targetTitle: widget.project.title,
             parentCommentId: _replyParentId,
             authorName: actorName,
             authorEmail: user?.email ?? 'gilang@notify.app',
@@ -523,18 +367,18 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
     final isFav = ref
             .watch(synchroProjectsProvider)
             .value
-            ?.where((p) => p.id == widget.target.id)
+            ?.where((p) => p.id == widget.project.id)
             .firstOrNull
             ?.isFavorite ??
-        widget.target.isFavorite;
+        widget.project.isFavorite;
     final members =
         ref.watch(activeWorkspaceMembersProvider).value ?? const [];
     final currentUser = ref.watch(currentUserProvider);
 
-    final synchroCommentsAsync =
-        ref.watch(synchroTargetCommentsProvider(widget.target.id));
+    final commentsAsync =
+        ref.watch(synchroTargetCommentsProvider(widget.project.id));
     final targetAttachments =
-        ref.watch(synchroAttachmentsProvider(widget.target.id)).value ??
+        ref.watch(synchroAttachmentsProvider(widget.project.id)).value ??
             const <SynchroAttachmentModel>[];
 
     final cardBg =
@@ -603,7 +447,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                 children: [
                   Expanded(
                     child: Text(
-                      widget.target.title,
+                      widget.project.title,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         fontSize: 16,
@@ -614,13 +458,13 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (widget.target.kind != _TargetKind.task && canEdit) ...[
-                    _HeaderSquareIconButton(
+                  if (canEdit) ...[
+                    ProjectDetailHeaderIconButton(
                       tooltip: isFav ? 'Hapus dari favorit' : 'Favoritkan',
                       borderColor: borderColor,
                       onPressed: () {
                         ref.read(synchroRepositoryProvider).updateProject(
-                              id: widget.target.id,
+                              id: widget.project.id,
                               isFavorite: !isFav,
                             );
                       },
@@ -631,16 +475,15 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  _HeaderSquareIconButton(
+                  ProjectDetailHeaderIconButton(
                     tooltip: 'Salin tautan',
                     borderColor: borderColor,
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
-                      final kind = widget.target.kind == _TargetKind.project
-                          ? 'project'
-                          : 'task';
                       await Clipboard.setData(
-                        ClipboardData(text: 'synchro://$kind/${widget.target.id}'),
+                        ClipboardData(
+                          text: 'synchro://project/${widget.project.id}',
+                        ),
                       );
                       if (!mounted) return;
                       messenger.showSnackBar(
@@ -651,7 +494,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                     iconColor: mutedInk,
                   ),
                   const SizedBox(width: 6),
-                  _HeaderSquareIconButton(
+                  ProjectDetailHeaderIconButton(
                     tooltip: 'Tutup',
                     borderColor: borderColor,
                     onPressed: widget.onClose,
@@ -669,7 +512,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _MetadataRow(
+                    ProjectDetailMetadataRow(
                       icon: Icons.person_outline_rounded,
                       label: 'Assignee',
                       mutedInk: mutedInk,
@@ -679,15 +522,13 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           for (var i = 0; i < effectiveAssignees.length; i++)
-                            _AssigneeChip(
+                            ProjectDetailAssigneeChip(
                               name: effectiveAssignees[i],
                               index: i,
                               isDark: isDark,
                               onRemove: canEdit && _assignees.isNotEmpty
                                   ? () async {
-                                      setState(
-                                        () => _assignees.removeAt(i),
-                                      );
+                                      setState(() => _assignees.removeAt(i));
                                       await _persistMetadata();
                                     }
                                   : null,
@@ -716,7 +557,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                     ),
                     const SizedBox(height: 9),
-                    _MetadataRow(
+                    ProjectDetailMetadataRow(
                       icon: Icons.sell_outlined,
                       label: 'Tags',
                       mutedInk: mutedInk,
@@ -752,10 +593,8 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                         spacing: 6,
                                         runSpacing: 4,
                                         children: [
-                                          for (var i = 0;
-                                              i < _tags.length;
-                                              i++)
-                                            _TagPill(
+                                          for (var i = 0; i < _tags.length; i++)
+                                            ProjectDetailTagPill(
                                               label: _tags[i],
                                               bg: softFill,
                                               fg: primaryInk,
@@ -782,7 +621,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                     ),
                     const SizedBox(height: 9),
-                    _MetadataRow(
+                    ProjectDetailMetadataRow(
                       icon: Icons.check_circle_outline_rounded,
                       label: 'Status',
                       mutedInk: mutedInk,
@@ -792,9 +631,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                         onSelected: (next) async {
                           setState(() {
                             _status = next;
-                            if (next == SynchroTaskStatus.done) {
-                              _progress = 100;
-                            }
+                            if (next == SynchroTaskStatus.done) _progress = 100;
                           });
                           await _persistMetadata();
                         },
@@ -847,74 +684,34 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                     ),
                     const SizedBox(height: 9),
-                    _MetadataRow(
+                    ProjectDetailMetadataRow(
                       icon: Icons.calendar_today_outlined,
                       label: 'Due date',
                       mutedInk: mutedInk,
-                      child: Container(
-                        height: 34,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: canEdit ? _pickDueDate : null,
-                                child: Text(
-                                  formatSynchroDueDate(_dueDate),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: primaryInk,
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: canEdit ? _pickDueDate : null,
+                        child: Container(
+                          height: 34,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: borderColor),
+                          ),
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            formatSynchroDueDate(_dueDate),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: primaryInk,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 12.5,
                             ),
-                            if (widget.target.kind == _TargetKind.task &&
-                                canEdit)
-                              Builder(
-                                builder: (context) {
-                                  final availableSlots = <String?>[
-                                    ..._timeSlots,
-                                    if (_timeSlot != null &&
-                                        !_timeSlots.contains(_timeSlot))
-                                      _timeSlot,
-                                  ];
-                                  return DropdownButton<String?>(
-                                    value: _timeSlot,
-                                    isDense: true,
-                                    dropdownColor: cardBg,
-                                    underline: const SizedBox.shrink(),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: isDark
-                                          ? AppPalette.synchroBlueFgDark
-                                          : AppPalette.synchroBlueFg,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    items: availableSlots
-                                        .map(
-                                          (s) => DropdownMenuItem<String?>(
-                                            value: s,
-                                            child: Text(s ?? '+ Jam'),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (v) async {
-                                      setState(() => _timeSlot = v);
-                                      await _persistMetadata();
-                                    },
-                                  );
-                                },
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 9),
-                    _MetadataRow(
+                    ProjectDetailMetadataRow(
                       icon: Icons.local_fire_department_outlined,
                       label: 'Priority',
                       mutedInk: mutedInk,
@@ -925,8 +722,8 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                           onTap: canEdit
                               ? () async {
                                   final vals = SynchroPriority.values;
-                                  final next =
-                                      vals[(vals.indexOf(_priority) + 1) %
+                                  final next = vals[
+                                      (vals.indexOf(_priority) + 1) %
                                           vals.length];
                                   setState(() => _priority = next);
                                   await _persistMetadata();
@@ -951,60 +748,60 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                       child: Row(
                         children: [
-                          _ModalSegmentButton(
+                          ProjectDetailSegmentButton(
                             label: 'Description',
-                            selected: _tab == _DetailTab.description,
+                            selected: _tab == _ProjectDetailTab.description,
                             cardBg: cardBg,
                             primaryInk: primaryInk,
                             mutedInk: mutedInk,
                             borderColor: borderColor,
-                            onTap: () =>
-                                setState(() => _tab = _DetailTab.description),
+                            onTap: () => setState(
+                              () => _tab = _ProjectDetailTab.description,
+                            ),
                           ),
-                          _ModalSegmentButton(
+                          ProjectDetailSegmentButton(
                             label: 'Comment',
-                            selected: _tab == _DetailTab.comment,
+                            selected: _tab == _ProjectDetailTab.comment,
                             cardBg: cardBg,
                             primaryInk: primaryInk,
                             mutedInk: mutedInk,
                             borderColor: borderColor,
-                            onTap: () =>
-                                setState(() => _tab = _DetailTab.comment),
+                            onTap: () => setState(
+                              () => _tab = _ProjectDetailTab.comment,
+                            ),
                           ),
-                          _ModalSegmentButton(
+                          ProjectDetailSegmentButton(
                             label: 'Setting',
-                            selected: _tab == _DetailTab.setting,
+                            selected: _tab == _ProjectDetailTab.setting,
                             cardBg: cardBg,
                             primaryInk: primaryInk,
                             mutedInk: mutedInk,
                             borderColor: borderColor,
-                            onTap: () =>
-                                setState(() => _tab = _DetailTab.setting),
+                            onTap: () => setState(
+                              () => _tab = _ProjectDetailTab.setting,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Tab Body
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 180),
                       child: switch (_tab) {
-                        _DetailTab.description => _DescriptionEditorBody(
+                        _ProjectDetailTab.description =>
+                          ProjectDescriptionEditorBody(
                             key: const ValueKey('desc'),
                             controller: _descController,
                             canEdit: canEdit,
                             progress: _progress,
-                            softFill: softFill,
-                            borderColor: borderColor,
-                            mutedInk: mutedInk,
                             onProgressChanged: (val) =>
                                 setState(() => _progress = val),
                             onSaveDescription: _saveDescription,
                           ),
-                        _DetailTab.comment => _SynchroCommentsListBody(
+                        _ProjectDetailTab.comment => ProjectCommentsListBody(
                             key: const ValueKey('synchro_comments'),
-                            commentsAsync: synchroCommentsAsync,
+                            commentsAsync: commentsAsync,
                             attachments: targetAttachments,
                             canEdit: canEdit,
                             isDark: isDark,
@@ -1043,52 +840,34 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                   .deleteComment(id);
                             },
                           ),
-                        _DetailTab.setting => _SettingTabBody(
+                        _ProjectDetailTab.setting => ProjectSettingTabBody(
                             key: const ValueKey('setting'),
-                            kind: widget.target.kind,
                             isFav: isFav,
                             canEdit: canEdit,
                             isDark: isDark,
                             borderColor: borderColor,
                             onToggleFav: () {
-                              if (widget.target.kind == _TargetKind.project) {
-                                ref
-                                    .read(synchroRepositoryProvider)
-                                    .updateProject(
-                                      id: widget.target.id,
-                                      isFavorite: !isFav,
-                                    );
-                              }
+                              ref.read(synchroRepositoryProvider).updateProject(
+                                    id: widget.project.id,
+                                    isFavorite: !isFav,
+                                  );
                             },
-                            onDeleteTarget: () async {
-                              final isTask =
-                                  widget.target.kind == _TargetKind.task;
+                            onDeleteProject: () async {
                               final confirmed = await showSynchroConfirmDialog(
                                 context: context,
-                                title: isTask
-                                    ? 'Hapus Tugas?'
-                                    : 'Hapus Proyek?',
-                                message: isTask
-                                    ? 'Tugas "${widget.target.title}" akan dihapus secara permanen.'
-                                    : 'Proyek "${widget.target.title}" akan dihapus secara permanen. Tugas di dalamnya tetap tersimpan.',
+                                title: 'Hapus Proyek?',
+                                message:
+                                    'Proyek "${widget.project.title}" akan dihapus secara permanen. Tugas di dalamnya tetap tersimpan.',
                               );
                               if (!confirmed) return;
-                              if (isTask) {
-                                await ref
-                                    .read(synchroRepositoryProvider)
-                                    .deleteTask(widget.target.id);
-                              } else {
-                                await ref
-                                    .read(synchroRepositoryProvider)
-                                    .deleteProject(widget.target.id);
-                              }
+                              await ref
+                                  .read(synchroRepositoryProvider)
+                                  .deleteProject(widget.project.id);
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      isTask
-                                          ? 'Tugas "${widget.target.title}" dihapus.'
-                                          : 'Proyek "${widget.target.title}" dihapus.',
+                                      'Proyek "${widget.project.title}" dihapus.',
                                     ),
                                   ),
                                 );
@@ -1099,7 +878,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       },
                     ),
 
-                    if (_tab == _DetailTab.comment &&
+                    if (_tab == _ProjectDetailTab.comment &&
                         mentionMatches.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Container(
@@ -1154,7 +933,7 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                     ],
 
-                    if (_tab == _DetailTab.comment && canEdit) ...[
+                    if (_tab == _ProjectDetailTab.comment && canEdit) ...[
                       if (_replyParentAuthor != null) ...[
                         const SizedBox(height: 8),
                         Container(
@@ -1169,7 +948,8 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.reply_rounded, size: 14, color: mutedInk),
+                              Icon(Icons.reply_rounded,
+                                  size: 14, color: mutedInk),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -1184,7 +964,8 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                                   _replyParentId = null;
                                   _replyParentAuthor = null;
                                 }),
-                                child: Icon(Icons.close, size: 14, color: mutedInk),
+                                child: Icon(Icons.close,
+                                    size: 14, color: mutedInk),
                               ),
                             ],
                           ),
@@ -1205,8 +986,10 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.insert_drive_file_outlined,
-                                  size: 16),
+                              const Icon(
+                                Icons.insert_drive_file_outlined,
+                                size: 16,
+                              ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -1375,19 +1158,20 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
                       ),
                     ),
                     onPressed: () async {
-                      if (_tab == _DetailTab.comment &&
+                      if (_tab == _ProjectDetailTab.comment &&
                           canEdit &&
                           (_commentController.text.trim().isNotEmpty ||
                               _pendingAttachmentName != null)) {
                         await _submitComment();
-                      } else if (_tab == _DetailTab.description && canEdit) {
+                      } else if (_tab == _ProjectDetailTab.description &&
+                          canEdit) {
                         await _saveDescription();
                       } else {
                         widget.onClose();
                       }
                     },
                     child: Text(
-                      _tab == _DetailTab.comment &&
+                      _tab == _ProjectDetailTab.comment &&
                               canEdit &&
                               (_commentController.text.trim().isNotEmpty ||
                                   _pendingAttachmentName != null)
@@ -1400,762 +1184,6 @@ class _SynchroDetailModalState extends ConsumerState<_SynchroDetailModal> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _MetadataRow extends StatelessWidget {
-  const _MetadataRow({
-    required this.icon,
-    required this.label,
-    required this.mutedInk,
-    required this.child,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color mutedInk;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 100,
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: mutedInk),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: mutedInk,
-                        fontSize: 12.5,
-                      ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: child),
-      ],
-    );
-  }
-}
-
-class _AssigneeChip extends StatelessWidget {
-  const _AssigneeChip({
-    required this.name,
-    required this.index,
-    required this.isDark,
-    this.onRemove,
-  });
-
-  final String name;
-  final int index;
-  final bool isDark;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final (bg, fg) = switch (index % 3) {
-      0 => (
-          isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg,
-          isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
-        ),
-      1 => (
-          isDark ? AppPalette.synchroGreenBgDark : AppPalette.synchroGreenBg,
-          isDark ? AppPalette.synchroGreenFgDark : AppPalette.synchroGreenFg,
-        ),
-      _ => (
-          isDark ? AppPalette.synchroPeachBgDark : AppPalette.synchroAmberBg,
-          isDark ? AppPalette.synchroPeachFgDark : AppPalette.synchroAmberFg,
-        ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            name,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                ),
-          ),
-          if (onRemove != null) ...[
-            const SizedBox(width: 4),
-            InkWell(
-              onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 12, color: fg),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TagPill extends StatelessWidget {
-  const _TagPill({
-    required this.label,
-    required this.bg,
-    required this.fg,
-    this.onRemove,
-  });
-
-  final String label;
-  final Color bg;
-  final Color fg;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 11,
-                ),
-          ),
-          if (onRemove != null) ...[
-            const SizedBox(width: 4),
-            InkWell(
-              onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 12, color: fg),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderSquareIconButton extends StatelessWidget {
-  const _HeaderSquareIconButton({
-    required this.tooltip,
-    required this.borderColor,
-    required this.onPressed,
-    required this.icon,
-    required this.iconColor,
-  });
-
-  final String tooltip;
-  final Color borderColor;
-  final VoidCallback onPressed;
-  final IconData icon;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onPressed,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, size: 16, color: iconColor),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModalSegmentButton extends StatelessWidget {
-  const _ModalSegmentButton({
-    required this.label,
-    required this.selected,
-    required this.cardBg,
-    required this.primaryInk,
-    required this.mutedInk,
-    required this.borderColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color cardBg;
-  final Color primaryInk;
-  final Color mutedInk;
-  final Color borderColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? cardBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: selected ? Border.all(color: borderColor) : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected ? primaryInk : mutedInk,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DescriptionEditorBody extends StatelessWidget {
-  const _DescriptionEditorBody({
-    super.key,
-    required this.controller,
-    required this.canEdit,
-    required this.progress,
-    required this.softFill,
-    required this.borderColor,
-    required this.mutedInk,
-    required this.onProgressChanged,
-    required this.onSaveDescription,
-  });
-
-  final TextEditingController controller;
-  final bool canEdit;
-  final int progress;
-  final Color softFill;
-  final Color borderColor;
-  final Color mutedInk;
-  final ValueChanged<int> onProgressChanged;
-  final Future<void> Function() onSaveDescription;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SynchroLabeledField(
-          label: 'Deskripsi',
-          child: TextField(
-            controller: controller,
-            enabled: canEdit,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Tulis ringkasan atau instruksi...',
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Text(
-              'Progress: $progress%',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            Expanded(
-              child: Slider(
-                value: progress.toDouble(),
-                min: 0,
-                max: 100,
-                divisions: 20,
-                onChanged: canEdit ? (v) => onProgressChanged(v.round()) : null,
-              ),
-            ),
-          ],
-        ),
-        if (canEdit)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: onSaveDescription,
-              child: const Text('Simpan Deskripsi'),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _SynchroCommentsListBody extends StatelessWidget {
-  const _SynchroCommentsListBody({
-    super.key,
-    required this.commentsAsync,
-    required this.attachments,
-    required this.canEdit,
-    required this.isDark,
-    required this.cardBg,
-    required this.softFill,
-    required this.borderColor,
-    required this.primaryInk,
-    required this.mutedInk,
-    required this.onReply,
-    required this.onLike,
-    required this.onDelete,
-  });
-
-  final AsyncValue<List<SynchroCommentModel>> commentsAsync;
-  final List<SynchroAttachmentModel> attachments;
-  final bool canEdit;
-  final bool isDark;
-  final Color cardBg;
-  final Color softFill;
-  final Color borderColor;
-  final Color primaryInk;
-  final Color mutedInk;
-  final void Function(String parentId, String authorName, String handle) onReply;
-  final ValueChanged<SynchroCommentModel> onLike;
-  final ValueChanged<String> onDelete;
-
-  String _formatRelative(DateTime createdAt) {
-    final diff = DateTime.now().toUtc().difference(createdAt.toUtc());
-    if (diff.inMinutes < 1) return 'Baru saja';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
-    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
-    return formatSynchroDayMonth(createdAt);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mentionColor =
-        isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg;
-
-    return commentsAsync.when(
-      data: (comments) {
-        if (comments.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: softFill,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: borderColor),
-            ),
-            child: Text(
-              'Belum ada komentar. Mulai diskusi, lampirkan file, atau @mention tim.',
-              style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
-            ),
-          );
-        }
-
-        // Grouping O(C) dengan HashSet + HashMap (menggantikan O(C^2) nested scan).
-        final commentIds = {for (final c in comments) c.id};
-        final roots = <SynchroCommentModel>[];
-        final repliesByParent = <String, List<SynchroCommentModel>>{};
-        for (final c in comments) {
-          final parentId = c.parentCommentId;
-          if (parentId == null || !commentIds.contains(parentId)) {
-            roots.add(c);
-          } else {
-            repliesByParent.putIfAbsent(parentId, () => []).add(c);
-          }
-        }
-        final attachmentPathByName = <String, String?>{
-          for (final a in attachments) a.fileName: a.filePath,
-        };
-
-        Widget buildCommentNode(
-          SynchroCommentModel c, {
-          required String threadRootId,
-        }) {
-          final handle = c.authorName.toLowerCase().replaceAll(' ', '');
-          final words = c.content.split(' ');
-          final avatarColors = synchroAssigneeChipColors(c.authorName, isDark);
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 13,
-                backgroundColor: avatarColors.bg,
-                child: Text(
-                  c.authorName.isEmpty
-                      ? 'U'
-                      : c.authorName.substring(0, 1).toUpperCase(),
-                  style: TextStyle(
-                    color: avatarColors.fg,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            c.authorName,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          child: Text(
-                            '•',
-                            style: TextStyle(color: mutedInk, fontSize: 11),
-                          ),
-                        ),
-                        Text(
-                          _formatRelative(c.createdAt),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: mutedInk,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: softFill,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: borderColor.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                for (var i = 0; i < words.length; i++) ...[
-                                  TextSpan(
-                                    text: words[i],
-                                    style: words[i].startsWith('@')
-                                        ? TextStyle(
-                                            color: mentionColor,
-                                            fontWeight: FontWeight.w600,
-                                          )
-                                        : null,
-                                  ),
-                                  if (i < words.length - 1)
-                                    const TextSpan(text: ' '),
-                                ],
-                              ],
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: primaryInk,
-                              height: 1.4,
-                            ),
-                          ),
-                          if (c.attachmentName != null) ...[
-                            const SizedBox(height: 8),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () {
-                                showSynchroAttachmentPreviewPopup(
-                                  context: context,
-                                  fileName: c.attachmentName!,
-                                  fileSize: c.attachmentSize ?? '',
-                                  filePath:
-                                      attachmentPathByName[c.attachmentName!],
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cardBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _FileExtensionBadge(
-                                      fileName: c.attachmentName!,
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Flexible(
-                                      child: Text(
-                                        c.attachmentName!,
-                                        style:
-                                            theme.textTheme.labelSmall?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: primaryInk,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (c.attachmentSize != null &&
-                                        c.attachmentSize!.isNotEmpty) ...[
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        c.attachmentSize!,
-                                        style:
-                                            theme.textTheme.labelSmall?.copyWith(
-                                          color: mutedInk,
-                                          fontSize: 10.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        if (canEdit) ...[
-                          InkWell(
-                            onTap: () => onReply(
-                              threadRootId,
-                              c.authorName,
-                              handle,
-                            ),
-                            child: Text(
-                              'Reply',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedInk,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text('•', style: TextStyle(color: mutedInk)),
-                          ),
-                        ],
-                        InkWell(
-                          onTap: () => onLike(c),
-                          child: Text(
-                            c.likesCount > 0
-                                ? (c.isLiked
-                                    ? 'Liked (${c.likesCount})'
-                                    : 'Like (${c.likesCount})')
-                                : (c.isLiked ? 'Liked' : 'Like'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: c.isLiked
-                                  ? AppPalette.synchroOrange
-                                  : mutedInk,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (canEdit) ...[
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text('•', style: TextStyle(color: mutedInk)),
-                          ),
-                          InkWell(
-                            onTap: () => onDelete(c.id),
-                            child: Text(
-                              'Hapus',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedInk,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }
-
-        return Column(
-          children: roots.map((root) {
-            final replies = repliesByParent[root.id] ?? const [];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  buildCommentNode(root, threadRootId: root.id),
-                  if (replies.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(width: 12),
-                          Container(
-                            width: 1.5,
-                            color: borderColor,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                for (var r = 0; r < replies.length; r++) ...[
-                                  buildCommentNode(
-                                    replies[r],
-                                    threadRootId: root.id,
-                                  ),
-                                  if (r < replies.length - 1)
-                                    const SizedBox(height: 10),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }).toList(),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Text('Gagal memuat komentar: $err'),
-    );
-  }
-}
-
-class _FileExtensionBadge extends StatelessWidget {
-  const _FileExtensionBadge({required this.fileName});
-
-  final String fileName;
-
-  @override
-  Widget build(BuildContext context) {
-    final lower = fileName.toLowerCase();
-    final (Color color, IconData icon) = switch (true) {
-      _ when lower.endsWith('.fig') => (
-          const Color(0xFF9333EA),
-          Icons.design_services_rounded,
-        ),
-      _ when lower.endsWith('.doc') || lower.endsWith('.docx') => (
-          const Color(0xFF2563EB),
-          Icons.description_rounded,
-        ),
-      _ when lower.endsWith('.pdf') => (
-          const Color(0xFFDC2626),
-          Icons.picture_as_pdf_rounded,
-        ),
-      _ => (AppPalette.synchroBlueFg, Icons.insert_drive_file_outlined),
-    };
-    return Container(
-      width: 20,
-      height: 20,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      alignment: Alignment.center,
-      child: Icon(icon, size: 13, color: color),
-    );
-  }
-}
-
-class _SettingTabBody extends StatelessWidget {
-  const _SettingTabBody({
-    super.key,
-    required this.kind,
-    required this.isFav,
-    required this.canEdit,
-    required this.isDark,
-    required this.borderColor,
-    required this.onToggleFav,
-    required this.onDeleteTarget,
-  });
-
-  final _TargetKind kind;
-  final bool isFav;
-  final bool canEdit;
-  final bool isDark;
-  final Color borderColor;
-  final VoidCallback onToggleFav;
-  final VoidCallback onDeleteTarget;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        children: [
-          if (kind != _TargetKind.task)
-            SwitchListTile(
-              dense: true,
-              title: const Text('Pin ke Favorit'),
-              value: isFav,
-              onChanged: canEdit ? (_) => onToggleFav() : null,
-            ),
-          if (canEdit) ...[
-            if (kind != _TargetKind.task)
-              Divider(height: 1, thickness: 1, color: borderColor),
-            ListTile(
-              dense: true,
-              leading: Icon(
-                Icons.delete_outline_rounded,
-                color: isDark
-                    ? AppPalette.synchroRedFgDark
-                    : AppPalette.synchroRedFg,
-              ),
-              title: Text(
-                'Hapus',
-                style: TextStyle(
-                  color: isDark
-                      ? AppPalette.synchroRedFgDark
-                      : AppPalette.synchroRedFg,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onTap: onDeleteTarget,
-            ),
-          ],
-        ],
       ),
     );
   }

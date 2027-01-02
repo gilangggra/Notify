@@ -12,6 +12,7 @@ import 'package:notify/features/synchro/data/synchro_repository.dart';
 import 'package:notify/features/synchro/domain/synchro_models.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_analytics_screen.dart';
 import 'package:notify/features/synchro/presentation/screens/synchro_my_tasks_screen.dart';
+import 'package:notify/features/synchro/presentation/screens/synchro_task_detail_screen.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_create_sheets.dart';
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/workspace/application/today_activities_service.dart';
@@ -146,9 +147,9 @@ class HomeDashboardView extends ConsumerWidget {
                                       .where((t) => t.id == item.synchroTaskId)
                                       .firstOrNull;
                                   if (matched != null) {
-                                    showSynchroTaskDetailModal(
-                                      context: context,
-                                      task: matched,
+                                    openSynchroTaskDetailScreen(
+                                      context,
+                                      matched,
                                     );
                                   }
                                 } else if (item.synchroMeetingId != null) {
@@ -485,8 +486,7 @@ class HomeDashboardView extends ConsumerWidget {
               showCreateSynchroProjectSheet(context: context, ref: ref),
           onTapProject: (project) =>
               showSynchroProjectDetailModal(context: context, project: project),
-          onTapTask: (task) =>
-              showSynchroTaskDetailModal(context: context, task: task),
+          onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
         ),
         const SizedBox(height: 12),
 
@@ -495,8 +495,7 @@ class HomeDashboardView extends ConsumerWidget {
           tasks: tasks,
           projects: projects,
           meetings: meetings,
-          onTapTask: (task) =>
-              showSynchroTaskDetailModal(context: context, task: task),
+          onTapTask: (task) => openSynchroTaskDetailScreen(context, task),
           onTapProject: (project) =>
               showSynchroProjectDetailModal(context: context, project: project),
           onTapMeeting: (meeting) => showMeetingDetailPopup(
