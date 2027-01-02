@@ -7,53 +7,59 @@ import 'package:notify/features/synchro/presentation/widgets/synchro_attachment_
 import 'package:notify/features/synchro/presentation/widgets/synchro_style_tokens.dart';
 import 'package:notify/features/synchro/presentation/widgets/task_detail/synchro_detail_shared_widgets.dart';
 
-/// Baris metadata label + kontrol pada Modal Detail Proyek.
-class ProjectDetailMetadataRow extends StatelessWidget {
-  const ProjectDetailMetadataRow({
+/// Quick action pill ramah jempol (>= 38dp) untuk Status, Tenggat, & Prioritas Proyek.
+class ProjectQuickMetaPill extends StatelessWidget {
+  const ProjectQuickMetaPill({
     super.key,
     required this.icon,
     required this.label,
-    required this.mutedInk,
-    required this.child,
+    required this.bg,
+    required this.fg,
+    required this.borderColor,
+    this.showChevron = false,
   });
 
   final IconData icon;
   final String label;
-  final Color mutedInk;
-  final Widget child;
+  final Color bg;
+  final Color fg;
+  final Color borderColor;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 100,
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: mutedInk),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: mutedInk,
-                        fontSize: 12.5,
-                      ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+    return Container(
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: fg),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: fg,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        Expanded(child: child),
-      ],
+          if (showChevron) ...[
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: fg),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// Chip assignee berwarna pada Modal Detail Proyek.
+/// Chip assignee berwarna pada Detail Proyek.
 class ProjectDetailAssigneeChip extends StatelessWidget {
   const ProjectDetailAssigneeChip({
     super.key,
@@ -70,42 +76,29 @@ class ProjectDetailAssigneeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (index % 3) {
-      0 => (
-          isDark ? AppPalette.synchroBlueBgDark : AppPalette.synchroBlueBg,
-          isDark ? AppPalette.synchroBlueFgDark : AppPalette.synchroBlueFg,
-        ),
-      1 => (
-          isDark ? AppPalette.synchroGreenBgDark : AppPalette.synchroGreenBg,
-          isDark ? AppPalette.synchroGreenFgDark : AppPalette.synchroGreenFg,
-        ),
-      _ => (
-          isDark ? AppPalette.synchroPeachBgDark : AppPalette.synchroAmberBg,
-          isDark ? AppPalette.synchroPeachFgDark : AppPalette.synchroAmberFg,
-        ),
-    };
+    final colors = synchroAssigneeChipColors(name, isDark);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
+        color: colors.bg,
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             name,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                ),
+            style: TextStyle(
+              color: colors.fg,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
           ),
           if (onRemove != null) ...[
             const SizedBox(width: 4),
             InkWell(
               onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 12, color: fg),
+              child: Icon(Icons.close_rounded, size: 13, color: colors.fg),
             ),
           ],
         ],
@@ -114,45 +107,48 @@ class ProjectDetailAssigneeChip extends StatelessWidget {
   }
 }
 
-/// Pill tag pada Modal Detail Proyek.
+/// Pill tag pada Detail Proyek.
 class ProjectDetailTagPill extends StatelessWidget {
   const ProjectDetailTagPill({
     super.key,
     required this.label,
     required this.bg,
     required this.fg,
+    required this.borderColor,
     this.onRemove,
   });
 
   final String label;
   final Color bg;
   final Color fg;
+  final Color borderColor;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 11,
-                ),
+            style: TextStyle(
+              color: fg,
+              fontWeight: FontWeight.w500,
+              fontSize: 12,
+            ),
           ),
           if (onRemove != null) ...[
             const SizedBox(width: 4),
             InkWell(
               onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 12, color: fg),
+              child: Icon(Icons.close_rounded, size: 13, color: fg),
             ),
           ],
         ],
@@ -161,87 +157,89 @@ class ProjectDetailTagPill extends StatelessWidget {
   }
 }
 
-/// Tombol ikon persegi pada header Modal Detail Proyek.
-class ProjectDetailHeaderIconButton extends StatelessWidget {
-  const ProjectDetailHeaderIconButton({
-    super.key,
-    required this.tooltip,
-    required this.borderColor,
-    required this.onPressed,
-    required this.icon,
-    required this.iconColor,
-  });
-
-  final String tooltip;
-  final Color borderColor;
-  final VoidCallback onPressed;
-  final IconData icon;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onPressed,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, size: 16, color: iconColor),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tombol tab segmen pada Modal Detail Proyek.
+/// Tombol tab segmen full-width dengan badge jumlah opsional.
 class ProjectDetailSegmentButton extends StatelessWidget {
   const ProjectDetailSegmentButton({
     super.key,
     required this.label,
+    this.count = 0,
     required this.selected,
     required this.cardBg,
     required this.primaryInk,
     required this.mutedInk,
-    required this.borderColor,
     required this.onTap,
   });
 
   final String label;
+  final int count;
   final bool selected;
   final Color cardBg;
   final Color primaryInk;
   final Color mutedInk;
-  final Color borderColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           decoration: BoxDecoration(
             color: selected ? cardBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: selected ? Border.all(color: borderColor) : null,
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x0F000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : const [],
           ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected ? primaryInk : mutedInk,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? primaryInk : mutedInk,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
+              ),
+              if (count > 0) ...[
+                const SizedBox(width: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5.5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? mutedInk.withValues(alpha: 0.14)
+                        : cardBg.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: primaryInk,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -249,65 +247,259 @@ class ProjectDetailSegmentButton extends StatelessWidget {
   }
 }
 
-/// Tab Description + Progress slider pada Modal Detail Proyek.
-class ProjectDescriptionEditorBody extends StatelessWidget {
-  const ProjectDescriptionEditorBody({
+/// Tab Ringkasan Proyek: Progres otomatis dari tugas, Deskripsi full-width, & daftar Tugas terkait.
+class ProjectOverviewTabBody extends StatelessWidget {
+  const ProjectOverviewTabBody({
     super.key,
     required this.controller,
     required this.canEdit,
-    required this.progress,
-    required this.onProgressChanged,
+    required this.isDark,
+    required this.status,
+    required this.projectTasks,
+    required this.cardBg,
+    required this.softFill,
+    required this.borderColor,
+    required this.primaryInk,
+    required this.mutedInk,
+    required this.descDirty,
+    required this.onDescriptionChanged,
     required this.onSaveDescription,
+    required this.onTapTask,
   });
 
   final TextEditingController controller;
   final bool canEdit;
-  final int progress;
-  final ValueChanged<int> onProgressChanged;
+  final bool isDark;
+  final SynchroTaskStatus status;
+  final List<SynchroTaskModel> projectTasks;
+  final Color cardBg;
+  final Color softFill;
+  final Color borderColor;
+  final Color primaryInk;
+  final Color mutedInk;
+  final bool descDirty;
+  final ValueChanged<String> onDescriptionChanged;
   final Future<void> Function() onSaveDescription;
+  final ValueChanged<SynchroTaskModel> onTapTask;
 
   @override
   Widget build(BuildContext context) {
+    final doneCount =
+        projectTasks.where((t) => t.status == SynchroTaskStatus.done).length;
+    final autoProgress = projectTasks.isEmpty
+        ? (status == SynchroTaskStatus.done ? 100 : 0)
+        : ((doneCount / projectTasks.length) * 100).round().clamp(0, 100);
+    final progressColor = synchroProgressColor(
+      autoProgress,
+      status,
+      isDark: isDark,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SynchroLabeledField(
-          label: 'Deskripsi',
-          child: TextField(
-            controller: controller,
-            enabled: canEdit,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Tulis ringkasan atau instruksi...',
-            ),
+        // 1. Progres Proyek Otomatis (read-only, dihitung dari tugas selesai)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.trending_up_rounded, size: 16, color: mutedInk),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Progres Proyek',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: primaryInk,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: progressColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      '$autoProgress%',
+                      style: TextStyle(
+                        color: progressColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: autoProgress / 100.0,
+                  minHeight: 7,
+                  backgroundColor: isDark
+                      ? AppPalette.synchroBarTrackDark
+                      : AppPalette.synchroBarTrackLight,
+                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                projectTasks.isEmpty
+                    ? 'Otomatis terhitung dari tugas di proyek ini'
+                    : '$doneCount dari ${projectTasks.length} tugas selesai • otomatis',
+                style: TextStyle(color: mutedInk, fontSize: 11.5),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
+
+        // 2. Deskripsi Proyek Full-Width
         Row(
           children: [
-            Text(
-              'Progress: $progress%',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
             Expanded(
-              child: Slider(
-                value: progress.toDouble(),
-                min: 0,
-                max: 100,
-                divisions: 20,
-                onChanged: canEdit ? (v) => onProgressChanged(v.round()) : null,
+              child: Text(
+                'Deskripsi',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: mutedInk,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+            if (canEdit && descDirty) ...[
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppPalette.ctaBg(isDark),
+                  foregroundColor: AppPalette.ctaFg(isDark),
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: onSaveDescription,
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ],
         ),
-        if (canEdit)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: onSaveDescription,
-              child: const Text('Simpan Deskripsi'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          readOnly: !canEdit,
+          minLines: 2,
+          maxLines: 5,
+          style: TextStyle(color: primaryInk, fontSize: 13.5, height: 1.45),
+          decoration: InputDecoration(
+            hintText: 'Tulis ringkasan tujuan atau ruang lingkup proyek...',
+            hintStyle: TextStyle(color: mutedInk, fontSize: 13),
+            filled: true,
+            fillColor: softFill,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 11,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: primaryInk, width: 1.2),
+            ),
+          ),
+          onChanged: canEdit ? onDescriptionChanged : null,
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Tugas di Proyek Ini (langsung bisa diketuk ke Detail Tugas)
+        Row(
+          children: [
+            Icon(Icons.task_alt_rounded, size: 16, color: mutedInk),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Tugas di Proyek (${projectTasks.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primaryInk,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (projectTasks.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(
+                '$doneCount/${projectTasks.length} selesai',
+                style: TextStyle(color: mutedInk, fontSize: 11.5),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (projectTasks.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: softFill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: Text(
+              'Belum ada tugas yang terhubung ke proyek ini.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: mutedInk, fontSize: 12.5),
+            ),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < projectTasks.length; i++) ...[
+                  _ProjectLinkedTaskRow(
+                    task: projectTasks[i],
+                    isDark: isDark,
+                    primaryInk: primaryInk,
+                    mutedInk: mutedInk,
+                    onTap: () => onTapTask(projectTasks[i]),
+                  ),
+                  if (i < projectTasks.length - 1)
+                    Divider(height: 1, thickness: 1, color: borderColor),
+                ],
+              ],
             ),
           ),
       ],
@@ -315,7 +507,67 @@ class ProjectDescriptionEditorBody extends StatelessWidget {
   }
 }
 
-/// Daftar komentar berantai pada Modal Detail Proyek menggunakan helper bersama O(C).
+class _ProjectLinkedTaskRow extends StatelessWidget {
+  const _ProjectLinkedTaskRow({
+    required this.task,
+    required this.isDark,
+    required this.primaryInk,
+    required this.mutedInk,
+    required this.onTap,
+  });
+
+  final SynchroTaskModel task;
+  final bool isDark;
+  final Color primaryInk;
+  final Color mutedInk;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = synchroStatusStyle(task.status, isDark);
+    final isDone = task.status == SynchroTaskStatus.done;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Row(
+          children: [
+            Icon(style.icon, size: 17, color: style.fg),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    task.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isDone ? mutedInk : primaryInk,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      decoration: isDone ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${task.status.label} • ${formatSynchroDueDate(task.dueDate)}',
+                    style: TextStyle(color: mutedInk, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, size: 18, color: mutedInk),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Daftar komentar berantai pada Detail Proyek menggunakan helper bersama O(C).
 class ProjectCommentsListBody extends StatelessWidget {
   const ProjectCommentsListBody({
     super.key,
@@ -356,14 +608,15 @@ class ProjectCommentsListBody extends StatelessWidget {
       data: (comments) {
         if (comments.isEmpty) {
           return Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
             decoration: BoxDecoration(
               color: softFill,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: borderColor),
             ),
             child: Text(
               'Belum ada komentar. Mulai diskusi, lampirkan file, atau @mention tim.',
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(color: mutedInk),
             ),
           );
@@ -386,7 +639,7 @@ class ProjectCommentsListBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CircleAvatar(
-                radius: 13,
+                radius: 14,
                 backgroundColor: avatarColors.bg,
                 child: Text(
                   c.authorName.isEmpty
@@ -394,7 +647,7 @@ class ProjectCommentsListBody extends StatelessWidget {
                       : c.authorName.substring(0, 1).toUpperCase(),
                   style: TextStyle(
                     color: avatarColors.fg,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -441,7 +694,7 @@ class ProjectCommentsListBody extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: softFill,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(11),
                         border: Border.all(
                           color: borderColor.withValues(alpha: 0.7),
                         ),
@@ -534,57 +787,69 @@ class ProjectCommentsListBody extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         if (canEdit) ...[
                           InkWell(
+                            borderRadius: BorderRadius.circular(6),
                             onTap: () => onReply(
                               threadRootId,
                               c.authorName,
                               handle,
                             ),
-                            child: Text(
-                              'Reply',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedInk,
-                                fontWeight: FontWeight.w600,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                'Reply',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Text('•', style: TextStyle(color: mutedInk)),
                           ),
                         ],
                         InkWell(
+                          borderRadius: BorderRadius.circular(6),
                           onTap: () => onLike(c),
-                          child: Text(
-                            c.likesCount > 0
-                                ? (c.isLiked
-                                    ? 'Liked (${c.likesCount})'
-                                    : 'Like (${c.likesCount})')
-                                : (c.isLiked ? 'Liked' : 'Like'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: c.isLiked
-                                  ? AppPalette.synchroOrange
-                                  : mutedInk,
-                              fontWeight: FontWeight.w600,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Text(
+                              c.likesCount > 0
+                                  ? (c.isLiked
+                                      ? 'Liked (${c.likesCount})'
+                                      : 'Like (${c.likesCount})')
+                                  : (c.isLiked ? 'Liked' : 'Like'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: c.isLiked
+                                    ? AppPalette.synchroOrange
+                                    : mutedInk,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
                         if (canEdit) ...[
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Text('•', style: TextStyle(color: mutedInk)),
                           ),
                           InkWell(
+                            borderRadius: BorderRadius.circular(6),
                             onTap: () => onDelete(c.id),
-                            child: Text(
-                              'Hapus',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedInk,
-                                fontWeight: FontWeight.w600,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                'Hapus',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -613,9 +878,9 @@ class ProjectCommentsListBody extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 13),
                           Container(width: 1.5, color: borderColor),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 13),
                           Expanded(
                             child: Column(
                               children: [
@@ -642,68 +907,6 @@ class ProjectCommentsListBody extends StatelessWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Text('Gagal memuat komentar: $err'),
-    );
-  }
-}
-
-/// Tab Setting (Favorit + Hapus Proyek) pada Modal Detail Proyek.
-class ProjectSettingTabBody extends StatelessWidget {
-  const ProjectSettingTabBody({
-    super.key,
-    required this.isFav,
-    required this.canEdit,
-    required this.isDark,
-    required this.borderColor,
-    required this.onToggleFav,
-    required this.onDeleteProject,
-  });
-
-  final bool isFav;
-  final bool canEdit;
-  final bool isDark;
-  final Color borderColor;
-  final VoidCallback onToggleFav;
-  final VoidCallback onDeleteProject;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        children: [
-          SwitchListTile(
-            dense: true,
-            title: const Text('Pin ke Favorit'),
-            value: isFav,
-            onChanged: canEdit ? (_) => onToggleFav() : null,
-          ),
-          if (canEdit) ...[
-            Divider(height: 1, thickness: 1, color: borderColor),
-            ListTile(
-              dense: true,
-              leading: Icon(
-                Icons.delete_outline_rounded,
-                color: isDark
-                    ? AppPalette.synchroRedFgDark
-                    : AppPalette.synchroRedFg,
-              ),
-              title: Text(
-                'Hapus',
-                style: TextStyle(
-                  color: isDark
-                      ? AppPalette.synchroRedFgDark
-                      : AppPalette.synchroRedFg,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onTap: onDeleteProject,
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

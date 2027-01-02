@@ -493,6 +493,10 @@ class SynchroRepository {
       'updated_at': now.toIso8601String(),
     });
 
+    if (projectId != null && projectId.isNotEmpty) {
+      await _recomputeProjectProgressFromTasks(projectId);
+    }
+
     await logActivity(
       workspaceId: workspaceId,
       actorName: actorName,
@@ -579,6 +583,12 @@ class SynchroRepository {
       ),
     );
     await _pushTaskById(id);
+
+    if (status != null &&
+        previousRow?.projectId != null &&
+        previousRow!.projectId!.isNotEmpty) {
+      await _recomputeProjectProgressFromTasks(previousRow.projectId!);
+    }
 
     final transitionedToDone = status == SynchroTaskStatus.done &&
         previousRow != null &&
@@ -728,6 +738,15 @@ class SynchroRepository {
         actorName: actorName,
       );
     }
+
+    final affectedProjectIds = {
+      for (final task in tasks)
+        if (task.projectId != null && task.projectId!.isNotEmpty)
+          task.projectId!,
+    };
+    for (final pid in affectedProjectIds) {
+      await _recomputeProjectProgressFromTasks(pid);
+    }
   }
 
   Future<SynchroTaskModel> _spawnNextRecurringTask({
@@ -773,6 +792,9 @@ class SynchroRepository {
   }
 
   Future<void> deleteTask(String id) async {
+    final existing = await (_db.select(_db.synchroTasks)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
     await _db.transaction(() async {
       await (_db.delete(_db.synchroTasks)..where((t) => t.id.equals(id))).go();
       await (_db.delete(_db.synchroTaskComments)
@@ -788,6 +810,9 @@ class SynchroRepository {
     await SynchroCloudSync.deleteWhereTarget('synchro_task_comments', id);
     await SynchroCloudSync.deleteWhereTarget('synchro_attachments', id);
     await SynchroCloudSync.deleteRow('synchro_tasks', id);
+    if (existing?.projectId != null && existing!.projectId!.isNotEmpty) {
+      await _recomputeProjectProgressFromTasks(existing.projectId!);
+    }
   }
 
   Future<void> addSubtask({
@@ -860,6 +885,35 @@ class SynchroRepository {
       ),
     );
     await _pushSubtaskById(id);
+  }
+
+  Future<void> _recomputeProjectProgressFromTasks(String projectId) async {
+    final project = await (_db.select(_db.synchroProjects)
+          ..where((p) => p.id.equals(projectId)))
+        .getSingleOrNull();
+    if (project == null) return;
+
+    final tasks = await (_db.select(_db.synchroTasks)
+          ..where((t) => t.projectId.equals(projectId)))
+        .get();
+    final int pct;
+    if (tasks.isEmpty) {
+      pct = project.status == SynchroTaskStatus.done.value ? 100 : 0;
+    } else {
+      final doneCount =
+          tasks.where((t) => t.status == SynchroTaskStatus.done.value).length;
+      pct = ((doneCount / tasks.length) * 100).round().clamp(0, 100);
+    }
+
+    await (_db.update(_db.synchroProjects)
+          ..where((p) => p.id.equals(projectId)))
+        .write(
+      SynchroProjectsCompanion(
+        progress: Value(pct),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+    await _pushProjectById(projectId);
   }
 
   Future<void> _recomputeTaskProgressFromSubtasks(String taskId) async {
