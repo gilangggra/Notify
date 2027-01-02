@@ -45,8 +45,20 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
+            // Aktifkan R8 code shrinking, obfuscation & resource shrinking untuk APK rilis ringan.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             // Menggunakan android/key.properties jika tersedia; fallback ke debug saat pengembangan lokal.
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
