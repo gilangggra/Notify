@@ -274,11 +274,32 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
+
+  Future<void> _createSecondaryIndexes() async {
+    const statements = [
+      'CREATE INDEX IF NOT EXISTS idx_pages_workspace_id ON pages (workspace_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_projects_workspace ON synchro_projects (workspace_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_tasks_workspace ON synchro_tasks (workspace_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_tasks_project ON synchro_tasks (project_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_meetings_workspace ON synchro_meetings (workspace_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_subtasks_task ON synchro_subtasks (task_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_subtasks_workspace ON synchro_subtasks (workspace_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_comments_target ON synchro_task_comments (workspace_id, target_type, target_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_attachments_target ON synchro_attachments (target_type, target_id)',
+      'CREATE INDEX IF NOT EXISTS idx_synchro_activity_workspace ON synchro_activity_logs (workspace_id)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) => m.createAll(),
+        onCreate: (Migrator m) async {
+          await m.createAll();
+          await _createSecondaryIndexes();
+        },
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
             await m.createTable(databases);
@@ -312,6 +333,9 @@ class AppDatabase extends _$AppDatabase {
               synchroTaskComments,
               synchroTaskComments.parentCommentId,
             );
+          }
+          if (from < 9) {
+            await _createSecondaryIndexes();
           }
         },
       );

@@ -192,6 +192,42 @@ class SynchroCloudSync {
     });
   }
 
+  /// Mengirim beberapa baris ke satu tabel dalam 1 HTTP batch upsert O(1)
+  /// (fallback per-baris & antrean offline bila gagal).
+  static Future<void> upsertRowsBatch(
+    String table,
+    List<Map<String, dynamic>> rows,
+  ) {
+    if (!SupabaseConfig.isConfigured || rows.isEmpty) {
+      return Future<void>.value();
+    }
+    return _serialized(() async {
+      await _ensureQueueLoaded();
+      for (final data in rows) {
+        final id = data['id']?.toString();
+        if (id != null) {
+          _pendingDeletes.remove(_entryKey(table, id));
+        }
+      }
+
+      final client = _clientOrNull();
+      if (client == null) {
+        for (final data in rows) {
+          final id = data['id']?.toString();
+          if (id != null) {
+            _pendingUpserts[_entryKey(table, id)] =
+                Map<String, dynamic>.from(data);
+          }
+        }
+        await _persistQueue();
+        return;
+      }
+
+      await _upsertBatchOrQueue(client, table, rows);
+      await _persistQueue();
+    });
+  }
+
   static Future<void> deleteRow(String table, String id) {
     if (!SupabaseConfig.isConfigured) return Future<void>.value();
     return _serialized(() async {
@@ -306,15 +342,35 @@ class SynchroCloudSync {
       final matchingKeys = _pendingUpserts.keys
           .where((k) => k.startsWith(prefix))
           .toList(growable: false);
-      for (final key in matchingKeys) {
-        final payload = _pendingUpserts[key];
-        if (payload == null) continue;
-        try {
-          await client.from(table).upsert(payload);
+      if (matchingKeys.isEmpty) continue;
+
+      final payloads = <Map<String, dynamic>>[
+        for (final key in matchingKeys)
+          if (_pendingUpserts[key] != null) _pendingUpserts[key]!,
+      ];
+      if (payloads.isEmpty) continue;
+
+      // Batch upsert 1 HTTP call per tabel (O(1) round-trip); fallback per-baris bila sebagian gagal.
+      try {
+        await client.from(table).upsert(payloads);
+        for (final key in matchingKeys) {
           _pendingUpserts.remove(key);
-          changed = true;
-        } catch (e) {
-          debugPrint('[SynchroCloudSync] Retry upsert $key gagal: $e');
+        }
+        changed = true;
+      } catch (e) {
+        debugPrint(
+          '[SynchroCloudSync] Batch flush $table gagal, fallback per-baris: $e',
+        );
+        for (final key in matchingKeys) {
+          final payload = _pendingUpserts[key];
+          if (payload == null) continue;
+          try {
+            await client.from(table).upsert(payload);
+            _pendingUpserts.remove(key);
+            changed = true;
+          } catch (rowErr) {
+            debugPrint('[SynchroCloudSync] Retry upsert $key gagal: $rowErr');
+          }
         }
       }
     }
@@ -358,103 +414,111 @@ class SynchroCloudSync {
       final projects = await (db.select(db.synchroProjects)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in projects) {
-        await _upsertDirectOrQueue(client, 'synchro_projects', {
-          'id': r.id,
-          'workspace_id': r.workspaceId,
-          'title': r.title,
-          'description': r.description,
-          'status': r.status,
-          'priority': r.priority,
-          'progress': r.progress,
-          'tags_json': r.tagsJson,
-          'assignees_json': r.assigneesJson,
-          'due_date': r.dueDate.toUtc().toIso8601String(),
-          'is_favorite': r.isFavorite,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-          'updated_at': r.updatedAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_projects', [
+        for (final r in projects)
+          {
+            'id': r.id,
+            'workspace_id': r.workspaceId,
+            'title': r.title,
+            'description': r.description,
+            'status': r.status,
+            'priority': r.priority,
+            'progress': r.progress,
+            'tags_json': r.tagsJson,
+            'assignees_json': r.assigneesJson,
+            'due_date': r.dueDate.toUtc().toIso8601String(),
+            'is_favorite': r.isFavorite,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+            'updated_at': r.updatedAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       final tasks = await (db.select(db.synchroTasks)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in tasks) {
-        await _upsertDirectOrQueue(client, 'synchro_tasks', {
-          'id': r.id,
-          'workspace_id': r.workspaceId,
-          'project_id': r.projectId,
-          'title': r.title,
-          'description': r.description,
-          'status': r.status,
-          'priority': r.priority,
-          'progress': r.progress,
-          'tags_json': r.tagsJson,
-          'assignees_json': r.assigneesJson,
-          'due_date': r.dueDate.toUtc().toIso8601String(),
-          'time_slot': r.timeSlot,
-          'attachment_name': r.attachmentName,
-          'attachment_size': r.attachmentSize,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-          'updated_at': r.updatedAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_tasks', [
+        for (final r in tasks)
+          {
+            'id': r.id,
+            'workspace_id': r.workspaceId,
+            'project_id': r.projectId,
+            'title': r.title,
+            'description': r.description,
+            'status': r.status,
+            'priority': r.priority,
+            'progress': r.progress,
+            'tags_json': r.tagsJson,
+            'assignees_json': r.assigneesJson,
+            'due_date': r.dueDate.toUtc().toIso8601String(),
+            'time_slot': r.timeSlot,
+            'attachment_name': r.attachmentName,
+            'attachment_size': r.attachmentSize,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+            'updated_at': r.updatedAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       final meetings = await (db.select(db.synchroMeetings)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in meetings) {
-        await _upsertDirectOrQueue(client, 'synchro_meetings', {
-          'id': r.id,
-          'workspace_id': r.workspaceId,
-          'title': r.title,
-          'meeting_date': r.meetingDate.toUtc().toIso8601String(),
-          'time_range': r.timeRange,
-          'participants_json': r.participantsJson,
-          'attachment_count': r.attachmentCount,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_meetings', [
+        for (final r in meetings)
+          {
+            'id': r.id,
+            'workspace_id': r.workspaceId,
+            'title': r.title,
+            'meeting_date': r.meetingDate.toUtc().toIso8601String(),
+            'time_range': r.timeRange,
+            'participants_json': r.participantsJson,
+            'attachment_count': r.attachmentCount,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       final subtasks = await (db.select(db.synchroSubtasks)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in subtasks) {
-        await _upsertDirectOrQueue(client, 'synchro_subtasks', {
-          'id': r.id,
-          'task_id': r.taskId,
-          'workspace_id': r.workspaceId,
-          'section_title': r.sectionTitle,
-          'title': r.title,
-          'note': r.note,
-          'is_done': r.isDone,
-          'sort_order': r.sortOrder,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_subtasks', [
+        for (final r in subtasks)
+          {
+            'id': r.id,
+            'task_id': r.taskId,
+            'workspace_id': r.workspaceId,
+            'section_title': r.sectionTitle,
+            'title': r.title,
+            'note': r.note,
+            'is_done': r.isDone,
+            'sort_order': r.sortOrder,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       final attachments = await (db.select(db.synchroAttachments)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in attachments) {
-        await _upsertDirectOrQueue(client, 'synchro_attachments', {
-          'id': r.id,
-          'target_type': r.targetType,
-          'target_id': r.targetId,
-          'workspace_id': r.workspaceId,
-          'file_name': r.fileName,
-          'file_size': r.fileSize,
-          'file_path': r.filePath,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_attachments', [
+        for (final r in attachments)
+          {
+            'id': r.id,
+            'target_type': r.targetType,
+            'target_id': r.targetId,
+            'workspace_id': r.workspaceId,
+            'file_name': r.fileName,
+            'file_size': r.fileSize,
+            'file_path': r.filePath,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       final comments = await (db.select(db.synchroTaskComments)
             ..where((t) => t.workspaceId.equals(workspaceId))
             ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
           .get();
+      // Komentar ber-reply tetap aman dikirim parent terlebih dahulu dalam 2 batch (top-level lalu replies).
+      final topComments = <Map<String, dynamic>>[];
+      final replyComments = <Map<String, dynamic>>[];
       for (final r in comments) {
-        await _upsertDirectOrQueue(client, 'synchro_task_comments', {
+        final payload = {
           'id': r.id,
           'workspace_id': r.workspaceId,
           'target_type': r.targetType,
@@ -468,28 +532,60 @@ class SynchroCloudSync {
           'likes_count': r.likesCount,
           'is_liked': false,
           'created_at': r.createdAt.toUtc().toIso8601String(),
-        });
+        };
+        if (r.parentCommentId == null) {
+          topComments.add(payload);
+        } else {
+          replyComments.add(payload);
+        }
       }
+      await _upsertBatchOrQueue(client, 'synchro_task_comments', topComments);
+      await _upsertBatchOrQueue(client, 'synchro_task_comments', replyComments);
 
       final activities = await (db.select(db.synchroActivityLogs)
             ..where((t) => t.workspaceId.equals(workspaceId)))
           .get();
-      for (final r in activities) {
-        await _upsertDirectOrQueue(client, 'synchro_activity_logs', {
-          'id': r.id,
-          'workspace_id': r.workspaceId,
-          'actor_name': r.actorName,
-          'action_text': r.actionText,
-          'target_title': r.targetTitle,
-          'target_type': r.targetType,
-          'target_id': r.targetId,
-          'is_mention': r.isMention,
-          'created_at': r.createdAt.toUtc().toIso8601String(),
-        });
-      }
+      await _upsertBatchOrQueue(client, 'synchro_activity_logs', [
+        for (final r in activities)
+          {
+            'id': r.id,
+            'workspace_id': r.workspaceId,
+            'actor_name': r.actorName,
+            'action_text': r.actionText,
+            'target_title': r.targetTitle,
+            'target_type': r.targetType,
+            'target_id': r.targetId,
+            'is_mention': r.isMention,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+          },
+      ]);
 
       await _persistQueue();
     });
+  }
+
+  static Future<void> _upsertBatchOrQueue(
+    SupabaseClient client,
+    String table,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return;
+    try {
+      await client.from(table).upsert(rows);
+      for (final data in rows) {
+        final id = data['id']?.toString();
+        if (id != null) {
+          _pendingUpserts.remove(_entryKey(table, id));
+        }
+      }
+    } catch (e) {
+      debugPrint(
+        '[SynchroCloudSync] Batch upsert $table (${rows.length} baris) gagal, fallback per-baris: $e',
+      );
+      for (final data in rows) {
+        await _upsertDirectOrQueue(client, table, data);
+      }
+    }
   }
 
   static Future<void> _upsertDirectOrQueue(

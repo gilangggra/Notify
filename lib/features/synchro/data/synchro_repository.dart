@@ -613,6 +613,123 @@ class SynchroRepository {
     }
   }
 
+  /// Memperbarui status banyak tugas sekaligus (mis. `Mark All` di Spreadsheet)
+  /// dalam 1 transaksi SQLite + 1 batch sync ke Supabase agar tidak memicu N× rebuild/request.
+  Future<void> batchUpdateTasksStatus({
+    required List<SynchroTaskModel> tasks,
+    required SynchroTaskStatus nextStatus,
+    required bool revertCompletedToHalf,
+    required String actorName,
+  }) async {
+    if (tasks.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    final ids = tasks.map((t) => t.id).toList(growable: false);
+    final previousRows = await (_db.select(_db.synchroTasks)
+          ..where((t) => t.id.isIn(ids)))
+        .get();
+    final previousById = {for (final r in previousRows) r.id: r};
+
+    final syncTaskPayloads = <Map<String, dynamic>>[];
+    final syncActivityPayloads = <Map<String, dynamic>>[];
+    final recurringCompleted = <({SynchroTask row, SynchroRecurrence rule})>[];
+
+    await _db.transaction(() async {
+      for (final task in tasks) {
+        final effectiveProgress = nextStatus == SynchroTaskStatus.done
+            ? 100
+            : (revertCompletedToHalf && task.progress >= 100
+                ? 50
+                : task.progress);
+
+        await (_db.update(_db.synchroTasks)
+              ..where((t) => t.id.equals(task.id)))
+            .write(
+          SynchroTasksCompanion(
+            status: Value(nextStatus.value),
+            progress: Value(effectiveProgress.clamp(0, 100)),
+            updatedAt: Value(now),
+          ),
+        );
+
+        final prev = previousById[task.id];
+        if (prev != null) {
+          syncTaskPayloads.add({
+            'id': prev.id,
+            'workspace_id': prev.workspaceId,
+            'project_id': prev.projectId,
+            'title': prev.title,
+            'description': prev.description,
+            'status': nextStatus.value,
+            'priority': prev.priority,
+            'progress': effectiveProgress.clamp(0, 100),
+            'tags_json': prev.tagsJson,
+            'assignees_json': prev.assigneesJson,
+            'due_date': prev.dueDate.toUtc().toIso8601String(),
+            'time_slot': prev.timeSlot,
+            'attachment_name': prev.attachmentName,
+            'attachment_size': prev.attachmentSize,
+            'created_at': prev.createdAt.toUtc().toIso8601String(),
+            'updated_at': now.toIso8601String(),
+          });
+
+          final transitionedToDone = nextStatus == SynchroTaskStatus.done &&
+              prev.status != SynchroTaskStatus.done.value;
+          if (transitionedToDone) {
+            final rule = getTaskRecurrence?.call(prev.id) ??
+                SynchroRecurrence.none;
+            if (rule.isRecurring) {
+              recurringCompleted.add((row: prev, rule: rule));
+            }
+          }
+        }
+
+        if (nextStatus == SynchroTaskStatus.done) {
+          final logId = _uuid.v4();
+          await _db.into(_db.synchroActivityLogs).insert(
+                SynchroActivityLogsCompanion.insert(
+                  id: logId,
+                  workspaceId: task.workspaceId,
+                  actorName: actorName,
+                  actionText: 'marked as complete',
+                  targetTitle: task.title,
+                  targetType: 'task',
+                  targetId: task.id,
+                  isMention: const Value(false),
+                  createdAt: now,
+                ),
+              );
+          syncActivityPayloads.add({
+            'id': logId,
+            'workspace_id': task.workspaceId,
+            'actor_name': actorName,
+            'action_text': 'marked as complete',
+            'target_title': task.title,
+            'target_type': 'task',
+            'target_id': task.id,
+            'is_mention': false,
+            'created_at': now.toIso8601String(),
+          });
+        }
+      }
+    });
+
+    await SynchroCloudSync.upsertRowsBatch('synchro_tasks', syncTaskPayloads);
+    if (syncActivityPayloads.isNotEmpty) {
+      await SynchroCloudSync.upsertRowsBatch(
+        'synchro_activity_logs',
+        syncActivityPayloads,
+      );
+    }
+
+    for (final entry in recurringCompleted) {
+      await _spawnNextRecurringTask(
+        completedRow: entry.row,
+        recurrence: entry.rule,
+        actorName: actorName,
+      );
+    }
+  }
+
   Future<SynchroTaskModel> _spawnNextRecurringTask({
     required SynchroTask completedRow,
     required SynchroRecurrence recurrence,
