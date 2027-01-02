@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.textContaining('mentioned in comment on'));
     await tester.pumpAndSettle();
     expect(find.text('ABC Dashboard'), findsWidgets);
-    expect(find.text('Add cover'), findsOneWidget);
+    expect(find.byTooltip('Menu Tugas'), findsOneWidget);
 
     // Uji Inline Subtask Composer (+ New subtask -> ketik judul & deskripsi -> Simpan)
     await tester.drag(find.byType(ListView).first, const Offset(0, -320));
