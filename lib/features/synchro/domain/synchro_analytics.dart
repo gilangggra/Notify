@@ -161,6 +161,8 @@ SynchroProductivityAnalytics computeSynchroAnalytics({
   final completedDaysSet = <DateTime>{};
 
   final assigneeAccum = <String, ({int total, int done, int overdue})>{};
+  // Agregasi per proyek dalam 1 pass O(T) agar kesehatan proyek O(T + P), bukan O(P * T).
+  final projectAccum = <String, ({int total, int done, int overdue})>{};
 
   for (final task in tasks) {
     statusMap[task.status] = (statusMap[task.status] ?? 0) + 1;
@@ -170,7 +172,18 @@ SynchroProductivityAnalytics computeSynchroAnalytics({
     dueByDay[dueDay] = (dueByDay[dueDay] ?? 0) + 1;
 
     final isDone = task.status == SynchroTaskStatus.done;
-    final isOverdue = isTaskOverdue(task, refNow);
+    final isOverdue = !isDone && dueDay.isBefore(today);
+
+    final projectId = task.projectId;
+    if (projectId != null && projectId.isNotEmpty) {
+      final prevProj =
+          projectAccum[projectId] ?? (total: 0, done: 0, overdue: 0);
+      projectAccum[projectId] = (
+        total: prevProj.total + 1,
+        done: prevProj.done + (isDone ? 1 : 0),
+        overdue: prevProj.overdue + (isOverdue ? 1 : 0),
+      );
+    }
 
     if (isDone) {
       completedCount++;
@@ -255,16 +268,14 @@ SynchroProductivityAnalytics computeSynchroAnalytics({
     });
 
   final projectHealth = projects.map((project) {
-    final pTasks = tasks.where((t) => t.projectId == project.id).toList();
-    final pDone = pTasks.where((t) => t.status == SynchroTaskStatus.done).length;
-    final pOverdue = pTasks.where((t) => isTaskOverdue(t, refNow)).length;
+    final acc = projectAccum[project.id] ?? (total: 0, done: 0, overdue: 0);
     return ProjectHealthStat(
       project: project,
-      totalTasks: pTasks.length,
-      completedTasks: pDone,
-      overdueTasks: pOverdue,
+      totalTasks: acc.total,
+      completedTasks: acc.done,
+      overdueTasks: acc.overdue,
     );
-  }).toList();
+  }).toList(growable: false);
 
   return SynchroProductivityAnalytics(
     range: range,

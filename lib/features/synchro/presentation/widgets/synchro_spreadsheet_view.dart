@@ -68,18 +68,12 @@ class _SynchroSpreadsheetViewState
     final repo = ref.read(synchroRepositoryProvider);
     final nextStatus =
         allDone ? SynchroTaskStatus.inProgress : SynchroTaskStatus.done;
-    for (final task in groupTasks) {
-      await repo.updateTask(
-        id: task.id,
-        status: nextStatus,
-        progress: allDone
-            ? (task.progress >= 100 ? 50 : task.progress)
-            : 100,
-        workspaceId: task.workspaceId,
-        actorName: actorName,
-        taskTitleForLog: task.title,
-      );
-    }
+    await repo.batchUpdateTasksStatus(
+      tasks: groupTasks,
+      nextStatus: nextStatus,
+      revertCompletedToHalf: allDone,
+      actorName: actorName,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

@@ -27,18 +27,27 @@ enum _ColumnSortMode { newest, priority, dueDate }
 class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
   final Map<SynchroTaskStatus, _ColumnSortMode> _columnSorts = {};
 
-  List<SynchroTaskModel> _sortedColumnTasks(SynchroTaskStatus status) {
-    final list = widget.tasks.where((t) => t.status == status).toList();
-    final sortMode = _columnSorts[status] ?? _ColumnSortMode.newest;
-    switch (sortMode) {
-      case _ColumnSortMode.newest:
-        break;
-      case _ColumnSortMode.priority:
-        list.sort((a, b) => b.priority.index.compareTo(a.priority.index));
-      case _ColumnSortMode.dueDate:
-        list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+  Map<SynchroTaskStatus, List<SynchroTaskModel>> _groupAndSortByStatus() {
+    // 1-pass O(N) grouping ke 4 kolom Kanban (sebelumnya 4× full scan terpisah).
+    final grouped = <SynchroTaskStatus, List<SynchroTaskModel>>{
+      for (final status in SynchroTaskStatus.values) status: [],
+    };
+    for (final task in widget.tasks) {
+      grouped[task.status]!.add(task);
     }
-    return list;
+    for (final status in SynchroTaskStatus.values) {
+      final list = grouped[status]!;
+      final sortMode = _columnSorts[status] ?? _ColumnSortMode.newest;
+      switch (sortMode) {
+        case _ColumnSortMode.newest:
+          break;
+        case _ColumnSortMode.priority:
+          list.sort((a, b) => b.priority.index.compareTo(a.priority.index));
+        case _ColumnSortMode.dueDate:
+          list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      }
+    }
+    return grouped;
   }
 
   @override
@@ -53,6 +62,7 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
         isDark ? AppPalette.synchroBorderDark : AppPalette.synchroBorderLight;
     final mutedInk =
         isDark ? AppPalette.synchroMutedDark : AppPalette.synchroMutedLight;
+    final tasksByStatus = _groupAndSortByStatus();
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -64,7 +74,7 @@ class _SynchroKanbanBoardState extends ConsumerState<_SynchroKanbanBoard> {
             _buildColumn(
               context: context,
               status: status,
-              colTasks: _sortedColumnTasks(status),
+              colTasks: tasksByStatus[status]!,
               cardBg: cardBg,
               softFill: softFill,
               borderColor: borderColor,

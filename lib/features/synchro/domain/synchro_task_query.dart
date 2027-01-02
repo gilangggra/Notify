@@ -74,15 +74,17 @@ class SynchroTaskFilterSpec {
   }
 }
 
-/// Memeriksa apakah tugas ditugaskan ke pengguna aktif berdasarkan nama / email / prefix email.
-bool isTaskAssignedToUser(
-  SynchroTaskModel task,
-  Iterable<String> userIdentifiers,
-) {
-  final targets = userIdentifiers
+Set<String> _normalizeIdentifiers(Iterable<String> userIdentifiers) {
+  return userIdentifiers
       .map((e) => e.trim().toLowerCase())
       .where((e) => e.isNotEmpty)
       .toSet();
+}
+
+bool _isTaskAssignedToNormalizedTargets(
+  SynchroTaskModel task,
+  Set<String> targets,
+) {
   if (targets.isEmpty || task.assignees.isEmpty) return false;
 
   for (final rawAssignee in task.assignees) {
@@ -97,6 +99,17 @@ bool isTaskAssignedToUser(
   return false;
 }
 
+/// Memeriksa apakah tugas ditugaskan ke pengguna aktif berdasarkan nama / email / prefix email.
+bool isTaskAssignedToUser(
+  SynchroTaskModel task,
+  Iterable<String> userIdentifiers,
+) {
+  return _isTaskAssignedToNormalizedTargets(
+    task,
+    _normalizeIdentifiers(userIdentifiers),
+  );
+}
+
 /// Memeriksa apakah tugas melewati tenggat hari ini dan belum selesai.
 bool isTaskOverdue(SynchroTaskModel task, DateTime now) {
   if (task.status == SynchroTaskStatus.done) return false;
@@ -104,6 +117,29 @@ bool isTaskOverdue(SynchroTaskModel task, DateTime now) {
   final localDue = task.dueDate.toLocal();
   final dueDay = DateTime(localDue.year, localDue.month, localDue.day);
   return dueDay.isBefore(today);
+}
+
+bool _matchesNormalizedDateFilter(
+  DateTime dt, {
+  required SynchroDateFilter dateFilter,
+  required DateTime today,
+  required DateTime weekStart,
+  required DateTime weekEnd,
+  required bool isCompleted,
+}) {
+  if (dateFilter == SynchroDateFilter.all) return true;
+  final local = dt.toLocal();
+  final target = DateTime(local.year, local.month, local.day);
+  switch (dateFilter) {
+    case SynchroDateFilter.all:
+      return true;
+    case SynchroDateFilter.overdue:
+      return !isCompleted && target.isBefore(today);
+    case SynchroDateFilter.today:
+      return target == today;
+    case SynchroDateFilter.thisWeek:
+      return !target.isBefore(weekStart) && !target.isAfter(weekEnd);
+  }
 }
 
 /// Memeriksa apakah tanggal sesuai dengan filter [dateFilter].
@@ -115,20 +151,16 @@ bool matchesSynchroDateFilter(
 }) {
   if (dateFilter == SynchroDateFilter.all) return true;
   final today = DateTime(now.year, now.month, now.day);
-  final local = dt.toLocal();
-  final target = DateTime(local.year, local.month, local.day);
-  switch (dateFilter) {
-    case SynchroDateFilter.all:
-      return true;
-    case SynchroDateFilter.overdue:
-      return !isCompleted && target.isBefore(today);
-    case SynchroDateFilter.today:
-      return target == today;
-    case SynchroDateFilter.thisWeek:
-      final weekStart = today.subtract(Duration(days: today.weekday - 1));
-      final weekEnd = weekStart.add(const Duration(days: 6));
-      return !target.isBefore(weekStart) && !target.isAfter(weekEnd);
-  }
+  final weekStart = today.subtract(Duration(days: today.weekday - 1));
+  final weekEnd = weekStart.add(const Duration(days: 6));
+  return _matchesNormalizedDateFilter(
+    dt,
+    dateFilter: dateFilter,
+    today: today,
+    weekStart: weekStart,
+    weekEnd: weekEnd,
+    isCompleted: isCompleted,
+  );
 }
 
 int _priorityRank(SynchroPriority priority) => switch (priority) {
@@ -138,6 +170,8 @@ int _priorityRank(SynchroPriority priority) => switch (priority) {
     };
 
 /// Menerapkan pencarian, filter (status, prioritas, tenggat, assignee), dan pengurutan tugas.
+/// Seluruh struktur bantu (Set identifier, batas minggu, dan kunci judul lowercase)
+/// dihitung sekali di awal agar kompleksitas optimal O(N log N) tanpa alokasi berulang.
 List<SynchroTaskModel> applySynchroTaskQuery(
   List<SynchroTaskModel> tasks, {
   required SynchroTaskFilterSpec spec,
@@ -145,29 +179,42 @@ List<SynchroTaskModel> applySynchroTaskQuery(
   DateTime? now,
 }) {
   final referenceNow = now ?? DateTime.now();
+  final today = DateTime(referenceNow.year, referenceNow.month, referenceNow.day);
+  final weekStart = today.subtract(Duration(days: today.weekday - 1));
+  final weekEnd = weekStart.add(const Duration(days: 6));
+  final normalizedTargets = spec.assignedToMeOnly
+      ? _normalizeIdentifiers(currentUserIdentifiers)
+      : const <String>{};
   final q = spec.query.trim().toLowerCase();
 
-  final result = tasks.where((task) {
-    if (spec.status != null && task.status != spec.status) return false;
-    if (spec.priority != null && task.priority != spec.priority) return false;
+  final result = <SynchroTaskModel>[];
+  for (final task in tasks) {
+    if (spec.status != null && task.status != spec.status) continue;
+    if (spec.priority != null && task.priority != spec.priority) continue;
     if (spec.assignedToMeOnly &&
-        !isTaskAssignedToUser(task, currentUserIdentifiers)) {
-      return false;
+        !_isTaskAssignedToNormalizedTargets(task, normalizedTargets)) {
+      continue;
     }
-    if (!matchesSynchroDateFilter(
-      task.dueDate,
-      dateFilter: spec.dateFilter,
-      now: referenceNow,
-      isCompleted: task.status == SynchroTaskStatus.done,
-    )) {
-      return false;
+    if (spec.dateFilter != SynchroDateFilter.all &&
+        !_matchesNormalizedDateFilter(
+          task.dueDate,
+          dateFilter: spec.dateFilter,
+          today: today,
+          weekStart: weekStart,
+          weekEnd: weekEnd,
+          isCompleted: task.status == SynchroTaskStatus.done,
+        )) {
+      continue;
     }
-    if (q.isEmpty) return true;
-    return task.title.toLowerCase().contains(q) ||
-        task.description.toLowerCase().contains(q) ||
-        task.tags.any((tag) => tag.toLowerCase().contains(q)) ||
-        task.assignees.any((a) => a.toLowerCase().contains(q));
-  }).toList();
+    if (q.isNotEmpty) {
+      final matchesText = task.title.toLowerCase().contains(q) ||
+          task.description.toLowerCase().contains(q) ||
+          task.tags.any((tag) => tag.toLowerCase().contains(q)) ||
+          task.assignees.any((a) => a.toLowerCase().contains(q));
+      if (!matchesText) continue;
+    }
+    result.add(task);
+  }
 
   switch (spec.sortBy) {
     case SynchroTaskSortOption.updatedDesc:
@@ -186,9 +233,11 @@ List<SynchroTaskModel> applySynchroTaskQuery(
         return a.dueDate.compareTo(b.dueDate);
       });
     case SynchroTaskSortOption.titleAsc:
-      result.sort(
-        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
+      // Schwartzian transform: hitung .toLowerCase() sekali per item O(N) bukan O(N log N).
+      final decorated = [
+        for (final task in result) (task: task, key: task.title.toLowerCase()),
+      ]..sort((a, b) => a.key.compareTo(b.key));
+      return [for (final entry in decorated) entry.task];
   }
 
   return result;
